@@ -1,0 +1,13 @@
+[helix_saved]
+git-tree-sha1 = "b1f277a8d34d041e1392fac158f45f1545ce3226"
+
+    [[helix_saved.download]]
+    sha256 = "e254e04563c303bc1625e0f4c513f333eb872137d9809267a65d29dd325fb80a"
+    url = "https://github.com/vasudeva-ram/helix-artifacts/releases/download/v0.1.0/helix_saved-b1f277a8d34d.tar.gz"
+
+[helix_site]
+git-tree-sha1 = "adfafdc0ff24e7be8b314a0d528e9f14fac38812"
+
+    [[helix_site.download]]
+    sha256 = "1cab109b019794ef72dc4912579f938824c294fbadc7a4375707092a4e5a27f6"
+    url = "https://github.com/vasudeva-ram/helix-artifacts/releases/download/v0.1.0/helix_site-adfafdc0ff24.tar.gz"
