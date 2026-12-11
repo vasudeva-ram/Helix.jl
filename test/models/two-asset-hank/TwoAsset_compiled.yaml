@@ -1,0 +1,315 @@
+# Two-asset HANK specification.
+
+
+name: "Two-Asset HANK Model (compiled EGM)"
+function_file: "TwoAssetHANK.jl"
+
+# Heterogeneous block: defines the heterogeneous agent's policies and constraints
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "b"
+        description: "Household liquid assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 50, grid_min = 0.0, grid_max = 50.0)"
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * (1 + rb)"   # Envelope condition w.r.t. liquid assets
+      - state: "a"
+        description: "Household illiquid assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 70, grid_min = 0.0, grid_max = 4000.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + ra) * (1 + (χ1/χ2) * (χ2 * sign(a - (1+ra)*a(-1)) * (abs(a - (1+ra)*a(-1))/((1+ra)*a(-1) + χ0))^(χ2 - 1) - (1 - χ2) * (abs(a - (1+ra)*a(-1))/((1+ra)*a(-1) + χ0))^χ2 ))"   # Envelope condition w.r.t. illiquid assets
+      - state: "e"
+        description: "Idiosyncratic productivity"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 3, ρ = 0.966, σ = 0.92)"
+    policies:
+      - policy: "c"
+        description: "Consumption"
+        expression: "λ = c^(-σ)"
+      - policy: "b"
+        description: "Liquid assets"
+        expression: "β * Vb(+1) + μb = λ"
+      - policy: "a"
+        description: "Illiquid assets"
+        expression: "β * Va(+1) + μa = λ * (1 + χ1 * sign(a - (1+ra)*a(-1)) * (abs(a - (1+ra)*a(-1))/((1+ra)*a(-1)+χ0))^(χ2-1))"
+    constraints:
+      - multiplier: "λ"
+        description: "Budget constraint"
+        expression: "c + a + b = ((1 + ra) * a(-1)) + ((1 + rb) * b(-1)) - ((χ1/χ2) * abs(a - ((1 + ra)*a(-1)))^χ2 * (((1 + ra)*a(-1)) + χ0)^(1 - χ2)) + ((1 - Tax) * w * N * e)"
+      - multiplier: "μa"
+        description: "Illiquid asset borrowing constraint"
+        expression: "a >= 0"
+      - multiplier: "μb"
+        description: "Liquid asset borrowing constraint"
+        expression: "b >= b_min"
+    aggregates:
+      - aggregate_var: "L"
+        description: "Marginal-utility-weighted productivity (wage NKPC marginal benefit)"
+        expression: "L = Σ(e * c^(-σ))"
+      - aggregate_var: "B"
+        description: "Aggregate liquid asset demand"
+        expression: "B = Σ(b)"
+      - aggregate_var: "A"
+        description: "Aggregate illiquid asset demand"
+        expression: "A = Σ(a)"
+
+  - agent_name: "Firm"
+    policies:
+      # Labor demand
+      - description: "Aggregate Labor Demand"
+        policy: "N"
+        expression: "mc = (w * N) / ((1 - α) * Y)"
+      # New Keynesian Phillips curve
+      - description: "Inflation"
+        policy: "π"
+        expression: "log(1 + π) = (κ_p * (mc - (1/μ_p))) + ((Y(+1)/Y) * (log(1 + π(+1))/(1 + r(+1)))) + ε_μ"
+      # Valuation equation
+      - description: "Capital"
+        policy: "K"
+        expression: "(α * Z(+1) * ((N(+1)/K)^(1 - α)) * mc(+1)) - ((K(+1)/K) - (1 - δ) + (((K(+1)/K) - 1)^2/(2*δ*eI))) + (K(+1)/K * Q(+1)) = (1 + r(+1) + ε_i) * Q"
+    constraints:
+      # Production function
+      - description: "Marginal Cost"
+        multiplier: "mc"
+        expression: "N = (Y / (Z * K(-1)^α))^(1/(1 - α))"
+    definitions:
+      - description: "Tobin Q"
+        defined_var: "Q"
+        expression: "Q = ((K/K(-1)) - 1) / (δ * eI) + 1"
+      # Capital accumulation
+      - description: "Investment"
+        defined_var: "I"
+        expression: "I = K - ((1 - δ)*K(-1)) + K(-1) * (((K/K(-1)) - 1)^2 / (2 * δ * eI))"
+      # Resource constraint
+      - description: "Dividends"
+        defined_var: "div"
+        expression: "div = Y - (w * N) - I - ψ_p"
+      # Price adjustment cost
+      - description: "Price Adjustment Cost"
+        defined_var: "ψ_p"
+        expression: "ψ_p = (μ_p/(μ_p - 1)) * (1/(2 * κ_p)) * (log(1 + π)^2) * Y"
+      - description: "Technology"
+        defined_var: "Z"
+        expression: "Z = Z_ss + ε_Z"
+
+  - agent_name: "Intermediary"
+    policies:
+      # Equity pricing
+      - description: "Equity Price"
+        policy: "p"
+        expression: "div(+1) + p(+1) = p * (1 + r(+1))"
+    definitions:
+      # Return on liquid assets
+      - description: "Return on Bonds (Liquid)"
+        defined_var: "rb"
+        expression: "r = rb + ω"
+      # Return on illiquid assets
+      - description: "Return on Equity (Illiquid)"
+        defined_var: "ra"
+        expression: "1 + ra = (Θp * (div + p)/p(-1)) + ((1 - Θp)*(1 + r))"
+      # Total household savings
+      - description: "Total savings"
+        defined_var: "S"
+        expression: "S = B + A"
+
+  - agent_name: "Union"
+    policies:
+      # Wage Phillips curve
+      - description: "Real Wage"
+        policy: "w"
+        expression: "log(1 + π_w) = κ_w * ((φ * N^(1 + ν)) - ((1 - Tax) * w * N * L / μ_w)) + (β * log(1 + π_w(+1))) + ε_μw"
+    definitions:
+      # Wage inflation
+      - description: "Wage Inflation"
+        defined_var: "π_w"
+        expression: "1 + π_w = (1 + π) * w / w(-1)"
+      # Wage adjustment cost
+      - description: "Wage Adjustment Cost"
+        defined_var: "ψ_w"
+        expression: "ψ_w = (μ_w/(1 - μ_w)) * (1/(2 * κ_w)) * (log(1 + π_w)^2) * N"
+
+  - agent_name: "Central bank"
+    policies:
+      # Taylor rule
+      - description: "Nominal Interest Rate"
+        policy: "i"
+        expression: "i = (φ_π * π) + r_ss + ε_r"
+    definitions:
+      # Fisher equation
+      - description: "Real Interest Rate"
+        defined_var: "r"
+        expression: "1 + i(-1) = (1 + r)*(1 + π)"
+
+  - agent_name: "Government"
+    policies:
+      # Government budget constraint
+      - description: "Tax Rate"
+        policy: "Tax"
+        expression: "(r * Bg) + G = Tax * w * N"
+    definitions:
+      - description: "Government spending"
+        defined_var: "G"
+        expression: "G = G_ss + ε_G"
+
+markets:
+  # Asset market clearing
+  - description: "Output"
+    clearing_var: "Y"
+    expression: "S = p + Bg"
+
+calibration:
+  # Model parameters.
+  parameters:
+    - param: "Bg"
+      description: "Bond supply"
+      value: 2.8
+    - param: "G_ss"
+      description: "Steady state government spending"
+      value: 0.2
+    - param: "χ0"
+      description: "Portfolio adj. cost pivot"
+      value: 0.25
+    - param: "χ2"
+      description: "Portfolio adj. cost curvature"
+      value: 2.0
+    - param: "δ"
+      description: "Depreciation rate"
+      value: 0.02
+    - param: "σ"
+      description: "Elasticity of intertemporal substitution"
+      value: 2.0
+    - param: "eI"
+      description: "Investment adjustment cost param"
+      value: 4.0
+    - param: "ν"
+      description: "Inverse Frisch elasticity"
+      value: 1.0
+    - param: "κ_p"
+      description: "NKPC parameter"
+      value: 0.1
+    - param: "κ_w"
+      description: "Wage Phillips curve parameter"
+      value: 0.1
+    - param: "μ_w"
+      description: "Wage markup"
+      value: 1.1
+    - param: "ω"
+      description: "Liquidity premium"
+      value: 0.005
+    - param: "φ_π"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "r_ss"
+      description: "Steady state real interest rate"
+      value: 0.0125
+    - param: "b_min"
+      description: "Borrowing constraint"
+      value: 0.0
+  # parameters declared here, but calibrated in the steady state section
+    - param: "μ_p"
+      description: "Price markup"
+      value: "STEADY()"
+    - param: "α"
+      description: "Cobb-Douglass exponent"
+      value: "STEADY()"
+    - param: "Z_ss"
+      description: "Steady state technology"
+      value: "STEADY()"
+    - param: "Θp"
+      description: "Share of equity in illiquid portfolio"
+      value: "STEADY()"
+  # Parameters searched for in steady state search
+    - param: "β"
+      description: "Steady state discount rate"
+      value: "STEADY()"
+    - param: "χ1"
+      description: "Portfolio adj. cost scale"
+      value: "STEADY()"
+    - param: "φ"
+      description: "Labor disutility weight"
+      value: "STEADY()"
+
+  steady_states:
+    initial:
+      fixed:
+        π: 0.0
+        π_w: 0.0
+        ψ_w: 0.0
+        ψ_p: 0.0
+        Y: 1.0
+        N: 1.0
+        Q: 1.0
+        G: "G_ss"
+        B: 1.04
+        r: "r_ss"
+        i: "r"
+        S: 14.0
+        A: "S - B"
+        K: 10.0
+        p: "S - Bg"
+        mc: "1 - (r*(p - K))"
+        μ_p: "1 / mc"
+        α: "(r + δ) * (K / mc)"
+        Z_ss: "K^(-α)"
+        Z: "Z_ss"
+        Θp: "p / A"
+        w: "mc * (1 - α)"
+        Tax: "((r * Bg) + G) / w"
+        I: "δ * K"
+        div: "1 - w - I"
+        rb: "r - ω"
+        ra: "r"
+        ε_r: 0.0
+        ε_G: 0.0
+        ε_μ: 0.0
+        ε_Z: 0.0
+        ε_i: 0.0
+        ε_μw: 0.0
+      guesses:
+        β: "0.97, (0.95, 1.0)"
+        χ1: "6.4, (6.0, 7.0)"
+        φ: "1.7, (1.5, 2.5)"
+
+
+    # ending:
+    #   fixed:
+    #     Z: 2.0
+    #   guesses:
+    #     r: 0.04
+    #     w: 1.5
+    #     Y: 2.0
+    #     KS: 5.0
+
+exogenous_vars:
+  - variable: "ε_r"
+    description: "Monetary policy shock"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+  - variable: "ε_G"
+    description: "Government spending"
+    path: 0.0
+  - variable: "ε_μ"
+    description: "Price markup shock"
+    path: 0.0
+  - variable: "ε_Z"
+    description: "Productivity"
+    path: 0.0
+  - variable: "ε_i"
+    description: "Investment-specific shock"
+    path: 0.0
+  - variable: "ε_μw"
+    description: "Wage markup shock"
+    path: 0.0
+
+solution:
+  method: "perfect_foresight" # options: "perfect_foresight", "perturbation"
+  solver: "gmres" # options: "gmres", "adaptive_richardson", "chord"
+  # ss_solver: "lm"   # options: "newton" (default; auto-falls-back to LM on failure), "lm", "broyden", "anderson"
+  computational_params:
+    - param: "T"
+      description: "Number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

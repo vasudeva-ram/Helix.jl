@@ -1,0 +1,91 @@
+name: CI
+
+# Runs on main and on every chunk branch, so that a chunk's session can see a
+# green run before its merge. A push that changes only the plans and notes
+# (the Markdown files at the root, and Docs/) starts no run.
+on:
+  push:
+    branches: [main, 'chunk*/**']
+    paths-ignore: ['*.md', 'Docs/**']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['*.md', 'Docs/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Julia ${{ matrix.julia-version }} — ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        julia-version: ['1.12']
+        os: [ubuntu-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.julia-version }}
+
+      - uses: julia-actions/cache@v2
+
+      # The package's default is to solve the ten tutorials while Helix
+      # precompiles (decision 15), which is what a user's install does and
+      # what the install tests check. The fast suite needs no tutorial in the
+      # image, so it keeps the two of "light", as it ran before the default
+      # changed.
+      - name: Precompile setting for the tests
+        run: printf '[Helix]\nprecompile_tutorials = "light"\n' > LocalPreferences.toml
+
+      # No precompile here: Pkg.test precompiles for its own settings anyway
+      # (on the first run of 2026-12-05 both steps precompiled everything,
+      # 27 and 31 minutes).
+      - name: Instantiate environment
+        env:
+          JULIA_PKG_PRECOMPILE_AUTO: 0
+        run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
+
+      # At least two threads: three tests run their concurrent part only then
+      # (the count is 5912 with threads, 5903 and one skipped without).
+      - name: Run fast tests
+        env:
+          JULIA_NUM_THREADS: 4
+        run: |
+          julia --project=. -e '
+            using Pkg
+            Pkg.test("Helix"; test_args=["--exclude-tags=slow"])
+          '
+
+  site:
+    name: Website — build and data tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/frontend
+    steps:
+      # The whole history: the data tests compare the form's frozen files
+      # with an earlier commit.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Data tests
+        run: npm run test:data

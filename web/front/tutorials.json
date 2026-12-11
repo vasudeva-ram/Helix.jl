@@ -1,0 +1,15 @@
+{
+  "_comment": "The tutorials the front recognises by their model's name (lib/catalog.mjs); a model that matches none of these is a custom model.",
+  "tutorials": {
+    "rbc":   { "file": "tutorials/rbc/RBC-Tutorial.yaml" },
+    "ks":    { "file": "tutorials/krusell_smith/KrusellSmith-Tutorial.yaml" },
+    "nk":    { "file": "tutorials/nk/NK-Tutorial.yaml" },
+    "nk2":   { "file": "tutorials/nk2/NK2-Tutorial.yaml" },
+    "tank":  { "file": "tutorials/tank/TANK-Tutorial.yaml" },
+    "olg":   { "file": "tutorials/olg/OLG-Tutorial.yaml" },
+    "oah":   { "file": "tutorials/one-asset-hank/OneAssetHANK-Tutorial.yaml" },
+    "tb":    { "file": "tutorials/two-beta/TwoBeta-Tutorial.yaml" },
+    "ls":    { "file": "tutorials/labor-search-hank/LaborSearch-Tutorial.yaml" },
+    "ta":    { "file": "tutorials/two-asset-hank/TwoAssetHANK-Tutorial.yaml" }
+  }
+}

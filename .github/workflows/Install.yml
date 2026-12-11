@@ -1,0 +1,133 @@
+name: Install
+
+# The install tests (LAUNCH v4 chunk 5, item 7): on Linux, macOS and Windows,
+# Helix is installed with Pkg.add from this repository into a new environment,
+# as a user installs it, and then precompiled, used from a script and served
+# with Helix.serve(). The scripts are in test/install/.
+#
+# It is long (the package's default solves the ten tutorials while Helix
+# precompiles, and nothing compiled is taken from a cache, so that the times
+# are a user's), so it runs on main, on release tags, on the branch that built
+# it, and on request, not on every chunk branch.
+on:
+  push:
+    branches: [main, 'chunk5/**']
+    tags: ['v*']
+    paths-ignore: ['*.md', 'Docs/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # What a release ships as two artifacts, built here for the tests: the
+  # website, and saved steady states (two of the fourteen: the RBC and
+  # Krusell–Smith tutorials). The jobs below read them on other systems.
+  assets:
+    name: The website and two saved steady states (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+
+      - name: Build the website
+        working-directory: web/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.12'
+
+      - uses: julia-actions/cache@v2
+
+      # "light": this job only needs Helix to solve two steady states.
+      - name: Instantiate
+        env:
+          JULIA_PKG_PRECOMPILE_AUTO: 0
+        run: |
+          printf '[Helix]\nprecompile_tutorials = "light"\n' > LocalPreferences.toml
+          julia --project=. -e 'using Pkg; Pkg.instantiate()'
+
+      - name: Save two steady states
+        env:
+          JULIA_NUM_THREADS: 4
+        run: julia --project=. saved/build.jl tutorials/rbc/RBC-Tutorial.yaml tutorials/krusell_smith/KrusellSmith-Tutorial.yaml
+
+      - name: Collect
+        run: |
+          mkdir -p assets/saved
+          cp -r web/frontend/dist assets/site
+          cp saved/*.helixss assets/saved/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helix-assets
+          path: assets
+          retention-days: 7
+
+  install:
+    name: Pkg.add, precompile, solve, serve — ${{ matrix.os }}
+    needs: assets
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      JULIA_NUM_THREADS: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.12'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: helix-assets
+          path: assets
+
+      # A new environment, and Helix added to it from the repository at this
+      # commit: only the files git tracks arrive, as from the registry, and
+      # the dependencies are the newest that Helix allows, not the Manifest's.
+      # Nothing precompiles here; the next step does it and times it.
+      - name: Pkg.add from the repository
+        env:
+          JULIA_PKG_PRECOMPILE_AUTO: 0
+        run: |
+          julia --project=@helix-install -e '
+            using Pkg
+            Pkg.add(PackageSpec(path = ENV["GITHUB_WORKSPACE"], rev = ENV["GITHUB_SHA"]))
+            Pkg.status()'
+
+      # No setting is given: Helix chooses "all" on a machine with 12 GB of
+      # memory or more and "none" on a smaller one. On 2026-12-07 GitHub's
+      # macOS machine had 14 GB, its Linux and Windows machines 8 GB.
+      - name: Precompile (timed)
+        run: julia --project=@helix-install test/install/precompile_timed.jl
+
+      - name: Solve RBC from a script
+        run: julia --project=@helix-install test/install/solve_rbc.jl
+
+      - name: Solve with saved steady states built on Linux
+        env:
+          HELIX_SAVED_DIR: ${{ github.workspace }}/assets/saved
+        run: julia --project=@helix-install test/install/use_saved.jl
+
+      - name: Helix.serve()
+        env:
+          HELIX_SITE_DIR: ${{ github.workspace }}/assets/site
+        run: julia --project=@helix-install test/install/serve_check.jl

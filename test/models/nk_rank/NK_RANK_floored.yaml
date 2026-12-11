@@ -1,0 +1,86 @@
+# NK_RANK, deliberately made NON-CONVERGENT for the steady-state diagnostics test.
+# Identical to NK_RANK.yaml except: (a) ss_solver = lm, and (b) π is bounded to
+# [0.3, 1.0], which EXCLUDES its true steady-state value (π = 0 when ε_m = 0).
+# Levenberg-Marquardt therefore floors at the constrained minimiser (π = 0.3,
+# ‖F‖ ≈ 0.15 ≫ ε): `find_ss` cannot reach ‖F‖ < ε, so it returns `converged=false`
+# (strict=false) rather than a valid steady state. Exercises the graceful-exit /
+# SSDiagnostics-at-the-floor path. Reuses NK_RANK.jl.
+
+name: "NK RANK (floored — π bounded away from its SS, for diagnostics tests)"
+function_file: "NK_RANK.jl"
+
+agents:
+
+  - agent_name: "Household"
+    policies:
+      # IS curve
+      - description: "Output gap"
+        policy: "Y"
+        expression: "Y = Y(+1) - (1/σ) * (i - π(+1) - r_n)"
+
+  - agent_name: "Firm"
+    policies:
+      # NKPC
+      - description: "Inflation rate"
+        policy: "π"
+        expression: "π = β * π(+1) + κ * Y"
+
+  - agent_name: "Central bank"
+    policies:
+      # Taylor rule
+      - description: "Nominal interest rate"
+        policy: "i"
+        expression: "i = ρ_i * i(-1) + (1 - ρ_i) * (r_n + φ_π * π + φ_y * Y) + ε_m"
+
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor"
+      value: 0.99
+    - param: "σ"
+      description: "Inverse intertemporal elasticity of substitution"
+      value: 1.0
+    - param: "κ"
+      description: "NKPC slope"
+      value: 0.1
+    - param: "φ_π"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "φ_y"
+      description: "Taylor rule output gap coefficient"
+      value: 0.125
+    - param: "ρ_i"
+      description: "Monetary policy persistence"
+      value: 0.0
+    - param: "r_n"
+      description: "Natural rate of interest (steady-state real rate)"
+      value: "1/β - 1"
+
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0.0
+        # Bound ALL free vars away from their true SS (Y=π=0, i=r_n≈0.01): whichever
+        # the reduction keeps genuine, its lower bound (0.3) excludes the solution, so
+        # LM floors at a constrained minimiser with ‖F‖ ≫ ε (a genuine non-convergence).
+      guesses:
+        Y: 0.5, (0.3, 10.0)
+        π: 0.5, (0.3, 1.0)
+        i: 0.5, (0.3, 1.0)
+
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (AR(1))"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.5, σ_e = 0.0025)"
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "lm"
+  computational_params:
+    - param: "T"
+      description: "Number of transition periods"
+      value: 200
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-10

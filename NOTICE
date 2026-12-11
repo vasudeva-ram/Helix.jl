@@ -1,0 +1,58 @@
+Helix
+Copyright (C) 2024–2026 Vasudeva Ramaswamy
+
+This project was conceived and developed by Vasudeva Ramaswamy.
+
+Helix is free software. It is shared in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.
+
+
+The licences
+
+1. Helix, the Julia package and the website (everything in this repository
+   that is not named in points 2 and 3), is licensed under the GNU Affero
+   General Public License, version 3 only (SPDX: AGPL-3.0-only). The text is
+   in the file LICENSE. A person who runs a modified version of Helix for
+   others to use over a network must offer those users the source of that
+   version (section 13 of the licence).
+
+2. The tutorial models in tutorials/ (the .yaml model files and the .jl
+   function files) are licensed under the MIT License. The text is in
+   tutorials/LICENSE. A model that starts from a tutorial model may be
+   used and shared on any terms.
+
+3. The documentation text and its figures are licensed under the Creative
+   Commons Attribution-ShareAlike 4.0 International licence (SPDX:
+   CC-BY-SA-4.0). This covers the pages in web/frontend/src/content/, and
+   the tutorials (.md) and figures in tutorials/. The text is in
+   LICENSES/CC-BY-SA-4.0.txt.
+
+
+A user's own models and results
+
+Additional permission under section 7 of the GNU Affero General Public
+License, version 3: a model file, a function file that a model file names,
+and the results that Helix produces from them are not covered by Helix's
+licence merely because Helix reads them, runs them or produces them. Their
+author may keep them private, or share them on any terms.
+
+
+The name
+
+The licences above give no right to use the name "Helix" or the Helix logo,
+except to say truthfully where the software comes from.
+
+
+Third-party software
+
+Helix uses other open-source software, each under its own licence. The file
+THIRD_PARTY_NOTICES.md lists what the built website carries. The Julia
+packages that Helix depends on are named in Project.toml and are installed
+separately by Julia's package manager.
+
+
+Citation
+
+If you use Helix in your research, please cite it. The file CITATION.cff has
+the reference.

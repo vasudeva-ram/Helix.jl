@@ -1,0 +1,223 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 3-Generation OLG HANK — endogenous labor, no bequest          [DRAFT v2]
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# First model exercising BOTH new mechanisms together:
+#   (1) BUNDLED exogenous heterogeneity — one age index `j` carries three
+#       perfectly-correlated, age-determined attributes (β, s, e) via the
+#       `manual_entry` `grids:` list. `j` itself never appears in any
+#       equation; β/s/e are broadcast into the household block exactly as a plain
+#       state like productivity `e` is in Krusell–Smith.
+#   (2) LEAKY (Regime C) distribution — the age transition is a sub-stochastic
+#       Leslie matrix (terminal death row sums to 0). Detected structurally (no
+#       `kind:` tag) → switches on the augmented operator M = Q + r·eᵀ, the
+#       forward-iteration reinjection, and the invariant_dist(M) SS distribution.
+#
+# ─── ECONOMICS ──────────────────────────────────────────────────────────────
+# Deterministic 3-period life cycle (no within-cohort risk in v1):
+#   • age 1, 2 — work (employment e_j=1), earn labor income w·n; discount β_j.
+#   • age 3    — retired (e_j=0 ⇒ no labor income, n=0), then die (s_j=0 and the
+#                zero Leslie row ⇒ E[V']=0 ⇒ run wealth to a'=0).
+# Unified Bellman:
+#   V(a,j) = c^(1-σ)/(1-σ) - e_j·η·n^(1+φ)/(1+φ) + s_j·β_j·E_j[V(a',j')]
+#   s.t.   c + a' = e_j·w·n + (1+r)·a,   a' ≥ 0
+# Agents save during working life to fund retirement, producing a hump-shaped
+# wealth profile: mean(a | j=2) > mean(a | j=1), with retirees decumulating to ~0.
+#
+# GE closure (representative firm, competitive): capital = aggregate household
+# assets; efficiency labor L = aggregate Σ(e·n).
+#
+# ─── WHY AN entry: SECTION AND NOT equilibrium_distribution ──────────────────
+# The bare Leslie Q = [0 1 0; 0 0 1; 0 0 0] is sub-stochastic (row 3 sums to 0):
+# its ONLY stationary distribution is the zero vector (everyone dies, nobody is
+# born). This is Regime C (leaky), NOT the identity/Regime-A case. What closes the
+# system is the block's `entry:` section, which says where newborns appear: the
+# augmented operator M = Q + r·eᵀ is then stochastic AND irreducible (1→2→3→reborn
+# at 1 is one cycle), so it has a UNIQUE stationary marginal — derived, here the
+# uniform [1/3,1/3,1/3]. So `entry: distribution: j:` is Regime C's analog of
+# Regime A's `equilibrium_distribution`, but it specifies BIRTHS and the shares
+# fall out. `equilibrium_distribution` on a leaky dim stops the parse.
+#
+# ─── THE BUNDLED AGE DIMENSION ───────────────────────────────────────────────
+# `j` is `process_spec: manual_entry` with a `grids:` LIST. Each entry
+# `name = [...]` defines one equation-facing attribute and its per-age values (all
+# equal length, conformable with the 3×3 transition). Because >1 vector is given,
+# the dim's own grid becomes the integer index 1:3 and `j` is NOT an equation
+# variable — only β, s, e are. (A single unnamed `grid:` reproduces the
+# original one-attribute behaviour, e.g. TwoBeta_KS.)
+#
+# ─── VALIDATION (find_ss only — OLG SS-Jacobian still deferred) ──────────────
+#     mod = build_model_from_yaml(".../OLG_3period.yaml")
+#     ss_initial, ss_ending = get_SteadyStates(mod)
+# Targets: SS solves; uniform age marginal; hump-shaped wealth by age; retirees
+# hold a'≈0; n>0 at ages 1–2 and n=0 at age 3.
+#
+# ─── RISKS / TO VERIFY ──────────────────────────────────────────────────────
+# [R1] β AND s AS STATE COEFFICIENTS in the Euler `s*β*Va(+1)+μ=λ`. TwoBeta proved
+#      a single state coefficient (β) in the analytic Stage-3 Euler works; `s` is a
+#      second multiplicative state coefficient of the same shape. First thing to
+#      check if the build/SS misbehaves at the terminal age.
+# [R2] LABOR FOC AT RETIREMENT. With e=0 the FOC λ·w·e = η·n^φ gives n=0 cleanly.
+#      Disutility is intentionally NOT e-weighted in the FOC (an e-weighted form
+#      would be 0=0 at retirement → n indeterminate). Same shape as OneAsset's
+#      `λ * w * e = ω * (n^ν)`.
+# [R3] CALIBRATION IS A GUESS. β/η/φ/grid bounds/r are placeholders, not matched
+#      to any target. Expect to tune. (3-period OLG savings are finite for any r
+#      since lives are finite — r is NOT bounded by 1/β−1 as in infinite-horizon.)
+# [R4] NO IDIOSYNCRATIC PRODUCTIVITY yet. Pure deterministic life cycle. Adding a
+#      `kind: markov` productivity dim alongside `j` is the natural v2.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: "OLG 3-Generation HANK (endogenous labor, no bequest)"
+
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "a(-1)"
+        description: "Household assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 100, grid_min = 0.0, grid_max = 50.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + r)"   # Envelope condition w.r.t. assets
+      # Bundled age dimension — the leaky (Regime C) dimension. Three age-determined
+      # attributes share ONE 3×3 Leslie transition and ONE position in the joint
+      # exogenous layout. β/s/e appear in the equations; the index `j` does not.
+      - state: "j"
+        description: "Age (1=young, 2=middle, 3=old/retired)"
+        type: "exogenous"
+        # Leslie matrix: deterministic age progression; terminal death at age 3
+        # (row 3 sums to 0 → mass leaks; reinjection puts it back at age 1).
+        grid:
+          β: [0.98, 0.99, 0.99]   # discount factor by age
+          s: [1.0, 1.0, 0.0]   # survival/succession: 0 at terminal age
+          e: [1.0, 1.0, 0.0]   # employment: working ages 1–2, retired age 3
+        transition: "[0.0 1.0 0.0; 0.0 0.0 1.0; 0.0 0.0 0.0]"
+    # Where entrants (newborns) start. Agents leave along age (row 3 of its matrix
+    # sums to 0), so age must be named here; a state left out takes its default.
+    entry:
+      distribution:
+        j: [1.0, 0.0, 0.0]          # all newborns enter at age 1
+        # a: left out ⇒ the bottom of the asset grid (a_min), the no-bequest case;
+        #    a vector of 100 shares by grid position would place them elsewhere.
+      # mass: left out ⇒ newborns replace whoever died, so total mass stays 1.
+      # growth: left out ⇒ 1 (no population growth).
+    policies:
+      - policy: "c"
+        description: "Consumption (FOC: c^(-σ)=λ)"
+        expression: "λ = c^(-γ)"
+      - policy: "a"
+        description: "Assets / Euler. s,β are per-age STATES (not params); at the terminal age s=0 (and the zero Leslie row ⇒ E[V']=0) so μ=λ ⇒ a'=0. See [R1]."
+        expression: "s * β * Va(+1) + μ = λ"
+      - policy: "n"
+        description: "Labor (intratemporal FOC with after-tax wage: λ·(1-τ_w)·w·e = η·n^φ). e gates: e=0 ⇒ n=0 at retirement. n is a policy (income enters the budget). See [R2]."
+        expression: "λ * (1 - τ_w) * w * e = η * (n^φ)"
+    constraints:
+      - multiplier: "λ"
+        description: "Budget. After-tax labor income (1-τ_w)·w·e·n (e gates: retirees e=0) PLUS the flat lump-sum transfer Tax received by ALL ages — incl. retirees — so c>0 even at a=0. This is what floors terminal consumption."
+        expression: "c + a = (1 + r)*a(-1) + (1 - τ_w)*(w*e*n) + Tax"
+      - multiplier: "μ"
+        description: "Borrowing constraint"
+        expression: "a >= 0"
+    aggregates:
+      - aggregate_var: "KS"
+        description: "Capital supply (aggregate household asset demand)"
+        expression: "KS = Σ(a)"
+      - aggregate_var: "N"
+        description: "Aggregate effective labor supply Σ(e·n)"
+        expression: "N = Σ(e * n)"
+
+  - agent_name: "Firm"
+    policies:
+      # Firm FOC: capital (MPK)
+      - description: "Capital demand"
+        policy: "K"
+        expression: "r + δ = α * (Y / K(-1))"
+      # Firm FOC: labor (MPL)
+      - description: "Aggregate effective labor (firm demand)"
+        policy: "L"
+        expression: "w = (1-α) * (Y / L)"
+    definitions:
+      # Production function
+      - description: "Output"
+        defined_var: "Y"
+        expression: "Y = Z * K(-1)^α * L^(1-α)"
+
+  - agent_name: "Government"
+    policies:
+      # Government budget: wage-tax revenue rebated lump-sum (unit pop mass ⇒ per-capita transfer = total revenue τ_w·w·N)
+      - description: "Lump-sum transfer (rebated wage-tax revenue). NOTE: named 'Tax' not 'T' — 'T' collides with the computational param T (number of transition periods), which would silently drop it from the household block's aggregate inputs."
+        policy: "Tax"
+        expression: "Tax = τ_w * w * N"
+
+markets:
+  # Labor market clearing (efficiency units)
+  - description: "Wages"
+    clearing_var: "w"
+    expression: "L = N"
+  # Asset market clearing
+  - description: "Interest rate"
+    clearing_var: "r"
+    expression: "K = KS"
+
+calibration:
+  parameters:
+    # NOTE: β is intentionally NOT here — it is an age attribute (state vector) on
+    # the `j` dimension below, exactly as TwoBeta makes β a frozen-type state.
+    - param: "borrow_cons"
+      description: "Borrowing constraint (lower bound on household wealth)"
+      value: 0.0
+    - param: "γ"
+      description: "Coefficient of relative risk aversion (σ)"
+      value: 2.0
+    - param: "η"
+      description: "Labor disutility scale"
+      value: 1.0
+    - param: "φ"
+      description: "Inverse Frisch elasticity of labor supply"
+      value: 2.0
+    - param: "α"
+      description: "Capital share in production"
+      value: 0.33
+    - param: "δ"
+      description: "Depreciation rate"
+      value: 0.08
+    - param: "τ_w"
+      description: "Proportional wage (labor-income) tax rate; revenue rebated lump-sum"
+      value: 0.15
+
+  steady_states:
+    initial:
+      fixed:
+        Z: 1.0
+      guesses:
+        # r clears the capital market (β fixed by age state; standard OLG closure).
+        # OLG savings are finite for any r (finite lives) — no 1/β−1 cap. In fact a
+        # 3-period life has only TWO saving cohorts over a finite horizon, so aggregate
+        # capital SUPPLY is small (KS≈0.18) ⇒ the market-clearing r is HIGH (≈0.89 per
+        # ~20yr period ≈ 3.2%/yr annualized). The r upper bound MUST be wide enough to
+        # admit it — (0,0.5) cuts the solution off and the solver stalls at ‖F‖≈0.13.
+        # Guesses below sit near the solved SS so plain Newton converges in ~5 VFI calls.
+        r: 0.85, (0.0, 2.0)
+        w: 0.39, (0.0, Inf)
+        Y: 0.53, (0.0, Inf)
+        L: 0.91, (0.0, Inf)
+        N: 0.91, (0.0, Inf)
+        K: 0.18, (0.0, Inf)
+        # Tax closes a loop (Tax → HH → N → Tax) so it is a genuine unknown, not sequential.
+        Tax: 0.054, (0.0, Inf)
+
+exogenous_vars:
+  - variable: "Z"
+    description: "Aggregate technology"
+    path: "ar1_path(z_0 = 1.0, z_1 = 0.9, σ_e = 0.01)"
+
+solution:
+  method: "perfect_foresight"
+  solver: "gmres"
+  computational_params:
+    - param: "T"
+      description: "Number of transition periods"
+      value: 150
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

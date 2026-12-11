@@ -1,0 +1,201 @@
+# One-asset HANK — the NK model with a heterogeneous household,
+# agents-in-markets layout.
+#
+# The model is written as agents
+# interacting in markets. The household is heterogeneous: it carries a
+# `state_spec:` (individual bond holdings on a grid, idiosyncratic
+# productivity), its rules, constraints and envelope condition are solved
+# on that grid, and its `aggregates:` add the distribution up (B = Σ(b),
+# C = Σ(c), Ls = Σ(n·e)) as ordinary variables of the aggregate system.
+# The firm, central bank and government are representative. The labor
+# market clears in the wage w; the bond market clears in output Y, the one
+# variable left once every agent's equations have determined their own (the
+# tutorial's §3 table). The goods market is implied by Walras' law and is not
+# written.
+#
+# The Fisher equation (OAH-12) is the real return the household faces on
+# its nominal bond. It is an aggregate-level definition, and a
+# heterogeneous agent's `definitions:` are solved on the individual grid,
+# so it sits with the central bank, whose instrument it translates.
+#
+# CALIBRATION version: β and ω are found by the steady-state search
+# (STEADY()) to hit the targets r = r_ss and Y = 1. The Taylor rule
+# intercept r_ss is an ordinary parameter (0.005); fixing r: r_ss makes
+# the steady-state real rate and the rule's intercept the same number by
+# construction, and β adjusts.
+#
+# As in the NK calibration, steady-state inflation is pinned directly
+# (π = 0 in fixed:) because it is a policy choice of the central bank.
+# The steady-state system is TALL: Helix sets the redundant equation aside,
+# solves the rest, and then checks that the equation holds.
+# See NK-Tutorial.md §5.
+#
+# See OneAssetHANK-Tutorial.yaml for the fully parameterized version with
+# the resulting β and ω hard-coded. The two files differ only inside
+# `calibration:`.
+#
+# Notation (see OneAssetHANK-Tutorial.md): uppercase = aggregate quantities
+# (B, C, Ls, Ld, Y, D), lowercase = prices and net rates (w, r, i, π),
+# parameters, and household-level variables (c, b, n, e).
+#
+# Equation tags (OAH-1 … OAH-18, definition OAH-A1, shock OAH-X1) match the
+# derivations in OneAssetHANK-Tutorial.md: same tag = same equation,
+# searchable in both files. Baseline model and calibration follow the
+# shade-econ one-asset HANK example.
+#
+# Pure-YAML model: no companion .jl file is required.
+# Documentation: tutorials/one-asset-hank/OneAssetHANK-Tutorial.md
+
+name: "One-asset HANK (NK with heterogeneous households)"
+
+agents:
+
+  - agent_name: "Household"
+    state_spec:
+      - description: "Bond holdings"
+        state: "b(-1)"
+        type: "endogenous"
+        grid: "double_exponential(n = 500, grid_min = 0.0, grid_max = 150.0)"
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * (1 + r)"   # W.r.t. bond holdings (OAH-5)
+      - description: "Labor productivity"
+        state: "e"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 7, ρ = 0.966, σ = 0.5)"
+    policies:
+      - description: "Consumption (OAH-3)"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Bond holdings (OAH-4)"
+        policy: "b"
+        expression: "β * Vb(+1) + μ = λ"
+      - description: "Labor hours (OAH-6)"
+        policy: "n"
+        expression: "λ * w * e = ω * (n^ν)"
+    constraints:
+      - description: "Budget-constraint multiplier (OAH-1)"
+        multiplier: "λ"
+        expression: "c + b = (1 + r)*b(-1) + (w*n*e) + (D*e) - (Tax*e)"
+      - description: "Borrowing-constraint multiplier (OAH-2)"
+        multiplier: "μ"
+        expression: "b >= 0"
+    aggregates:
+      - description: "Aggregate bond demand (OAH-16)"
+        aggregate_var: "B"
+        expression: "B = Σ(b)"
+      - description: "Aggregate consumption (OAH-17)"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - description: "Aggregate effective labor supply (OAH-18)"
+        aggregate_var: "Ls"
+        expression: "Ls = Σ(n*e)"
+
+  - agent_name: "Firm"
+    policies:
+      - description: "Labor demand (OAH-8)"
+        policy: "Ld"
+        expression: "w = mc * Z"
+      - description: "Net inflation rate (OAH-9)"
+        policy: "π"
+        expression: "log(1 + π) = κ * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1))"
+    constraints:
+      - description: "Real marginal cost (OAH-7)"
+        multiplier: "mc"
+        expression: "Y = Z * Ld"
+    definitions:
+      - description: "Dividends (OAH-10)"
+        defined_var: "D"
+        expression: "D = Y - w*Ld - Ψ"
+      - description: "Price-adjustment cost (OAH-A1)"
+        defined_var: "Ψ"
+        expression: "Ψ = (μp/(μp - 1)) * (1/(2*κ)) * (log(1 + π)^2) * Y"
+
+  - agent_name: "Central bank"
+    policies:
+      - description: "Nominal interest rate (OAH-11)"
+        policy: "i"
+        expression: "i = r_ss + φ*π + ε_m"
+    definitions:
+      - description: "Net real interest rate (OAH-12)"
+        defined_var: "r"
+        expression: "1 + r = (1 + i(-1)) / (1 + π)"
+
+  - agent_name: "Government"
+    policies:
+      - description: "Lump-sum taxes (OAH-13)"
+        policy: "Tax"
+        expression: "Tax = r * Bg"
+
+markets:
+  - description: "Real wage (OAH-14)"
+    clearing_var: "w"
+    expression: "Ld = Ls"
+  - description: "Aggregate output (OAH-15)"
+    clearing_var: "Y"
+    expression: "B = Bg"
+
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor — calibrated so that the steady-state real interest rate is r = 0.005"
+      value: "STEADY()"
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2.0
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply"
+      value: 2.0
+    - param: "ω"
+      description: "Labor disutility weight — calibrated so that steady-state output is Y = 1"
+      value: "STEADY()"
+    - param: "μp"
+      description: "Steady-state gross price markup"
+      value: 1.2
+    - param: "κ"
+      description: "Slope parameter of the Phillips curve (price-adjustment cost)"
+      value: 0.1
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "r_ss"
+      description: "Taylor rule intercept: the steady-state real interest rate (the fixed: block pins r to this parameter; β is calibrated to deliver it)"
+      value: 0.005
+    - param: "Bg"
+      description: "Government bond supply (fixed)"
+      value: 5.6
+    - param: "Z"
+      description: "Aggregate productivity (constant; the shock in this model is monetary)"
+      value: 1.0
+
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0.0
+        r: "r_ss"         # calibration target: the real rate equals the Taylor-rule intercept (delivered by β)
+        Y: 1.0            # calibration target: output normalized to 1 (delivered by ω)
+        π: 0.0            # POLICY CHOICE: the central bank's steady-state inflation rate.
+                          # This pin makes the system tall (one redundant equation);
+                          # Helix sets it aside, solves the rest, and checks it. See NK-Tutorial.md §5.
+      guesses:
+        β: 0.99, [0.9, 1.0)
+        ω: 0.5, (0.0, 2.0)
+        w: 0.83, (0.0, Inf)
+        D: 0.17, (0.0, Inf)
+        Tax: 0.028, (0.0, Inf)
+        i: 0.005, (-0.5, 0.5)
+
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (OAH-X1)"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

@@ -1,0 +1,85 @@
+# TALL-SYSTEM REGRESSION FIXTURE for the redundant-equation drop
+# (Docs/tall_ss_system_redundant_equation_drop.md).
+#
+# Identical to NK_RANK.yaml EXCEPT the `fixed:` block additionally pins π = 0
+# (its true SS value). That over-specifies the steady state: with π pinned, the
+# free unknowns are {Y, i} (2) but there are still 3 equations (IS, NKPC, Taylor)
+# — a TALL system. NKPC pins Y=0, then IS and Taylor BOTH pin i=r_n, so exactly
+# one of them is redundant. The SS reducer must drop the slack equation (rather
+# than error with "0 = 0" / parameter-dependency) and solve to the SAME SS as
+# NK_RANK.yaml: Y=0, π=0, i=r_n=1/β-1.
+name: "NK RANK — tall fixed: (redundant-equation-drop fixture)"
+function_file: "NK_RANK.jl"
+
+agents:
+
+  - agent_name: "Household"
+    policies:
+      # IS curve
+      - description: "Output gap"
+        policy: "Y"
+        expression: "Y = Y(+1) - (1/σ) * (i - π(+1) - r_n)"
+
+  - agent_name: "Firm"
+    policies:
+      # NKPC
+      - description: "Inflation rate"
+        policy: "π"
+        expression: "π = β * π(+1) + κ * Y"
+
+  - agent_name: "Central bank"
+    policies:
+      # Taylor rule
+      - description: "Nominal interest rate"
+        policy: "i"
+        expression: "i = ρ_i * i(-1) + (1 - ρ_i) * (r_n + φ_π * π + φ_y * Y) + ε_m"
+
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor"
+      value: 0.99
+    - param: "σ"
+      description: "Inverse intertemporal elasticity of substitution"
+      value: 1.0
+    - param: "κ"
+      description: "NKPC slope"
+      value: 0.1
+    - param: "φ_π"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "φ_y"
+      description: "Taylor rule output gap coefficient"
+      value: 0.125
+    - param: "ρ_i"
+      description: "Monetary policy persistence"
+      value: 0.0
+    - param: "r_n"
+      description: "Natural rate of interest (steady-state real rate)"
+      value: "1/β - 1"
+
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0.0
+        π: 0.0          # EXTRA pin (true SS value) ⇒ tall system; one equation redundant
+      guesses:
+        Y: 0.0, (-10.0, 10.0)
+        i: 0.01, (-1.0, 1.0)
+
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (AR(1))"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.5, σ_e = 0.0025)"
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      description: "Number of transition periods"
+      value: 200
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-10

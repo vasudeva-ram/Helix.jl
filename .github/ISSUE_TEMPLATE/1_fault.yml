@@ -1,0 +1,40 @@
+name: A fault
+description: Helix stopped with an error, or gave a result that looks wrong.
+labels: ["fault"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what Helix printed or returned, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: model
+    attributes:
+      label: The model file
+      description: Paste the model file (.yaml), and the function file (.jl) if the model has one. A smaller model that shows the same fault is even better.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What Helix printed
+      description: The message and its identifier (for example HX-PARSE-NO-AGENTS), or the solve log.
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where Helix was running
+      options:
+        - The Helix website
+        - The website on my own computer (Helix.serve())
+        - The Julia package, from a script or the REPL
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: For an installed copy, the version of Helix, the version of Julia and the operating system.

@@ -1,0 +1,362 @@
+% helix.bib — the bibliography of the Helix website.
+%
+% Pages cite entries by their keys; The literature lists every
+% entry. Three fields are Helix's own and BibTeX ignores them:
+%   helixgroup    where the entry is listed on The literature:
+%                 sequence-space | household | distribution | numerical |
+%                 software | models
+%   helixnote     "In Helix": what the paper contributed to Helix
+%   helixdeparts  "Departs": where Helix does something different
+% The file is UTF-8.
+
+% ── Sequence-space methods ──────────────────────────────────────────────────
+
+@article{auclert2021,
+  author       = {Auclert, Adrien and Bardóczy, Bence and Rognlie, Matthew and Straub, Ludwig},
+  title        = {Using the Sequence-Space Jacobian to Solve and Estimate Heterogeneous-Agent Models},
+  journal      = {Econometrica},
+  volume       = {89},
+  number       = {5},
+  pages        = {2375--2408},
+  year         = {2021},
+  doi          = {10.3982/ECTA17434},
+  helixgroup   = {sequence-space},
+  helixnote    = {The sequence-space formulation. Helix is built on the main result of this paper, which characterizes the Jacobian of a heterogeneous agent model at the steady state.},
+}
+
+@article{boehl2025,
+  author       = {Boehl, Gregor},
+  title        = {{HANK} on Speed: Robust Nonlinear Solutions Using Automatic Differentiation},
+  journal      = {Journal of Economic Theory},
+  volume       = {230},
+  pages        = {106106},
+  year         = {2025},
+  doi          = {10.1016/j.jet.2025.106106},
+  helixgroup   = {sequence-space},
+  helixnote    = {The adaptive Richardson iteration solution method, available as `solver: adaptive_richardson`. This paper was also the inspiration for designing Helix as a framework that fully separated the numerical work from the economics. See [EconPizza](https://econpizza.readthedocs.io/en/stable/) for Boehl's Python-based implementation.},
+}
+
+% ── The household problem ───────────────────────────────────────────────────
+
+@article{carroll2006,
+  author       = {Carroll, Christopher D.},
+  title        = {The Method of Endogenous Gridpoints for Solving Dynamic Stochastic Optimization Problems},
+  journal      = {Economics Letters},
+  volume       = {91},
+  number       = {3},
+  pages        = {312--320},
+  year         = {2006},
+  doi          = {10.1016/j.econlet.2005.09.013},
+  helixgroup   = {household},
+  helixnote    = {The endogenous grid method. Helix solves the problem of every heterogeneous agent on a grid by inverting its first-order conditions on a grid of next-period states. The inversion is derived from the first-order conditions written in the model file.},
+}
+
+@unpublished{lujan2026,
+  author       = {Lujan, Alan},
+  title        = {{EGM}\textsuperscript{n}: The Sequential Endogenous Grid Method},
+  note         = {Working paper, Johns Hopkins University},
+  howpublished = {Working paper, Johns Hopkins University},
+  year         = {2026},
+  helixgroup   = {household},
+  helixnote    = {The sequential form of the endogenous grid method, and ENGINE, the interpolation method for the curvilinear grids it produces. Helix uses ENGINE when a heterogeneous agent has more than one endogenous state.},
+}
+
+% ── The distribution ────────────────────────────────────────────────────────
+
+@article{young2010,
+  author       = {Young, Eric R.},
+  title        = {Solving the Incomplete Markets Model with Aggregate Uncertainty Using the {Krusell}–{Smith} Algorithm and Non-Stochastic Simulations},
+  journal      = {Journal of Economic Dynamics and Control},
+  volume       = {34},
+  number       = {1},
+  pages        = {36--41},
+  year         = {2010},
+  doi          = {10.1016/j.jedc.2008.11.010},
+  helixgroup   = {distribution},
+  helixnote    = {The non-stochastic simulation of the distribution. An agent whose policy falls between two grid points is split between them, in proportions that preserve the value of the policy, so the distribution moves forward on the grid without simulating individual agents.},
+}
+
+@incollection{rouwenhorst1995,
+  author       = {Rouwenhorst, K. Geert},
+  title        = {Asset Pricing Implications of Equilibrium Business Cycle Models},
+  booktitle    = {Frontiers of Business Cycle Research},
+  editor       = {Cooley, Thomas F.},
+  publisher    = {Princeton University Press},
+  pages        = {294--330},
+  year         = {1995},
+  helixgroup   = {distribution},
+  helixnote    = {The discretization of an AR(1) process into a Markov chain, available as `rouwenhorst_discretization`.},
+}
+
+@article{kopecky2010,
+  author       = {Kopecky, Karen A. and Suen, Richard M. H.},
+  title        = {Finite State {Markov}-Chain Approximations to Highly Persistent Processes},
+  journal      = {Review of Economic Dynamics},
+  volume       = {13},
+  number       = {3},
+  pages        = {701--714},
+  year         = {2010},
+  doi          = {10.1016/j.red.2010.02.002},
+  helixgroup   = {distribution},
+  helixnote    = {The case for the Rouwenhorst method when the process is highly persistent, as idiosyncratic productivity usually is.},
+}
+
+% ── Numerical methods ───────────────────────────────────────────────────────
+
+@article{laffargue1990,
+  author       = {Laffargue, Jean-Pierre},
+  title        = {Résolution d'un modèle macroéconomique avec anticipations rationnelles},
+  journal      = {Annales d'Économie et de Statistique},
+  number       = {17},
+  pages        = {97--119},
+  year         = {1990},
+  helixgroup   = {numerical},
+  helixnote    = {Solving a perfect-foresight path as one stacked system of equations, all periods at once, by Newton's method. The perfect-foresight solve in Helix works on the stacked system in the same way.},
+}
+
+@article{boucekkine1995,
+  author       = {Boucekkine, Raouf},
+  title        = {An Alternative Methodology for Solving Nonlinear Forward-Looking Models},
+  journal      = {Journal of Economic Dynamics and Control},
+  volume       = {19},
+  number       = {4},
+  pages        = {711--734},
+  year         = {1995},
+  helixgroup   = {numerical},
+  helixnote    = {The same stacked Newton approach, with the block structure of the stacked Jacobian used to solve each step.},
+}
+
+@techreport{juillard1996,
+  author       = {Juillard, Michel},
+  title        = {Dynare: A Program for the Resolution and Simulation of Dynamic Models with Forward Variables through the Use of a Relaxation Algorithm},
+  institution  = {CEPREMAP},
+  number       = {Working Paper 9602},
+  year         = {1996},
+  helixgroup   = {numerical},
+  helixnote    = {The stacked Newton approach to perfect foresight, as implemented in Dynare. The Dynare conventions for timing (`K(-1)`, `V(+1)`) are also the ones that Helix model files use.},
+}
+
+@book{nocedal2006,
+  author       = {Nocedal, Jorge and Wright, Stephen J.},
+  title        = {Numerical Optimization},
+  edition      = {Second},
+  publisher    = {Springer},
+  year         = {2006},
+  doi          = {10.1007/978-0-387-40065-5},
+  helixgroup   = {numerical},
+  helixnote    = {A standard reference for Newton's method, line searches and trust regions, which the steady-state and perfect-foresight solvers of Helix use.},
+}
+
+@article{armijo1966,
+  author       = {Armijo, Larry},
+  title        = {Minimization of Functions Having {Lipschitz} Continuous First Partial Derivatives},
+  journal      = {Pacific Journal of Mathematics},
+  volume       = {16},
+  number       = {1},
+  pages        = {1--3},
+  year         = {1966},
+  doi          = {10.2140/pjm.1966.16.1},
+  helixgroup   = {numerical},
+  helixnote    = {The sufficient-decrease rule for backtracking line searches, used to choose the length of a Newton step.},
+}
+
+@article{levenberg1944,
+  author       = {Levenberg, Kenneth},
+  title        = {A Method for the Solution of Certain Non-Linear Problems in Least Squares},
+  journal      = {Quarterly of Applied Mathematics},
+  volume       = {2},
+  number       = {2},
+  pages        = {164--168},
+  year         = {1944},
+  doi          = {10.1090/qam/10666},
+  helixgroup   = {numerical},
+  helixnote    = {The damped least-squares step (`lm`), which Helix uses as a steady-state solver and as a fallback when a Jacobian is singular or nearly so.},
+}
+
+@article{marquardt1963,
+  author       = {Marquardt, Donald W.},
+  title        = {An Algorithm for Least-Squares Estimation of Nonlinear Parameters},
+  journal      = {Journal of the Society for Industrial and Applied Mathematics},
+  volume       = {11},
+  number       = {2},
+  pages        = {431--441},
+  year         = {1963},
+  doi          = {10.1137/0111030},
+  helixgroup   = {numerical},
+  helixnote    = {The same damped least-squares method, with the adaptive choice of the damping parameter.},
+}
+
+@article{broyden1965,
+  author       = {Broyden, Charles G.},
+  title        = {A Class of Methods for Solving Nonlinear Simultaneous Equations},
+  journal      = {Mathematics of Computation},
+  volume       = {19},
+  number       = {92},
+  pages        = {577--593},
+  year         = {1965},
+  doi          = {10.1090/S0025-5718-1965-0198670-6},
+  helixgroup   = {numerical},
+  helixnote    = {Broyden's method, available as a steady-state solver (`ss_solver: broyden`).},
+}
+
+@article{anderson1965,
+  author       = {Anderson, Donald G.},
+  title        = {Iterative Procedures for Nonlinear Integral Equations},
+  journal      = {Journal of the ACM},
+  volume       = {12},
+  number       = {4},
+  pages        = {547--560},
+  year         = {1965},
+  doi          = {10.1145/321296.321305},
+  helixgroup   = {numerical},
+  helixnote    = {Anderson acceleration of a fixed-point iteration. Helix uses it to speed up the value-function iteration of the heterogeneous agent at the steady state, and it is available as a steady-state solver (`ss_solver: anderson`).},
+}
+
+@article{walker2011,
+  author       = {Walker, Homer F. and Ni, Peng},
+  title        = {Anderson Acceleration for Fixed-Point Iterations},
+  journal      = {SIAM Journal on Numerical Analysis},
+  volume       = {49},
+  number       = {4},
+  pages        = {1715--1735},
+  year         = {2011},
+  doi          = {10.1137/10078356X},
+  helixgroup   = {numerical},
+  helixnote    = {The modern statement of Anderson acceleration, which the implementation in Helix follows.},
+}
+
+@article{saad1986,
+  author       = {Saad, Youcef and Schultz, Martin H.},
+  title        = {{GMRES}: A Generalized Minimal Residual Algorithm for Solving Nonsymmetric Linear Systems},
+  journal      = {SIAM Journal on Scientific and Statistical Computing},
+  volume       = {7},
+  number       = {3},
+  pages        = {856--869},
+  year         = {1986},
+  doi          = {10.1137/0907058},
+  helixgroup   = {numerical},
+  helixnote    = {GMRES, the default linear solver inside each Newton step of the perfect-foresight solve (`solver: gmres`).},
+}
+
+@article{tarjan1972,
+  author       = {Tarjan, Robert},
+  title        = {Depth-First Search and Linear Graph Algorithms},
+  journal      = {SIAM Journal on Computing},
+  volume       = {1},
+  number       = {2},
+  pages        = {146--160},
+  year         = {1972},
+  doi          = {10.1137/0201010},
+  helixgroup   = {numerical},
+  helixnote    = {Finding the strongly connected components of a directed graph in linear time. The model reduction in Helix uses them to find the equations that must be solved together, and the order in which the rest can be solved one at a time.},
+}
+
+% ── Software Helix is built with ────────────────────────────────────────────
+
+@article{bezanson2017,
+  author       = {Bezanson, Jeff and Edelman, Alan and Karpinski, Stefan and Shah, Viral B.},
+  title        = {Julia: A Fresh Approach to Numerical Computing},
+  journal      = {SIAM Review},
+  volume       = {59},
+  number       = {1},
+  pages        = {65--98},
+  year         = {2017},
+  doi          = {10.1137/141000671},
+  helixgroup   = {software},
+  helixnote    = {The language Helix is written in.},
+}
+
+@misc{revels2016,
+  author       = {Revels, Jarrett and Lubin, Miles and Papamarkou, Theodore},
+  title        = {Forward-Mode Automatic Differentiation in {Julia}},
+  howpublished = {arXiv:1607.07892},
+  year         = {2016},
+  url          = {https://arxiv.org/abs/1607.07892},
+  helixgroup   = {software},
+  helixnote    = {ForwardDiff.jl, the forward-mode automatic differentiation Helix uses for the Jacobian of the heterogeneous agent (how the policies respond to the aggregate path, and how the equations respond to the aggregates of the agent) and for the Jacobian-vector products in each Newton step of the perfect-foresight solve.},
+}
+
+@article{gowda2022,
+  author       = {Gowda, Shashi and Ma, Yingbo and Cheli, Alessandro and Gwóźdź, Maja and Shah, Viral B. and Edelman, Alan and Rackauckas, Christopher},
+  title        = {High-Performance Symbolic-Numerics via Multiple Dispatch},
+  journal      = {ACM Communications in Computer Algebra},
+  volume       = {55},
+  number       = {3},
+  pages        = {92--96},
+  year         = {2022},
+  doi          = {10.1145/3511528.3511535},
+  helixgroup   = {software},
+  helixnote    = {Symbolics.jl, which Helix uses to read the equations of the model, differentiate them, and compile them into fast code.},
+}
+
+@misc{ma2021,
+  author       = {Ma, Yingbo and Gowda, Shashi and Anantharaman, Ranjan and Laughman, Chris and Shah, Viral and Rackauckas, Chris},
+  title        = {{ModelingToolkit}: A Composable Graph Transformation System for Equation-Based Modeling},
+  howpublished = {arXiv:2103.05244},
+  year         = {2021},
+  url          = {https://arxiv.org/abs/2103.05244},
+  helixgroup   = {software},
+  helixnote    = {ModelingToolkit.jl, used in the symbolic analysis of the equations of the model.},
+}
+
+% ── Models in the tutorials ─────────────────────────────────────────────────
+
+@article{rotemberg1982,
+  author       = {Rotemberg, Julio J.},
+  title        = {Sticky Prices in the United States},
+  journal      = {Journal of Political Economy},
+  volume       = {90},
+  number       = {6},
+  pages        = {1187--1211},
+  year         = {1982},
+  doi          = {10.1086/261117},
+  helixgroup   = {models},
+}
+
+@article{calvo1983,
+  author       = {Calvo, Guillermo A.},
+  title        = {Staggered Prices in a Utility-Maximizing Framework},
+  journal      = {Journal of Monetary Economics},
+  volume       = {12},
+  number       = {3},
+  pages        = {383--398},
+  year         = {1983},
+  doi          = {10.1016/0304-3932(83)90060-0},
+  helixgroup   = {models},
+}
+
+@article{aiyagari1994,
+  author       = {Aiyagari, S. Rao},
+  title        = {Uninsured Idiosyncratic Risk and Aggregate Saving},
+  journal      = {Quarterly Journal of Economics},
+  volume       = {109},
+  number       = {3},
+  pages        = {659--684},
+  year         = {1994},
+  doi          = {10.2307/2118417},
+  helixgroup   = {models},
+}
+
+@article{krusell1998,
+  author       = {Krusell, Per and Smith, Jr., Anthony A.},
+  title        = {Income and Wealth Heterogeneity in the Macroeconomy},
+  journal      = {Journal of Political Economy},
+  volume       = {106},
+  number       = {5},
+  pages        = {867--896},
+  year         = {1998},
+  doi          = {10.1086/250034},
+  helixgroup   = {models},
+}
+
+@article{kaplan2018,
+  author       = {Kaplan, Greg and Moll, Benjamin and Violante, Giovanni L.},
+  title        = {Monetary Policy According to {HANK}},
+  journal      = {American Economic Review},
+  volume       = {108},
+  number       = {3},
+  pages        = {697--743},
+  year         = {2018},
+  doi          = {10.1257/aer.20160042},
+  helixgroup   = {models},
+}

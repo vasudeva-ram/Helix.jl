@@ -1,0 +1,18 @@
+# Dockerfile.dockerignore — the front image's build context (web/front/
+# Dockerfile): only what that file copies. It replaces the root .dockerignore
+# for this build.
+*
+!web/front/package.json
+!web/front/package-lock.json
+!web/front/server.mjs
+!web/front/tutorials.json
+!web/front/lib
+!web/frontend
+!tutorials
+!src/message_registry.toml
+**/*.helix.log
+**/*.helixss
+web/frontend/node_modules
+web/frontend/dist
+**/node_modules
+**/.DS_Store

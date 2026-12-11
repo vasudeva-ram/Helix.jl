@@ -1,0 +1,29 @@
+name: A model to share
+description: A model solved with Helix, or one you would like to see solved, that could become a tutorial.
+labels: ["model"]
+body:
+  - type: textarea
+    id: model
+    attributes:
+      label: The model
+      description: What the model is, and the paper it comes from if there is one. Which agents, which markets, and which features of Helix it uses.
+    validations:
+      required: true
+  - type: textarea
+    id: compare
+    attributes:
+      label: A result to compare against
+      description: A table or a figure from a paper, or output from your own code.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: The model file
+      description: Paste the model file (.yaml) and the function file (.jl), if you have written them.
+      render: yaml
+  - type: textarea
+    id: missing
+    attributes:
+      label: What Helix does not support yet
+      description: Anything the model needs that Helix cannot do today. This can be left empty.

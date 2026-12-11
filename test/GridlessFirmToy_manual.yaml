@@ -1,0 +1,97 @@
+# HAND-EXPANDED twin of GridlessFirmToy.yaml (sugar-equality fixture).
+# Every equation the gridless expansion mints from the het block is written
+# out by hand as a plain aggregate equation — per-type copies (lo/hi with
+# A = 1.0/1.2), ω-weighted Σ sums (0.6/0.4), and the COMBINED capital Euler
+# (the form a modeler writes by hand; the machinery produces it from the
+# split FOC + envelope via shift+substitute). test/sugar_equality.jl asserts
+# this model and the het-block-compiled toy solve to identical steady states.
+# Types are deliberately ASYMMETRIC (A_lo ≠ A_hi) so nothing hides in symmetry.
+
+name: "GridlessFirmToyManual"
+
+agents:
+
+  - agent_name: "Firm lo"
+    policies:
+      # Combined capital Euler (envelope substituted by hand)
+      - policy: "k__lo"
+        expression: "R = α*1.0*k__lo^(α - 1) + 1 - δ"
+    definitions:
+      # ── type lo (A = 1.0) ──
+      - defined_var: "y__lo"
+        expression: "y__lo = 1.0*k__lo(-1)^α"
+      - defined_var: "i__lo"
+        expression: "i__lo = k__lo - (1 - δ)*k__lo(-1)"
+      - defined_var: "d__lo"
+        expression: "d__lo = y__lo - i__lo"
+      - defined_var: "Vk__lo"
+        expression: "Vk__lo = α*1.0*k__lo(-1)^(α - 1) + 1 - δ"
+
+  - agent_name: "Firm hi"
+    policies:
+      # Combined capital Euler (envelope substituted by hand)
+      - policy: "k__hi"
+        expression: "R = α*1.2*k__hi^(α - 1) + 1 - δ"
+    definitions:
+      # ── type hi (A = 1.2) ──
+      - defined_var: "y__hi"
+        expression: "y__hi = 1.2*k__hi(-1)^α"
+      - defined_var: "i__hi"
+        expression: "i__hi = k__hi - (1 - δ)*k__hi(-1)"
+      - defined_var: "d__hi"
+        expression: "d__hi = y__hi - i__hi"
+      - defined_var: "Vk__hi"
+        expression: "Vk__hi = α*1.2*k__hi(-1)^(α - 1) + 1 - δ"
+
+  - agent_name: "Accounts"
+    definitions:
+      # ── Σ-aggregates as explicit ω-weighted sums ──
+      - description: "Aggregate capital"
+        defined_var: "K"
+        expression: "K = 0.6*k__lo + 0.4*k__hi"
+      - description: "Aggregate output"
+        defined_var: "Y_agg"
+        expression: "Y_agg = 0.6*y__lo + 0.4*y__hi"
+      - description: "Aggregate dividends"
+        defined_var: "D_agg"
+        expression: "D_agg = 0.6*d__lo + 0.4*d__hi"
+      - description: "Capital-output ratio"
+        defined_var: "KY"
+        expression: "KY = K/Y_agg"
+
+calibration:
+  parameters:
+    - param: "α"
+      value: 0.3
+    - param: "δ"
+      value: 0.1
+    - param: "R"
+      value: 1.05
+
+  steady_states:
+    initial:
+      fixed:
+      guesses:
+        KY: 2.0, (0.1, 10.0)
+        k__lo: 2.5, (0.1, 20.0)
+        k__hi: 3.5, (0.1, 20.0)
+        Vk__lo: 1.05, (0.5, 2.0)
+        Vk__hi: 1.05, (0.5, 2.0)
+        y__lo: 1.3, (0.1, 10.0)
+        y__hi: 1.7, (0.1, 10.0)
+        i__lo: 0.27, (0.0, 5.0)
+        i__hi: 0.35, (0.0, 5.0)
+        d__lo: 1.0, (0.0, 10.0)
+        d__hi: 1.3, (0.0, 10.0)
+        K: 3.0, (0.1, 30.0)
+        Y_agg: 1.5, (0.1, 15.0)
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      value: 50
+    - param: "ε"
+      value: 1.0e-10

@@ -1,0 +1,139 @@
+name: "One-asset HANK (NK with heterogeneous households)"
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "b(-1)"
+        description: "Bond holdings"
+        type: "endogenous"
+        grid: "double_exponential(n = 500, grid_min = 0.0, grid_max = 150.0)"
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * (1 + r)"
+      - state: "e"
+        description: "Labor productivity"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 7, ρ = 0.966, σ = 0.5)"
+    policies:
+      - description: "Consumption (OAH-3)"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Bond holdings (OAH-4)"
+        policy: "b"
+        expression: "β * Vb(+1) + μ = λ"
+      - description: "Labor hours (OAH-6)"
+        policy: "n"
+        expression: "λ * w * e = ω * (n^ν)"
+    constraints:
+      - description: "Budget-constraint multiplier (OAH-1)"
+        multiplier: "λ"
+        expression: "c + b = (1 + r)*b(-1) + (w*n*e) + (D*e) - (Tax*e)"
+      - description: "Borrowing-constraint multiplier (OAH-2)"
+        multiplier: "μ"
+        expression: "b >= 0"
+    aggregates:
+      - description: "Aggregate bond demand (OAH-16)"
+        aggregate_var: "B"
+        expression: "B = Σ(b)"
+      - description: "Aggregate consumption (OAH-17)"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - description: "Aggregate effective labor supply (OAH-18)"
+        aggregate_var: "Ls"
+        expression: "Ls = Σ(n*e)"
+  - agent_name: "Firm"
+    policies:
+      - description: "Labor demand (OAH-8)"
+        policy: "Ld"
+        expression: "w = mc * Z"
+      - description: "Net inflation rate (OAH-9)"
+        policy: "π"
+        expression: "log(1 + π) = κ * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1))"
+    constraints:
+      - description: "Real marginal cost (OAH-7)"
+        multiplier: "mc"
+        expression: "Y = Z * Ld"
+    definitions:
+      - description: "Dividends (OAH-10)"
+        defined_var: "D"
+        expression: "D = Y - w*Ld - Ψ"
+      - description: "Price-adjustment cost (OAH-A1)"
+        defined_var: "Ψ"
+        expression: "Ψ = (μp/(μp - 1)) * (1/(2*κ)) * (log(1 + π)^2) * Y"
+  - agent_name: "Central bank"
+    policies:
+      - description: "Nominal interest rate (OAH-11)"
+        policy: "i"
+        expression: "i = r_ss + φ*π + ε_m"
+    definitions:
+      - description: "Net real interest rate (OAH-12)"
+        defined_var: "r"
+        expression: "1 + r = (1 + i(-1)) / (1 + π)"
+  - agent_name: "Government"
+    policies:
+      - description: "Lump-sum taxes (OAH-13)"
+        policy: "Tax"
+        expression: "Tax = r * Bg"
+markets:
+  - description: "Real wage (OAH-14)"
+    clearing_var: "w"
+    expression: "Ld = Ls"
+  - description: "Aggregate output (OAH-15)"
+    clearing_var: "Y"
+    expression: "B = Bg"
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor (the value found by the calibrated version targeting r = 0.005)"
+      value: 0.9822421131614325
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply"
+      value: 2
+    - param: "ω"
+      description: "Labor disutility weight (the value found by the calibrated version targeting Y = 1)"
+      value: 0.7864403314854328
+    - param: "μp"
+      description: "Steady-state gross price markup"
+      value: 1.2
+    - param: "κ"
+      description: "Slope parameter of the Phillips curve (price-adjustment cost)"
+      value: 0.1
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "r_ss"
+      description: "Taylor rule intercept: the steady-state real interest rate (must agree with β; the calibrated version fixes r to this parameter and calibrates β to deliver it)"
+      value: 0.005
+    - param: "Bg"
+      description: "Government bond supply (fixed)"
+      value: 5.6
+    - param: "Z"
+      description: "Aggregate productivity (constant; the shock in this model is monetary)"
+      value: 1
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0
+      guesses:
+        "Y": "1.0, (0.0, Inf)"
+        w: "0.83, (0.0, Inf)"
+        r: "0.005, (0.0, 0.99)"
+        π: "0.0, (-0.5, 0.5)"
+        i: "0.005, (-0.5, 0.5)"
+        D: "0.17, (0.0, Inf)"
+        Tax: "0.028, (0.0, Inf)"
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (OAH-X1)"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

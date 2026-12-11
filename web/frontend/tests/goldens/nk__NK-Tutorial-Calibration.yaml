@@ -1,0 +1,124 @@
+name: "Nonlinear RANK (lump-sum dividends)"
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "B(-1)"
+        description: "Bond holdings"
+        type: "endogenous"
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * (1 + r)"
+    policies:
+      - description: "Consumption (NK-2)"
+        policy: "C"
+        expression: "λ = C^(-γ)"
+      - description: "Bond holdings (NK-3)"
+        policy: "B"
+        expression: "β * Vb(+1) = λ"
+      - description: "Labor supply (NK-4)"
+        policy: "Ls"
+        expression: "ω * Ls^ν = λ * w"
+    constraints:
+      - description: "Budget-constraint multiplier (NK-1)"
+        multiplier: "λ"
+        expression: "C + B = (1 + r)*B(-1) + w*Ls + D - Tax"
+  - agent_name: "Firm"
+    policies:
+      - description: "Labor demand (NK-8)"
+        policy: "Ld"
+        expression: "w = mc * Z"
+      - description: "Net inflation rate (NK-9)"
+        policy: "π"
+        expression: "log(1 + π) = κ * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1))"
+    constraints:
+      - description: "Real marginal cost (NK-7)"
+        multiplier: "mc"
+        expression: "Y = Z * Ld"
+    definitions:
+      - description: "Dividends (NK-10)"
+        defined_var: "D"
+        expression: "D = Y - w*Ld - Ψ"
+      - description: "Price-adjustment cost (NK-A1)"
+        defined_var: "Ψ"
+        expression: "Ψ = (μp/(μp - 1)) * (1/(2*κ)) * (log(1 + π)^2) * Y"
+  - agent_name: "Central bank"
+    policies:
+      - description: "Nominal interest rate (NK-11)"
+        policy: "i"
+        expression: "i = r_ss + φ*π + ε_m"
+    definitions:
+      - description: "Net real interest rate (NK-6)"
+        defined_var: "r"
+        expression: "1 + r = (1 + i(-1)) / (1 + π)"
+  - agent_name: "Government"
+    policies:
+      - description: "Lump-sum taxes (NK-12)"
+        policy: "Tax"
+        expression: "Tax = r * Bg"
+markets:
+  - description: "Real wage (NK-13)"
+    clearing_var: "w"
+    expression: "Ld = Ls"
+  - description: "Aggregate output (NK-14)"
+    clearing_var: "Y"
+    expression: "B = Bg"
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor — calibrated so that the steady-state real interest rate is r = 0.005"
+      value: "STEADY()"
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply"
+      value: 2
+    - param: "ω"
+      description: "Labor disutility weight — calibrated so that steady-state output is Y = 1"
+      value: "STEADY()"
+    - param: "μp"
+      description: "Steady-state gross price markup"
+      value: 1.2
+    - param: "κ"
+      description: "Slope parameter of the Phillips curve (price-adjustment cost)"
+      value: 0.1
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "r_ss"
+      description: "Taylor rule intercept: the steady-state real interest rate (the fixed: block pins r to this parameter; β is calibrated to deliver it)"
+      value: 0.005
+    - param: "Bg"
+      description: "Government bond supply (fixed)"
+      value: 5.6
+    - param: "Z"
+      description: "Aggregate productivity (constant; the shock in this model is monetary)"
+      value: 1
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0
+        r: "r_ss"
+        "Y": 1
+        π: 0
+      guesses:
+        β: "0.99, [0.9, 1.0)"
+        ω: "0.8, (0.0, 2.0)"
+        C: "1.0, (0.0, Inf)"
+        w: "0.83, (0.0, Inf)"
+        B: "5.6, (0.0, Inf)"
+        i: "0.005, (-0.5, 0.5)"
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (NK-X1)"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

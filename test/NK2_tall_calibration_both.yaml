@@ -1,0 +1,243 @@
+# Fixture for test/tall_ss_redundant_drop.jl — the NK2 calibration in the
+# agents-in-markets layout (TODO §1, "SILENT WRONG STEADY STATE", found
+# 2026-09-25; repro from bench/scratch_jbi/aim_nk2_calibration_2026-09-25/).
+#
+# The model is tutorials/nk2/NK2-Tutorial.yaml; the calibration block pins
+# the targets r, Ns and Nd, Y, K and p_e, the policy choice π = 0 and its
+# consequences, and computes μp, α and Z_ss from them, so the steady-state
+# system is tall. β and ω are searched. By construction the answer is the
+# parameterized file's: β = 1/1.0125 and ω = (1-τ)·w·λ/μw ≈ 1.0732.
+# The structural tall drop removed informative equations here (the
+# production function, the capital FOC, the government budget, by pin set)
+# and reported convergence at ω ≈ 0.898.
+
+name: "NK v2 (capital, equity, sticky wages)"
+
+agents:
+
+  - agent_name: "Household"
+    state_spec:
+      - description: "Bond holdings, beginning of period"
+        state: "B(-1)"
+        type: "endogenous"
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * (1 + r)"   # W.r.t. bond holdings (NK2-5)
+      - description: "Equity shares held, beginning of period"
+        state: "S(-1)"
+        type: "endogenous"
+        envelope_var: "Vs"
+        envelope_condition: "Vs = λ * (D + p_e)"   # W.r.t. equity shares (NK2-6)
+    policies:
+      - description: "Consumption (NK2-2)"
+        policy: "C"
+        expression: "λ = C^(-γ)"
+      - description: "Bond holdings (NK2-3)"
+        policy: "B"
+        expression: "β * Vb(+1) = λ"
+      - description: "Equity shares held (NK2-4)"
+        policy: "S"
+        expression: "β * Vs(+1) = λ * p_e"
+    constraints:
+      - description: "Budget constraint (NK2-1)"
+        multiplier: "λ"
+        expression: "C + B + p_e*S = (1 + r)*B(-1) + (D + p_e)*S(-1) + (1 - τ)*w*Ns"
+    definitions:
+      - description: "Net real interest rate (NK2-7)"
+        defined_var: "r"
+        expression: "1 + r = (1 + i(-1)) / (1 + π)"
+      - description: "Total household assets (NK2-23)"
+        defined_var: "A"
+        expression: "A = B + p_e*S"
+
+  - agent_name: "Firm"
+    policies:
+      - description: "Aggregate labor demand (NK2-9)"
+        policy: "Nd"
+        expression: "w = mc * (1 - α) * Y / Nd"
+      - description: "Net price inflation rate (NK2-10)"
+        policy: "π"
+        expression: "log(1 + π) = κp * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1)) + ε_μ"
+      - description: "Capital stock (NK2-12)"
+        policy: "K"
+        expression: "α * Z(+1) * (Nd(+1)/K)^(1 - α) * mc(+1) - (K(+1)/K - (1 - δ) + (K(+1)/K - 1)^2 / (2*δ*eI)) + (K(+1)/K) * Q(+1) = (1 + r(+1) + ε_i) * Q"
+    constraints:
+      - description: "Real marginal cost (NK2-8)"
+        multiplier: "mc"
+        expression: "Y = Z * K(-1)^α * Nd^(1 - α)"
+    definitions:
+      - description: "Tobin's Q (NK2-11)"
+        defined_var: "Q"
+        expression: "Q = 1 + (K/K(-1) - 1) / (δ * eI)"
+      - description: "Investment expenditure (NK2-13)"
+        defined_var: "I"
+        expression: "I = K - (1 - δ)*K(-1) + K(-1) * (K/K(-1) - 1)^2 / (2*δ*eI)"
+      - description: "Dividends (NK2-14)"
+        defined_var: "D"
+        expression: "D = Y - w*Nd - I - ψp"
+      - description: "Price-adjustment cost (Rotemberg) (NK2-A1)"
+        defined_var: "ψp"
+        expression: "ψp = (μp/(μp - 1)) * (1/(2*κp)) * (log(1 + π)^2) * Y"
+      - description: "Aggregate technology (NK2-20)"
+        defined_var: "Z"
+        expression: "Z = Z_ss + ε_Z"
+
+  - agent_name: "Union"
+    policies:
+      - description: "Real wage (NK2-16)"
+        policy: "w"
+        expression: "log(1 + πw) = κw * (ω * Ns^(1 + ν) - (1 - τ)*w*Ns*λ / μw) + β * log(1 + πw(+1)) + ε_μw"
+    definitions:
+      - description: "Net wage inflation rate (NK2-15)"
+        defined_var: "πw"
+        expression: "1 + πw = (1 + π) * w / w(-1)"
+
+  - agent_name: "Central bank"
+    policies:
+      - description: "Nominal interest rate (NK2-17)"
+        policy: "i"
+        expression: "i = r_ss + φ*π + ε_m"
+
+  - agent_name: "Government"
+    policies:
+      - description: "Labor income tax rate (NK2-18)"
+        policy: "τ"
+        expression: "τ*w*Ns = r*Bg + G"
+    definitions:
+      - description: "Government spending (NK2-19)"
+        defined_var: "G"
+        expression: "G = G_ss + ε_G"
+
+markets:
+  - description: "Aggregate output (NK2-21)"
+    clearing_var: "Y"
+    expression: "B = Bg"
+  # With labor split into supply and demand (decision #18), the labor market has
+  # a free member again: the firm's first-order condition sets Nd and the union
+  # sets w, so the market clears in the quantity households supply.
+  - description: "Aggregate labor supply (NK2-26)"
+    clearing_var: "Ns"
+    expression: "Ns = Nd"
+  - description: "Equity price (NK2-22)"
+    clearing_var: "p_e"
+    expression: "S = 1"
+
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor — calibrated so that the steady-state real interest rate is r = r_ss"
+      value: "STEADY()"
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2.0
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply"
+      value: 1.0
+    - param: "ω"
+      description: "Labor disutility weight — calibrated so that steady-state hours are Ns = 1"
+      value: "STEADY()"
+    - param: "μp"
+      description: "Steady-state gross price markup — computed from the equity-price target (see the fixed: block)"
+      value: "STEADY()"
+    - param: "μw"
+      description: "Steady-state gross wage markup"
+      value: 1.1
+    - param: "κp"
+      description: "Slope parameter of the price Phillips curve (price-adjustment cost)"
+      value: 0.1
+    - param: "κw"
+      description: "Slope parameter of the wage Phillips curve (wage-adjustment penalty)"
+      value: 0.1
+    - param: "α"
+      description: "Capital share — computed so that firms demand K = 10 at the steady-state rental rate (see the fixed: block)"
+      value: "STEADY()"
+    - param: "δ"
+      description: "Depreciation rate"
+      value: 0.02
+    - param: "eI"
+      description: "Elasticity of the investment adjustment cost"
+      value: 4.0
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "r_ss"
+      description: "Taylor rule intercept: the steady-state real interest rate (the fixed: block pins r to this parameter; β is calibrated to deliver it)"
+      value: 0.0125
+    - param: "Bg"
+      description: "Government bond supply (fixed)"
+      value: 2.8
+    - param: "G_ss"
+      description: "Steady-state government spending"
+      value: 0.2
+    - param: "Z_ss"
+      description: "Steady-state technology — computed so that steady-state output is Y = 1 at K = 10 (see the fixed: block)"
+      value: "STEADY()"
+
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0.0
+        ε_G: 0.0
+        ε_μ: 0.0
+        ε_Z: 0.0
+        ε_i: 0.0
+        ε_μw: 0.0
+        # ── Targets: the aggregate steady state we want ────────────────────
+        r: "r_ss"         # the real rate equals the Taylor-rule intercept (delivered by β)
+        Ns: 1.0           # hours normalized to 1 (delivered by ω)
+        Nd: 1.0           # labor demand equals supply
+        Y: 1.0            # output normalized to 1 (delivered by Z_ss below)
+        K: 10.0           # capital target (delivered by α below)
+        p_e: 11.2         # equity-price target (delivered by μp below)
+        # ── Policy choices and consistent implications ─────────────────────
+        π: 0.0            # POLICY CHOICE: steady-state price inflation
+        πw: 0.0           # zero wage inflation follows from π = 0 and a constant wage
+        i: "r"            # the Taylor rule at π = 0 delivers i = r
+        Q: 1.0            # a constant capital stock means Q = 1
+        G: "G_ss"
+        # ── Computed parameters: what the targets force them to be ─────────
+        mc: "1 - r_ss*(p_e - K)"      # dividends must support the equity price: D = r·p
+        μp: "1 / mc"                # the NKPC at π = 0 then forces this markup
+        α: "(r_ss + δ) * (K / mc)"  # the capital FOC at Q = 1 forces this share
+        Z_ss: "K^(-α)"              # Y = 1 at K = 10, Ns = Nd = 1 forces this level
+      guesses:
+        β: 0.98, (0.95, 1.0)
+        ω: 1.0, (0.0, 3.0)
+        C: 0.6, (0.0, Inf)
+        w: 0.66, (0.0, Inf)
+        B: 2.8, (0.0, Inf)
+        S: 1.0, (0.5, 1.5)
+        τ: 0.36, (0.0, 1.0)
+        I: 0.2, (0.0, Inf)
+        D: 0.14, (0.0, Inf)
+
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (AR(1)) (NK2-X1)"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+  - variable: "ε_G"
+    description: "Government spending shock (off in this experiment)"
+    path: 0.0
+  - variable: "ε_μ"
+    description: "Price markup shock (off in this experiment)"
+    path: 0.0
+  - variable: "ε_Z"
+    description: "Technology shock (off in this experiment)"
+    path: 0.0
+  - variable: "ε_i"
+    description: "Investment wedge shock (off in this experiment)"
+    path: 0.0
+  - variable: "ε_μw"
+    description: "Wage markup shock (off in this experiment)"
+    path: 0.0
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

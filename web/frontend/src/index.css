@@ -1,0 +1,1404 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2024–2026 Vasudeva Ramaswamy */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Working Paper theme (design notes §3). Everything sits on paper; nothing
+   inverts except the workspace button. */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-paper-ground text-ink-body font-sans antialiased;
+    text-wrap: pretty;
+  }
+
+  /* §2.11 standing rule: body text never below 16px on a phone. */
+  @media (max-width: 759px) {
+    body { font-size: 17px; }
+  }
+
+  /* KaTeX — equations are fixed objects that scroll sideways, never wrapped
+     or shrunk (§2.11). */
+  .katex { font-size: 1em; }
+  .katex-display { overflow-x: auto; overflow-y: hidden; }
+}
+
+@layer components {
+  /* ---- Page furniture -------------------------------------------------- */
+
+  /* Section eyebrow: mono, uppercase, letterspaced. Oxblood on rails,
+     faint on page heads. Never put text with variable names in one —
+     case is semantic. */
+  .eyebrow {
+    @apply font-plexmono text-[11px] uppercase tracking-[0.12em] text-paper-mute;
+  }
+  .eyebrow-accent {
+    @apply font-plexmono text-[11px] uppercase tracking-[0.12em] text-oxblood;
+  }
+
+  .wp-title {
+    @apply font-spectral font-normal text-ink text-[34px] leading-[1.25] tracking-[-0.012em];
+  }
+  .wp-standfirst {
+    @apply font-spectral text-[19px] leading-[1.7] text-ink-body max-w-[66ch];
+  }
+  .wp-lede {
+    @apply text-[16px] leading-[1.75] text-ink-muted max-w-[66ch];
+  }
+  .wp-h2 {
+    @apply font-spectral font-semibold text-ink text-[20px] leading-snug;
+  }
+  .wp-h3 {
+    @apply font-spectral font-semibold text-ink text-[17.5px] leading-snug;
+  }
+  .wp-prose {
+    @apply text-[16px] leading-[1.75] text-ink-body max-w-[74ch];
+  }
+  .wp-link {
+    /* Underlined at rest, as links in the tutorials and the Reference are
+       (Vasudeva 2026-12-03: a link must look like one at first glance). */
+    @apply text-oxblood underline decoration-oxblood-underline underline-offset-4 hover:decoration-oxblood;
+  }
+
+  /* ---- Verbatim text (§2.13 case 2) ----------------------------------- */
+  /* One surface for anything quoted: YAML, Julia, a shell line. Oxblood
+     for the token that names something, mute for what is not part of the
+     thing. Never syntax highlighting. Long lines scroll, never wrap. */
+  .code-surface {
+    @apply bg-paper-2 border border-paper-rule rounded-wp-lg font-plexmono text-[14px]
+           leading-[1.9] text-ink-code overflow-x-auto whitespace-pre px-4 py-3;
+  }
+  .code-inline {
+    @apply font-plexmono text-[0.9em] text-ink-code bg-paper-2 border border-paper-inner
+           rounded-wp px-1 py-px;
+  }
+  .code-key    { @apply text-oxblood; }
+  .code-mute   { @apply text-paper-mute; }
+
+  /* Printed output (§2.13 case 2, 34b): the same surface with a tinted
+     header strip that *tells* the reader what it is. */
+  .print-surface {
+    @apply bg-paper-2 border border-paper-rule rounded-wp-lg overflow-hidden;
+  }
+  .print-strip {
+    @apply bg-paper-strip border-b border-paper-rule font-plexmono text-[11px]
+           uppercase tracking-[0.12em] text-ink-muted px-4 py-1.5;
+  }
+  .print-body {
+    @apply font-plexmono text-[14px] leading-[1.9] text-ink-code overflow-x-auto
+           whitespace-pre px-4 py-3;
+  }
+
+  /* ---- Controls -------------------------------------------------------- */
+  /* The one dark object in the design. */
+  .btn-workspace {
+    @apply inline-flex items-center justify-center font-spectral text-[15px] text-paper
+           bg-ink rounded-wp px-4 py-[7px] hover:bg-ink-code transition-colors
+           disabled:bg-paper-disabled disabled:text-paper disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply inline-flex items-center gap-2 font-spectral text-[15px] text-paper bg-ink
+           rounded-wp px-4 py-[7px] hover:bg-ink-code transition-colors
+           disabled:bg-paper-disabled disabled:text-paper disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 font-spectral text-[15px] text-ink bg-paper
+           border border-paper-rule rounded-wp px-4 py-[6px] hover:bg-paper-2
+           transition-colors disabled:text-paper-mute disabled:border-paper-inner disabled:cursor-not-allowed;
+  }
+
+  .input {
+    @apply w-full bg-paper border border-paper-rule rounded-wp px-3 py-2 text-[15px]
+           text-ink font-plexmono placeholder:text-paper-mute
+           focus:outline-none focus:border-oxblood focus:ring-1 focus:ring-oxblood-border;
+  }
+  .select {
+    @apply w-full bg-paper border border-paper-rule rounded-wp px-3 py-2 text-[15px]
+           text-ink focus:outline-none focus:border-oxblood focus:ring-1 focus:ring-oxblood-border;
+  }
+
+  /* ---- Builder fields (Build page design sheet, 2026-09-19) ------------ */
+  /* 13px text, 6px/9px padding, 3px radius. On focus the border thickens to
+     1.5px oxblood and the padding gives back the half pixel so the box does
+     not shift. Mono for a symbol, sans (font-ui) for English. */
+  .field {
+    @apply w-full bg-paper border border-paper-field rounded-wp px-[9px] py-[6px] text-[15px]
+           leading-[1.4] text-ink placeholder:text-paper-mute
+           focus:outline-none focus:border-oxblood focus:border-[1.5px] focus:px-[8.5px] focus:py-[5.5px];
+  }
+  .field-mono { @apply field font-plexmono; }
+  .field-ui   { @apply field font-ui text-ink-body; }
+  /* A name or description the user writes in the form (2026-11-13): the
+     face it rests in (Literata), so the text does not change when the row
+     rests. Symbols and expressions are still typed in mono (.field-mono). */
+  .field-user { @apply field font-user text-ink-body; }
+  .field-select {
+    @apply field font-ui text-ink-body appearance-none bg-no-repeat pr-7;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'><path d='M0 0h8L4 5z' fill='%23a09484'/></svg>");
+    background-position: right 9px center;
+  }
+  /* A field at rest (Vasudeva, 2026-11-02): the same box as the field being
+     edited, drawn lighter (a fainter border), so that a value that can be
+     changed looks like a field before it is clicked. Same height as .field,
+     so a row does not move when it opens. */
+  .rest-cell {
+    @apply block min-w-0 min-h-[35px] bg-paper border border-paper-inner2 rounded-wp px-[9px] py-[6px]
+           transition-colors;
+  }
+  /* In a row at rest, every cell except the gaps (the column of the ×). */
+  .rest-row > :not([data-gap]) { @apply rest-cell; }
+  .rest-row:hover > :not([data-gap]),
+  button.rest-cell:hover { @apply border-paper-field; }
+  /* Group label inside a section: mono, uppercase, oxblood. */
+  .group-label {
+    @apply font-plexmono text-[13px] uppercase tracking-[0.1em] text-oxblood;
+  }
+  /* Column headings over a group's rows. */
+  .col-heading {
+    @apply font-plexmono text-[12px] uppercase tracking-[0.06em] text-paper-mute;
+  }
+  /* The quiet button that adds a row. */
+  .btn-add {
+    @apply inline-flex items-center font-spectral text-[15.5px] text-ink bg-paper border border-paper-button
+           rounded-wp px-4 py-[7px] hover:bg-paper-2 transition-colors;
+  }
+
+  /* A Helix expression the user entered, set as text by lib/helixToHtml.ts
+     (Vasudeva, 2026-11-13; open item I): Literata, upright, each name one
+     word, subscripts and superscripts drawn without changing the line's
+     height. The spacing is the one on Docs/lookfeel/fonts.html. */
+  .helix-expr {
+    @apply font-user;
+    font-style: normal;
+    letter-spacing: 0;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+  }
+  .helix-expr sub, .helix-expr sup { font-size: .72em; line-height: 0; position: relative; vertical-align: baseline; }
+  .helix-expr sub { top: .32em; }
+  .helix-expr sup { top: -.48em; }
+  .helix-expr .op  { padding: 0 .2em; }
+  .helix-expr .rel { padding: 0 .32em; }
+  .helix-expr sup .op, .helix-expr sub .op { padding: 0 .06em; }
+
+  /* Card — a paper panel with a hairline. Radii stay small (§3). */
+  .card {
+    @apply bg-paper border border-paper-rule rounded-wp-lg;
+  }
+  .section-title {
+    @apply eyebrow mb-3;
+  }
+
+  /* Raw log (Monitor's "full log") — paper, not a terminal (§2.13). */
+  .log-output {
+    @apply print-body max-h-64 overflow-y-auto;
+  }
+
+  /* ---- A tutorial, rendered from its Markdown (30d) ------------------- */
+  /* The file's own structure, in the site's reading furniture. Equations,
+     tables and code are fixed objects that scroll sideways inside their own
+     box; the page never does (§2.11). */
+  .tut-md {
+    @apply text-[16px] leading-[1.75] text-ink-body;
+  }
+  .tut-md p { @apply my-4; }
+  /* Prose keeps the site's reading measure; tables and code may use the
+     whole column. A tutorial with the model pane hidden sets
+     --tut-measure: none: its column is narrower and centred, and the prose
+     fills it (TutorialReader `wide`). */
+  .tut-md p,
+  .tut-md ul,
+  .tut-md ol,
+  .tut-md blockquote,
+  .tut-md h2,
+  .tut-md h3,
+  .tut-md h4,
+  .tut-md .tut-math { max-width: var(--tut-measure, 74ch); }
+  /* KaTeX at the text size (its default is 1.21em). */
+  .tut-md .katex { font-size: 1em; }
+  .tut-md h2,
+  .tut-md h3,
+  .tut-md h4 { scroll-margin-top: var(--tut-scroll-top, 124px); }
+  .tut-md h2 { @apply font-spectral font-semibold text-ink text-[23px] leading-snug mt-14 mb-4; }
+  .tut-md h3 { @apply font-spectral font-semibold text-ink text-[18px] leading-snug mt-10 mb-3; }   /* 19 → 18 (tutorial redesign T10) */
+  .tut-md h4 { @apply font-spectral font-semibold italic text-ink text-[17px] leading-snug mt-8 mb-2; }
+  .tut-md > :first-child { @apply mt-8; }
+  .tut-md hr { @apply border-0 border-t border-paper-rule my-12; }
+  .tut-md hr + h2 { @apply mt-0; }
+  .tut-md strong { @apply font-semibold text-ink; }
+  .tut-md a {
+    @apply text-oxblood underline decoration-oxblood-underline underline-offset-4 hover:decoration-oxblood;
+  }
+  .tut-md ul { @apply list-disc pl-6 my-4; }
+  .tut-md ol { @apply list-decimal pl-6 my-4; }
+  .tut-md li { @apply my-1.5 pl-1; }
+  .tut-md li::marker { @apply text-paper-mute; }
+  .tut-md li > p { @apply my-1.5; }
+  /* Inline code wraps rather than push the page sideways on a phone. */
+  .tut-md :not(pre) > code {
+    @apply code-inline;
+    overflow-wrap: anywhere;
+  }
+  .tut-md a > code { @apply text-oxblood border-oxblood-border; }
+
+  /* Asides — the files' "> **Economics aside — …**" and "> **Helix note — …**"
+     blockquotes — are quiet notes on a left rule. */
+  .tut-md blockquote {
+    @apply border-l-2 border-paper-button pl-[18px] py-0.5 my-7 text-[15.5px] leading-[1.7];
+  }
+  .tut-md blockquote.tut-aside-helix { @apply border-oxblood-border; }
+  .tut-md blockquote p { @apply my-2.5; }
+  .tut-md blockquote > :first-child { @apply mt-0; }
+  .tut-md blockquote > :last-child { @apply mb-0; }
+
+  /* Display math. The tag is laid out after the equation, flush right,
+     instead of floating over it. When the two do not fit side by side, a
+     single tag drops below the equation, right-aligned (§2.11); a column of
+     per-row tags (gather, align) stays beside its rows and scrolls with them. */
+  .tut-md .tut-math { @apply my-5; }
+  /* (The @layer base rule for .katex-display is purged by Tailwind — the
+     class never appears in the source — so the scroll is set here.) */
+  .tut-md .katex-display { @apply my-5 py-1 overflow-x-auto overflow-y-hidden; }
+  .tut-md .tut-math > .katex-display { @apply my-0; }
+  .tut-md .katex-display > .katex > .katex-html {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  .tut-md .katex-display > .katex > .katex-html:has(> .tag > .vlist-t > .vlist-r > .vlist > :nth-child(2)) {
+    flex-wrap: nowrap;
+  }
+  .tut-md .katex-display > .katex > .katex-html::before,
+  .tut-md .katex-display > .katex > .katex-html::after {
+    content: '';
+    flex: 1 0 0;
+  }
+  .tut-md .katex-display > .katex > .katex-html > .tag {
+    position: static;
+    order: 1;
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding-left: 1.5em;
+  }
+
+  /* Tables: the site's hairline table; wide ones scroll in their own box. */
+  .tut-md .tut-table { @apply overflow-x-auto my-6; }
+  .tut-md .tut-table table { @apply border-collapse text-[15px] leading-[1.6]; }
+  .tut-md .tut-table th {
+    @apply text-left font-spectral font-semibold text-ink py-2 pr-5 border-b border-ink align-bottom;
+  }
+  .tut-md .tut-table td { @apply py-2 pr-5 border-b border-paper-inner align-top; }
+  /* A key name in a cell stays whole; a wide table scrolls in its box instead. */
+  .tut-md .tut-table code { overflow-wrap: normal; white-space: nowrap; }
+  .tut-md .tut-table th:last-child,
+  .tut-md .tut-table td:last-child { @apply pr-0; }
+
+  /* Code: the site's one verbatim surface (§2.13), the language as a quiet label. */
+  .tut-md .tut-code { @apply relative my-5; }
+  .tut-md .tut-code-lang {
+    @apply absolute top-2 right-3 font-plexmono text-[11px] uppercase tracking-[0.12em] text-paper-mute select-none pointer-events-none;
+  }
+
+  /* Figures. A picture of the form sits on a hairline frame, at most its
+     column's width; a drawing (SVG, set into the page) has no frame. */
+  .tut-md p:has(> img:only-child),
+  .tut-md p:has(> .tut-svg:only-child) { max-width: none; @apply my-7; }
+  .tut-md img { @apply block h-auto border border-paper-rule rounded-wp-lg; max-width: min(100%, 720px); }
+  .tut-md .tut-svg { @apply block; max-width: 720px; }
+  .tut-md .tut-svg > svg { @apply block w-full h-auto; }
+
+  /* A fold: "<details><summary>See how the YAML code would look</summary>",
+     the file's code under it. The summary is a quiet line with a turning
+     mark; the code keeps the site's verbatim surface. */
+  .tut-md details:not(.tut-aside) { @apply my-5; }
+  .tut-md details:not(.tut-aside) > summary {
+    @apply inline-flex items-center gap-2 cursor-pointer select-none list-none
+           font-plexmono text-[12.5px] text-ink-muted hover:text-oxblood py-1;
+  }
+  .tut-md details > summary::-webkit-details-marker { display: none; }
+  .tut-md details:not(.tut-aside) > summary::before {
+    content: '';
+    @apply inline-block w-0 h-0 border-y-[4.5px] border-y-transparent border-l-[6px] border-l-current transition-transform;
+  }
+  .tut-md details:not(.tut-aside)[open] > summary::before { transform: rotate(90deg); }
+  .tut-md details > .tut-code { @apply mt-2 mb-0; }
+
+  /* Sections that fold (Vasudeva, 2026-11-12). Closed, the headings make a
+     list: the number in mono, the title, a mark that turns when open. The
+     body is hidden="until-found", so find-in-page still reaches it. */
+  .tut-md .tut-sec { @apply border-b border-paper-rule; }
+  .tut-md > hr + .tut-sec,
+  .tut-md > .tut-sec:first-child { @apply border-t border-paper-rule; }
+  .tut-md > hr:has(+ .tut-sec) { @apply mb-0; }
+  .tut-md .tut-sec > h2.tut-sec-head { @apply m-0 max-w-none text-[20px]; }   /* 22 → 20 (Vasudeva, 2026-11-13: "a bit too big") */
+  .tut-md .tut-sec-toggle {
+    @apply w-full flex items-baseline gap-3 py-[15px] text-left font-spectral font-semibold text-ink
+           hover:text-oxblood focus:outline-none focus-visible:text-oxblood cursor-pointer;
+  }
+  .tut-md .tut-sec-num { @apply w-[20px] shrink-0 font-plexmono font-normal text-[13px] text-paper-mute; }
+  .tut-md .tut-sec-title { @apply flex-1 min-w-0; }
+  .tut-md .tut-sec-mark {
+    @apply shrink-0 self-center w-[9px] h-[9px] mr-[4px] border-r-[1.5px] border-b-[1.5px] border-current
+           text-paper-mute transition-transform;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .tut-md .tut-sec-toggle[aria-expanded="true"] .tut-sec-mark { transform: translateY(2px) rotate(-135deg); }
+  .tut-md .tut-sec-toggle:hover .tut-sec-mark { @apply text-oxblood; }
+  .tut-md .tut-sec-body { @apply pb-10; }
+  /* A closed body keeps its box under hidden="until-found": no padding then. */
+  .tut-md .tut-sec-body[hidden] { @apply p-0; }
+  .tut-md .tut-sec-body > :first-child { @apply mt-1; }
+  .tut-md .tut-sec-body > hr:last-child { display: none; }
+
+  /* Asides (Vasudeva, 2026-11-12: "much more distinctively set apart"): a
+     tinted panel, folded to one line with its kind and title. A Helix note
+     is oxblood; an economics aside is ochre. In the tutorial's own face, with
+     a 1px border all round (tutorial redesign T3, 2026-11-15). */
+  .tut-md details.tut-aside {
+    @apply my-6 rounded-wp-lg border font-spectral text-[15.5px] leading-[1.7] text-ink-body;
+    max-width: var(--tut-measure, 74ch);
+  }
+  .tut-md details.tut-aside-helix { @apply bg-[#fbf4f2] border-oxblood-border; }
+  .tut-md details.tut-aside-econ  { @apply bg-status-lookbg border-status-lookrule; }
+  .tut-md details.tut-aside > summary {
+    @apply flex items-baseline gap-x-3 gap-y-0.5 flex-wrap px-4 py-[11px] cursor-pointer select-none list-none;
+  }
+  .tut-md details.tut-aside > summary::after {
+    content: '';
+    @apply ml-auto self-center w-[7px] h-[7px] border-r-[1.5px] border-b-[1.5px] border-current text-paper-mute transition-transform;
+    transform: rotate(45deg);
+  }
+  .tut-md details.tut-aside[open] > summary::after { transform: rotate(-135deg); }
+  .tut-md .tut-aside-kind { @apply shrink-0 font-plexmono text-[11px] uppercase tracking-[0.12em]; }
+  .tut-md .tut-aside-helix .tut-aside-kind { @apply text-oxblood; }
+  .tut-md .tut-aside-econ .tut-aside-kind { color: #7a6327; }   /* 5.4:1 on the ochre tint (T3) */
+  .tut-md .tut-aside-title { @apply text-ink font-medium; }
+  .tut-md details.tut-aside > summary:hover .tut-aside-title { @apply text-oxblood; }
+  .tut-md .tut-aside-body { @apply px-4 pb-3 -mt-1; }
+  .tut-md .tut-aside-body p { @apply my-2 max-w-none; }
+  .tut-md .tut-aside-body .katex { font-size: 1.02em; }
+
+  /* ---- A Reference page written as Markdown (§2.6) -------------------- */
+  /* The tutorial's reading furniture, plus the parts only Reference has: a
+     key heading that is code, citations, the bibliography's entries, and the
+     registry's messages. */
+  .ref-md > :first-child { @apply mt-0; }
+  /* Version A (Docs/lookfeel/LOOK_AND_FEEL.md): a hairline above each section
+     heading of a Reference page, with a short oxblood bar at its start.
+     Reference only; the tutorials share .tut-md and are not changed. */
+  .ref-md h2 { @apply relative pt-5 border-t border-paper-rule; }
+  .ref-md h2::before { content: ''; @apply absolute left-0 -top-[2px] w-14 h-[3px] bg-oxblood; }
+  .ref-md > h2:first-child, .ref-md > :first-child > h2:first-child { @apply pt-0 border-t-0; }
+  .ref-md > h2:first-child::before, .ref-md > :first-child > h2:first-child::before { display: none; }
+  .ref-md h3 code { @apply text-[0.95em]; }
+  .ref-md a.cite { @apply no-underline hover:underline; }
+  .ref-arrived { animation: ref-arrived 1.6s ease-out; }
+  @keyframes ref-arrived {
+    from { background-color: #f7ece9; }
+    to   { background-color: transparent; }
+  }
+  .ref-works li { @apply my-2.5; }
+  .ref-entry { @apply py-3.5 border-b border-paper-inner max-w-[74ch]; scroll-margin-top: 90px; }
+  .ref-entry p { @apply my-1; }
+  .ref-entry-links { @apply flex flex-wrap gap-x-4 text-[14.5px]; }
+  .ref-entry-note { @apply text-[15px]; }
+  .ref-entry-label { @apply font-plexmono text-[11.5px] uppercase tracking-[0.1em] text-paper-mute mr-1.5; }
+  .ref-entry-cited { @apply text-[14px] text-ink-muted; }
+  .ref-message { @apply py-4 border-b border-paper-inner; scroll-margin-top: 90px; }
+  .ref-message h3 { @apply mt-2 mb-1; }
+  .ref-message-title { @apply font-spectral; }
+  .ref-message-meta { @apply my-1 text-[14px] text-ink-muted; }
+  .ref-sev { @apply font-plexmono text-[11.5px] uppercase tracking-[0.1em]; }
+  .ref-sev-stops_solve,
+  .ref-sev-result_not_usable { @apply text-status-blocks; }
+  .ref-sev-advisory { @apply text-status-looktext; }
+  .ref-sev-progress { @apply text-paper-mute; }
+  .ref-template { @apply my-2 text-[13.5px] leading-[1.6] whitespace-pre-wrap; overflow-wrap: anywhere; }
+  .ref-variants ul { @apply list-none pl-4; }
+  .ref-message-see { @apply text-[14.5px] text-ink-muted; }
+
+  /* ---- Mono strips scroll sideways with one right-edge fade (§2.11) --- */
+  .mono-scroll {
+    @apply overflow-x-auto whitespace-nowrap;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+            mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  }
+}
+
+/* The refrain "focus on the economics" (Vasudeva, 2026-12-02: one look
+   wherever it appears on the site; the landing page has its own copy of the
+   rule in landing.css). */
+.refrain { @apply italic font-semibold text-oxblood whitespace-nowrap; }
+
+/* A flowchart in a Reference page (Writing a model in Helix,
+   "What heterogeneity means in Helix"; Vasudeva 2026-12-07). Outside
+   @layer components: its classes appear only in Markdown, which Tailwind
+   does not scan, so inside the layer they would be purged. */
+/* Questions in the left column; "Yes" leads right to an outcome, "No" leads down to the
+   next question. Blue-green is structure only (LOOK_AND_FEEL.md). */
+.hx-flow { @apply my-8 text-[15.5px] leading-[1.5]; --q: 19rem; }
+.hx-flow-step { display: grid; grid-template-columns: var(--q) 5.5rem minmax(0, 1fr); align-items: center; }
+.hx-flow-q { @apply self-stretch flex items-center bg-paper border-[1.5px] border-sea rounded-wp-lg px-4 py-3 font-spectral text-[16.5px] text-ink; }
+.hx-flow-out,
+.hx-flow-act { @apply bg-sea-tint border border-sea-border rounded-wp-lg px-4 py-3 text-ink-body; }
+.hx-flow-stop { @apply bg-paper-chip border border-paper-rule rounded-wp-lg px-4 py-3 text-ink-muted; }
+.hx-flow-lab { @apply font-plexmono text-[11.5px] uppercase tracking-[0.1em] text-ink-muted; }
+.hx-flow-yes { @apply relative self-stretch flex items-center justify-center; }
+.hx-flow-yes::before { content: ''; @apply absolute left-0 right-[7px] top-1/2 border-t-[1.5px] border-sea-border; }
+.hx-flow-yes::after { content: ''; @apply absolute right-0 top-1/2 -translate-y-1/2;
+  border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid theme('colors.sea.border'); }
+.hx-flow-yes .hx-flow-lab { @apply relative -top-3 bg-paper px-1.5; }
+.hx-flow-no,
+.hx-flow-down { @apply relative h-11; width: var(--q); }
+.hx-flow-no::before,
+.hx-flow-down::before { content: ''; @apply absolute left-1/2 top-0 bottom-[7px] border-l-[1.5px] border-sea-border; }
+.hx-flow-no::after,
+.hx-flow-down::after { content: ''; @apply absolute bottom-0 left-1/2 -translate-x-1/2;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid theme('colors.sea.border'); }
+.hx-flow-no .hx-flow-lab { @apply absolute top-1/2 -translate-y-1/2; left: calc(50% + 0.6rem); }
+.hx-flow > .hx-flow-act,
+.hx-flow > .hx-flow-stop { width: var(--q); }
+@media (max-width: 639px) {
+  .hx-flow { --q: 100%; }
+  .hx-flow-step { grid-template-columns: 3.25rem minmax(0, 1fr); row-gap: 0.5rem; }
+  .hx-flow-q { grid-column: 1 / -1; }
+  .hx-flow-yes { justify-content: flex-start; }
+  .hx-flow-yes::before, .hx-flow-yes::after { display: none; }
+  .hx-flow-yes .hx-flow-lab { @apply static p-0 bg-transparent; }
+  .hx-flow-no::before, .hx-flow-down::before { left: 1.1rem; }
+  .hx-flow-no::after, .hx-flow-down::after { left: 1.1rem; }
+  .hx-flow-no .hx-flow-lab { left: 1.8rem; }
+}
+
+/* Results views: the figure beside its controls only when the Results panel
+   is wide enough (a container query, so a 600 px workspace on a wide screen
+   stacks them). ui.tsx VIEW_GRID; PathsView two figures a row. */
+.view-grid { display: grid; gap: 2rem; }
+@container results (min-width: 700px) {
+  .view-grid { grid-template-columns: minmax(0, 1fr) 272px; }
+}
+@container results (min-width: 980px) {
+  .paths-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The steady-state views (Results tab redesign, 2026-11-22,
+   Docs/results_redesign_spec.md): the view chooser's tiles, the tables, the
+   small multiples. Names and descriptions the user wrote are in Literata. */
+.ss-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; width: 132px;
+  padding: 11px 13px 10px; border: 1px solid #e3dccd; border-radius: 4px; background: #fffdf8;
+  font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; color: #23201c; text-align: left;
+  transition: border-color .12s, background-color .12s; }
+.ss-tile svg { color: #8f8879; display: block; }
+.ss-tile:hover { border-color: #e0c4c0; background: #fffaf3; }
+.ss-tile:hover svg { color: #6b6459; }
+.ss-tile[aria-selected="true"] { border-color: #8c2f28; background: #f7ece9; color: #8c2f28; box-shadow: inset 0 0 0 1px #8c2f28; }
+.ss-tile[aria-selected="true"] svg { color: #8c2f28; }
+.ss-tile:focus-visible { outline: 2px solid #8c2f28; outline-offset: 2px; }
+@container results (max-width: 560px) {
+  .ss-tiles { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ss-tile { width: auto; }
+}
+
+table.ss-t { width: 100%; border-collapse: collapse; }
+table.ss-t th { text-align: left; padding: 6px 0; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  text-transform: uppercase; letter-spacing: .1em; color: #766e62; font-weight: 400;
+  border-bottom: 1px solid #e3dccd; white-space: nowrap; }
+table.ss-t td { padding: 6px 0; border-top: 1px solid #efe9db; font-size: 15px; color: #23201c; vertical-align: baseline; }
+table.ss-t .num { text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 18px; }
+table.ss-t th.num { text-align: right; }
+table.ss-t .nm { padding-right: 14px; white-space: nowrap; font-family: 'Literata', Georgia, serif; }
+table.ss-t th:first-child { padding-right: 14px; }
+table.ss-t .ds { color: #6b6459; font-size: 14.5px; padding-right: 8px; width: 100%; font-family: 'Literata', Georgia, serif; }
+table.ss-t tr.grp td { padding: 18px 0 6px; border-top: 0; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  text-transform: uppercase; letter-spacing: .1em; color: #8c2f28; }
+table.ss-t tr.grp + tr td { border-top: 0; }
+table.ss-t .neg { color: #8c2f28; }
+table.ss-t .held { color: #a09484; }
+.ss-tag { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: #766e62; border: 1px solid #e3dccd;
+  border-radius: 3px; padding: 0 5px; margin-left: 8px; white-space: nowrap; }
+
+.ss-panels { display: grid; gap: 16px; }
+@container results (min-width: 980px) {
+  .ss-panels.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ss-facets { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@container results (min-width: 760px) { .ss-facets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container results (min-width: 1180px) { .ss-facets { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ===========================================================================
+   The workspace form (redesign of 2026-11-14, Docs/form_redesign_spec.md).
+   Plain CSS, outside Tailwind's layers, because the narrow layouts follow the
+   width of the workspace itself, not the window: the workspace is a
+   container (.ws-root), and a tutorial's model pane is narrow inside a wide
+   window (§5.15). Wide ≥ 961px of form; narrow ≤ 960px; phone ≤ 700px.
+   =========================================================================== */
+
+.ws-root { container: ws / inline-size; }
+.ws-pad { max-width: 1240px; padding: 24px 40px 48px; }
+.ws-pad.compact { padding: 20px 28px 40px; }
+
+/* Buttons of the form: a quiet button, a destructive one, a plain one. */
+.btn-quiet {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.4; color: theme(colors.ink.DEFAULT);
+  background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.button); border-radius: 3px;
+  padding: 6px 13px; cursor: pointer; white-space: nowrap; transition: background-color .15s;
+}
+.btn-quiet:hover { background: theme(colors.paper.2); }
+.btn-quiet:disabled { cursor: not-allowed; color: theme(colors.paper.mute); background: theme(colors.paper.2); border-color: theme(colors.paper.inner2); }
+.btn-discard {
+  font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.4; color: theme(colors.paper.DEFAULT);
+  background: theme(colors.status.blocks); border: 0; border-radius: 3px; padding: 7px 13px; cursor: pointer; white-space: nowrap;
+}
+.btn-discard:hover { background: #943a31; }
+.btn-plain {
+  font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.4; color: theme(colors.ink.muted);
+  background: none; border: 0; padding: 6px 8px; cursor: pointer;
+}
+.btn-plain:hover { color: theme(colors.ink.DEFAULT); }
+/* An oxblood text button, underlined ("+ Add policy", "Remove"). */
+.link-ox {
+  font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.oxblood.DEFAULT);
+  background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap;
+  text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px;
+}
+.link-ox:hover { text-decoration-color: theme(colors.oxblood.DEFAULT); }
+.link-ox:disabled { color: theme(colors.paper.mute); text-decoration-color: theme(colors.paper.inner); cursor: not-allowed; }
+
+/* Every control of the form shows where the keyboard is. */
+.ws-root :focus-visible { outline: 2px solid theme(colors.oxblood.DEFAULT); outline-offset: 2px; border-radius: 2px; }
+.ws-root input.field:focus-visible, .ws-root input.field-mono:focus-visible, .ws-root input.field-user:focus-visible,
+.ws-root select.field-select:focus-visible, .ws-root textarea:focus-visible { outline: none; }
+
+/* A label over a field, or a table's heading: mono, uppercase, --label.
+   A symbol inside keeps its case (.nc): case is semantic. */
+.ws-lbl { display: block; font-family: theme(fontFamily.plexmono); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: theme(colors.ink.label); margin-bottom: 5px; }
+.ws-lbl .nc, .ft-h .nc { text-transform: none; }
+.ws-note { font-family: theme(fontFamily.ui); font-size: 13.5px; line-height: 1.55; color: theme(colors.ink.muted); margin-top: 6px; max-width: 72ch; }
+.ws-reads { font-family: theme(fontFamily.ui); font-size: 13px; color: theme(colors.ink.muted); margin-top: 5px; overflow-x: auto; }
+.ws-reads .helix-expr { font-size: 15.5px; color: theme(colors.ink.DEFAULT); margin-left: 4px; }
+
+/* ---- Tables: the column headings are the only headings (§5.5) ---------- */
+.ft { margin-top: 30px; }
+.ft.first { margin-top: 14px; }
+.ft-head, .ft-row { display: grid; grid-template-columns: var(--cols); column-gap: 12px; align-items: start; }
+.ft-head { position: relative; padding: 9px 34px 7px 9px; border-top: 1px solid theme(colors.paper.table); border-bottom: 1px solid theme(colors.paper.rule); }
+.ft-h { font-family: theme(fontFamily.plexmono); font-size: 12px; font-weight: 600; line-height: 1.5; letter-spacing: .06em; text-transform: uppercase; color: theme(colors.ink.label); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ft-h:first-child { color: theme(colors.oxblood.DEFAULT); letter-spacing: .08em; }
+.ft-add { position: absolute; right: 0; top: 7px; }
+.ft-row-wrap { position: relative; border-bottom: 1px solid theme(colors.paper.inner); }
+.ft-body > .ft-row-wrap:last-child { border-bottom: 0; }
+.ft-row { padding: 8px 34px 8px 9px; }
+.ft-row-wrap.rest > .ft-row { cursor: pointer; transition: background-color .15s; }
+.ft-row-wrap.rest:hover, .ft-row-wrap.rest:focus-within { background: theme(colors.paper.2); }
+.ft-row-wrap.open { background: theme(colors.paper.2); border-radius: 4px; box-shadow: inset 0 0 0 1px theme(colors.paper.rule); }
+.ft-row-wrap.open > .ft-row { padding-top: 9px; padding-bottom: 11px; }
+.ft-row-wrap.flag { background: theme(colors.status.blockstint); }
+.ft-c { min-width: 0; }
+.ft-sym, .ft-ex { font-family: theme(fontFamily.user); font-size: 16px; line-height: 1.45; color: theme(colors.ink.DEFAULT); }
+.ft-ex { overflow-x: auto; }
+.ft-sym .helix-expr, .ft-ex .helix-expr { color: theme(colors.ink.DEFAULT); }
+.ft-ds { font-family: theme(fontFamily.user); font-size: 15.5px; line-height: 1.5; color: theme(colors.ink.body); overflow-wrap: anywhere; }
+.ft-spec { font-family: theme(fontFamily.ui); font-size: 13.5px; line-height: 1.55; color: theme(colors.ink.muted); overflow-wrap: anywhere; }
+.ft-spec .helix-expr { font-size: 15px; color: theme(colors.ink.body); white-space: normal; }
+.ft-kw { font-family: theme(fontFamily.plexmono); font-size: 14px; line-height: 1.6; color: theme(colors.oxblood.DEFAULT); }
+.ft-empty { grid-column: 1 / -1; font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.ink.muted); }
+.ft-muted { color: theme(colors.paper.mute); font-family: theme(fontFamily.ui); font-size: 14px; }
+.ft-del {
+  position: absolute; right: 6px; top: 9px; width: 24px; height: 24px; display: none; align-items: center; justify-content: center;
+  border: 0; background: none; color: theme(colors.ink.label); border-radius: 3px; cursor: pointer;
+}
+.ft-del svg { width: 10px; height: 10px; }
+.ft-del:hover { color: theme(colors.status.blocks); background: theme(colors.status.blockstint); }
+.ft-row-wrap.rest:hover > .ft-del, .ft-row-wrap:focus-within > .ft-del, .ft-row-wrap.open > .ft-del { display: inline-flex; }
+/* What opens under a row: the state editor, an exogenous variable's path. */
+.ft-rail { grid-column: 1 / -1; margin: 12px 0 2px 2px; padding: 4px 0 2px 16px; border-left: 1px solid theme(colors.oxblood.border); display: grid; gap: 14px; }
+.ft-rail .two { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; }
+.ft-rail .three { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 12px; }
+.ft-rail .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
+
+/* The "?" beside a table's first heading, and what it opens (§5.10). */
+.ft-help {
+  width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  border: 1px solid theme(colors.oxblood.border); border-radius: 50%; background: theme(colors.paper.DEFAULT);
+  color: theme(colors.oxblood.DEFAULT); font-family: theme(fontFamily.ui); font-size: 11px; font-weight: 600; line-height: 1;
+  letter-spacing: 0; text-transform: none; cursor: pointer;
+}
+.ft-help:hover, .ft-help[aria-expanded="true"] { background: theme(colors.oxblood.tint); }
+.ws-pop {
+  position: absolute; z-index: 35; left: -8px; top: calc(100% + 8px); width: min(360px, calc(100cqw - 32px));
+  background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px;
+  box-shadow: 0 12px 30px -14px rgba(35,32,28,.35); padding: 12px 14px;
+  font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.55; color: theme(colors.ink.body);
+  text-transform: none; letter-spacing: 0; white-space: normal; text-align: left; font-weight: 400;
+}
+.ws-pop a { display: inline-block; margin-top: 6px; font-size: 13.5px; color: theme(colors.oxblood.DEFAULT); text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+
+/* A menu (More, Solve's arrow, the guess picker). */
+.ws-menu {
+  position: absolute; z-index: 25; display: grid; padding: 5px; min-width: 230px;
+  background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px;
+  box-shadow: 0 10px 28px -14px rgba(35,32,28,.3);
+}
+.ws-menu > button { text-align: left; font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.4; color: theme(colors.ink.DEFAULT); background: none; border: 0; border-radius: 3px; padding: 8px 10px; cursor: pointer; }
+.ws-menu > button:hover, .ws-menu > button:focus-visible { background: theme(colors.paper.2); outline: none; }
+.ws-menu > button:disabled { color: theme(colors.paper.mute); cursor: default; }
+.ws-menu .sub { display: block; font-size: 12.5px; color: theme(colors.ink.muted); margin-top: 1px; }
+
+/* An inline confirmation (Reset form, Start over, removing an agent). */
+.ws-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px;
+  background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px;
+  font-family: theme(fontFamily.ui); font-size: 14.5px; line-height: 1.5; color: theme(colors.ink.DEFAULT);
+}
+.ws-confirm .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+/* Tabs inside a section: the agents, the two steady states (§5.7, §5.11). */
+.ws-stabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 4px; border-bottom: 1px solid theme(colors.paper.rule); margin-bottom: 18px; }
+.ws-stab { font-family: theme(fontFamily.user); font-size: 16px; line-height: 1.5; color: theme(colors.ink.muted); background: none; border: 0; padding: 8px 14px 9px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.ws-stab:hover { color: theme(colors.ink.DEFAULT); }
+.ws-stab[aria-selected="true"] { color: theme(colors.ink.DEFAULT); border-bottom-color: theme(colors.oxblood.DEFAULT); }
+.ws-stab.prose { font-family: theme(fontFamily.spectral); }
+.ws-stabs .ws-stab-add { margin-left: auto; align-self: center; padding: 6px 4px; font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.oxblood.DEFAULT); background: none; border: 0; cursor: pointer; }
+.ws-stabs .ws-stab-add:hover { text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+
+/* Sections (§5.4, §5.6). */
+.ws-sec { background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px; scroll-margin-top: 96px; /* clear of the sticky site bar, as the site's other anchors (scroll-mt-24) */ }
+.ws-sec.open { border-color: theme(colors.oxblood.border); }
+.ws-sec.problem { border-color: theme(colors.status.blocksrule); }
+.ws-sec-head { width: 100%; display: grid; grid-template-columns: 14px 14px auto 1fr; align-items: center; gap: 0 14px; padding: 16px 28px 16px 26px; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 4px; }
+.ws-sec.open > .ws-sec-head { background: theme(colors.oxblood.tint); border-radius: 4px 4px 0 0; }
+.ws-sec-title { font-family: theme(fontFamily.spectral); font-size: 17.5px; line-height: 1.4; color: theme(colors.ink.DEFAULT); }
+.ws-sec.open .ws-sec-title { font-weight: 600; }
+.ws-sec-sum { justify-self: end; font-family: theme(fontFamily.plexmono); font-size: 12.5px; line-height: 1.5; color: theme(colors.ink.muted); text-align: right; }
+.ws-sec-sum.bad { color: theme(colors.status.blocks); }
+.ws-caret { width: 10px; height: 10px; color: theme(colors.ink.DEFAULT); transition: transform .25s cubic-bezier(0.16, 1, 0.3, 1); }
+.ws-sec.open > .ws-sec-head .ws-caret, details[open] > summary .ws-caret { transform: rotate(90deg); }
+.ws-dot { width: 9px; height: 9px; border-radius: 50%; display: block; }
+.ws-dot.has { background: theme(colors.ink.muted); }
+.ws-dot.empty { border: 1.5px solid theme(colors.paper.table); }
+.ws-dot.problem { background: theme(colors.status.blocks); box-shadow: 0 0 0 3px theme(colors.status.blockstint); }
+.ws-sec-body { padding: 18px 28px 26px; }
+.ws-lines { display: grid; gap: 6px; padding: 0 28px 18px 80px; margin-top: -4px; }
+.ws-lines > button { display: grid; grid-template-columns: 210px 1fr; gap: 0 20px; background: none; border: 0; padding: 2px 6px; margin: 0 -6px; border-radius: 3px; cursor: pointer; text-align: left; }
+.ws-lines > button:hover { background: theme(colors.paper.2); }
+.ws-lines .nm { font-family: theme(fontFamily.user); font-size: 16px; color: theme(colors.ink.DEFAULT); text-align: left; }
+.ws-lines .ln { font-family: theme(fontFamily.plexmono); font-size: 12.5px; color: theme(colors.ink.muted); align-self: center; text-align: left; }
+.ws-blurb { font-family: theme(fontFamily.spectral); font-size: 15.5px; line-height: 1.65; color: theme(colors.ink.body); max-width: 100ch; margin-bottom: 20px; }
+.ws-blurb .ref { font-family: theme(fontFamily.plexmono); font-size: 12.5px; white-space: nowrap; color: theme(colors.oxblood.DEFAULT); text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+.ws-problem { font-family: theme(fontFamily.ui); font-size: 14.5px; line-height: 1.55; color: theme(colors.ink.DEFAULT); background: theme(colors.status.blockstint); border: 1px solid theme(colors.status.blocksrule); border-radius: 4px; padding: 10px 14px; margin-bottom: 18px; }
+.ws-problem .lead { color: theme(colors.status.blocks); font-weight: 600; }
+.ws-problem .lead.look { color: theme(colors.ink.DEFAULT); }
+.ws-problem .sug { color: theme(colors.ink.muted); margin-top: 3px; }
+.ws-problem + .ws-problem { margin-top: -10px; }
+/* The one box for an error that stops the model: under the Solve row, as wide as the form */
+.ws-finding { font-family: theme(fontFamily.ui); font-size: 14.5px; line-height: 1.55; color: theme(colors.ink.DEFAULT); background: theme(colors.status.blockstint); border: 1px solid theme(colors.status.blocksrule); border-radius: 4px; padding: 12px 16px 13px; margin-top: 12px; }
+.ws-finding .eyebrow, .ws-finding .eyebrow button { font-family: theme(fontFamily.plexmono); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: theme(colors.status.blocks); }
+.ws-finding .eyebrow { margin-bottom: 4px; }
+.ws-finding .eyebrow button { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: theme(colors.status.blocksrule); text-underline-offset: 4px; }
+.ws-finding .lead { font-weight: 600; margin-bottom: 2px; }
+.ws-finding ul { list-style: disc; padding-left: 20px; }
+.ws-finding .link-ox { margin-top: 6px; font-size: 14px; }
+.ws-finding-more { margin-top: 10px; padding-top: 10px; border-top: 1px solid theme(colors.status.blocksrule); }
+.ws-finding-more h4 { font-family: theme(fontFamily.plexmono); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: theme(colors.ink.label); margin: 8px 0 3px; }
+.ws-finding-more h4:first-child { margin-top: 0; }
+.ws-finding-more .foot { margin-top: 10px; }
+.ws-finding-more .ref { font-family: theme(fontFamily.plexmono); font-size: 13px; color: theme(colors.oxblood.DEFAULT); text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+
+/* The agent's header line (§5.7). */
+.ws-agent-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 4px; }
+.ws-agent-name { font-family: theme(fontFamily.user); font-size: 19px; line-height: 1.4; color: theme(colors.ink.DEFAULT); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 1px 6px; margin-left: -7px; width: 16ch; max-width: 100%; }
+.ws-agent-name:hover { border-color: theme(colors.paper.field); background: theme(colors.paper.DEFAULT); }
+.ws-agent-name:focus { outline: none; border-color: theme(colors.oxblood.DEFAULT); background: theme(colors.paper.DEFAULT); }
+.ws-agent-name::placeholder { color: theme(colors.paper.mute); }
+.ws-agent-sum { font-family: theme(fontFamily.plexmono); font-size: 12.5px; color: theme(colors.ink.muted); }
+/* The Entry section of an agent (Docs/entry_form_spec.md): Vasudeva's text,
+   one row for every state, then mass and growth, then a fold for one
+   function that returns the joint array. The rows share the grid of the
+   tables (--cols), so the narrow layout of .ft applies to them. */
+.ws-entry-text { font-family: theme(fontFamily.ui); font-size: 14.5px; line-height: 1.6; color: theme(colors.ink.body); max-width: 80ch; margin: 10px 9px 6px; }
+.ws-entry-rows .ft-row { padding: 5px 9px; align-items: center; }
+.ws-entry-scalars { margin-top: 10px; padding-top: 6px; border-top: 1px solid theme(colors.paper.inner); }
+.ws-entry-lbl { overflow-wrap: anywhere; }
+.ws-entry-lbl .ft-ds { font-size: 15.5px; }
+.ws-entry-leaky { font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.ink.muted); }
+.ws-entry-key { font-family: theme(fontFamily.plexmono); font-size: 14px; color: theme(colors.ink.DEFAULT); }
+.ws-entry-note { font-family: theme(fontFamily.ui); font-size: 13.5px; line-height: 1.55; color: theme(colors.ink.muted); }
+.ws-entry-note.req { color: theme(colors.oxblood.DEFAULT); }
+.ws-entry-note .relative { vertical-align: -3px; margin-left: 4px; }
+details.ws-adv.ws-entry-more { margin: 10px 9px 0; border-top: 0; padding-top: 0; }
+details.ws-adv.ws-entry-more > .ws-entry-rows { margin: 8px -9px 0; }
+details.ws-adv.ws-entry-more > .ws-entry-scalars { margin: 10px -9px 0; }
+.ws-entry-joint-body { margin-top: 14px; padding-top: 10px; border-top: 1px solid theme(colors.paper.inner); max-width: 520px; }
+.ws-entry-sub { font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.ink.body); margin: 0 0 6px; }
+.ws-entry input:disabled { background: theme(colors.paper.2); color: theme(colors.paper.mute); border-color: theme(colors.paper.inner); cursor: not-allowed; }
+.ws-pop.to-left { left: auto; right: -8px; }
+/* The States section (Vasudeva's review of 2026-11-26 to 11-28; mockup
+   Docs/lookfeel/mockups/states-tracker.html): an open state's fields, and at
+   their side what Helix needs for the state (StateTracker.tsx). The layout
+   follows the width of the rail itself (a container), so a tutorial's narrow
+   model pane gets the narrow layout on a wide screen: a side column while the
+   rail has room, a box above the fields when it has not, one piece to a line
+   on a phone. */
+.st-rail-box { container: strail / inline-size; }
+.st-rail { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 26px; }
+.st-fields { display: grid; gap: 14px; min-width: 0; }
+.st-vec { display: grid; grid-template-columns: minmax(0, 140px) minmax(0, 1fr) 24px; gap: 10px; align-items: center; }
+.st-note-help { display: inline-flex; vertical-align: -3px; margin-left: 6px; }
+/* The choice of a state's grid or set-up: its label, the three options and the "?" in one row */
+.st-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.st-choice .ws-lbl { margin-bottom: 0; min-width: 96px; }
+.st-more { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.st-trk { align-self: start; border-left: 1px solid theme(colors.paper.rule); padding: 2px 0 2px 16px; }
+.st-trk-h { font-family: theme(fontFamily.plexmono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: theme(colors.ink.label); margin-bottom: 8px; }
+.st-trk-list { display: grid; gap: 8px; }
+.st-trk-i { display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 8px; align-items: baseline; cursor: help; border-radius: 2px; }
+.st-trk-i:focus-visible { outline: 1.5px solid theme(colors.oxblood.DEFAULT); outline-offset: 2px; }
+.st-trk-m { font-family: theme(fontFamily.ui); font-size: 14px; text-align: center; }
+.st-trk-t { min-width: 0; }
+.st-trk-n { display: block; font-family: theme(fontFamily.plexmono); font-size: 12px; line-height: 1.45; letter-spacing: .05em; text-transform: uppercase; color: theme(colors.ink.DEFAULT); }
+.st-trk-o { display: block; font-family: theme(fontFamily.ui); font-size: 12.5px; line-height: 1.45; color: theme(colors.ink.muted); }
+.st-trk-i.given .st-trk-m { color: theme(colors.ink.DEFAULT); }
+.st-trk-i.helix .st-trk-m { color: theme(colors.ink.number); }
+.st-trk-i.helix .st-trk-n, .st-trk-i.none .st-trk-n, .st-trk-i.helix .st-trk-o, .st-trk-i.none .st-trk-o { color: theme(colors.paper.mute); }
+.st-trk-i.none .st-trk-m { color: theme(colors.paper.button); }
+.st-trk-i.req .st-trk-m, .st-trk-i.req .st-trk-o, .st-trk-i.bad .st-trk-m, .st-trk-i.bad .st-trk-o { color: theme(colors.oxblood.DEFAULT); }
+.st-trk-tip { font-family: theme(fontFamily.ui); font-size: 12.5px; line-height: 1.5; color: theme(colors.ink.muted); margin: 10px 0 0; max-width: 34ch; }
+@container strail (max-width: 760px) {
+  .st-rail { grid-template-columns: minmax(0, 1fr) 176px; gap: 18px; }
+  .st-trk { padding-left: 12px; }
+  .ft-rail .st-fields .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ft-rail .st-fields .pair { grid-template-columns: minmax(0, 1fr); }
+}
+@container strail (max-width: 520px) {
+  .st-rail { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .st-trk { order: -1; border: 1px solid theme(colors.paper.inner2); border-radius: 3px; background: theme(colors.paper.DEFAULT); padding: 8px 10px 9px; }
+  .st-trk-h { margin-bottom: 6px; }
+  .st-trk-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
+  .st-trk-n { font-size: 11px; letter-spacing: .03em; overflow-wrap: anywhere; }
+  .st-trk-o { font-size: 12px; }
+  .st-trk-tip { max-width: none; margin-top: 8px; padding-top: 7px; border-top: 1px solid theme(colors.paper.inner); }
+  .ft-rail .st-fields .three, .ft-rail .st-fields .pair { grid-template-columns: 1fr 1fr; }
+  .ft-rail .st-fields .two { grid-template-columns: 1fr; }
+  .st-vec { grid-template-columns: minmax(0, 1fr) 24px; }
+  .st-vec > :nth-child(2) { grid-column: 1; }
+  .st-vec > :nth-child(3) { grid-row: 1; grid-column: 2; }
+}
+@container strail (max-width: 360px) {
+  .st-trk-list { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .st-trk-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+  .st-trk-n { font-size: 11.5px; }
+  .ft-rail .st-fields .pair { grid-template-columns: minmax(0, 1fr); }
+}
+/* A closed state's line: what is still required, in oxblood. */
+.ft-spec .req { color: theme(colors.oxblood.DEFAULT); }
+/* The link that opens an Entry section (a matrix that may be leaky). */
+.ws-entry-add { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
+.ws-add-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 28px; font-family: theme(fontFamily.ui); font-size: 13.5px; color: theme(colors.ink.muted); }
+.ws-add-groups .btn-quiet { padding: 4px 11px; }
+.ws-remove { font-family: theme(fontFamily.ui); font-size: 13.5px; color: theme(colors.ink.muted); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: theme(colors.paper.rule); text-underline-offset: 4px; }
+.ws-remove:hover { color: theme(colors.status.blocks); }
+
+/* Header (§5.1). */
+.ws-name { font-family: theme(fontFamily.user); font-size: 20px; line-height: 1.4; color: theme(colors.ink.DEFAULT); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 2px 6px; margin-left: -7px; min-width: 12ch; max-width: 100%; field-sizing: content; transition: border-color .2s, background-color .2s; }
+.ws-name:hover { border-color: theme(colors.paper.field); background: theme(colors.paper.DEFAULT); }
+.ws-name:focus { outline: none; border-color: theme(colors.oxblood.DEFAULT); background: theme(colors.paper.DEFAULT); }
+.ws-ff-name { min-width: 180px; text-align: left; font-family: theme(fontFamily.plexmono); font-size: 14px; color: theme(colors.ink.DEFAULT); background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.inner2); border-radius: 3px; padding: 5px 10px; cursor: pointer; }
+.ws-ff-name:hover { border-color: theme(colors.paper.field); }
+.ws-ff-name.none { font-family: theme(fontFamily.ui); color: theme(colors.ink.muted); }
+.ws-ff-name:disabled { cursor: not-allowed; color: theme(colors.paper.mute); background: theme(colors.paper.2); border-color: theme(colors.paper.inner2); }
+
+/* Tabs and Solve (§5.2), toolbar (§5.3), the foot (§5.2). */
+.ws-tabs-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; border-bottom: 1px solid theme(colors.paper.rule); margin-top: 6px; }
+.ws-tabs-row .ws-solve-wrap { margin-bottom: 8px; }
+.ws-solve-wrap { position: relative; }
+.ws-status { font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.55; color: theme(colors.ink.muted); }
+.ws-status .ok { color: theme(colors.status.passed); }
+.ws-status .bad { color: theme(colors.status.blocks); }
+.ws-status button { font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.oxblood.DEFAULT); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+.ws-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 16px 0 14px; }
+.ws-seg { display: inline-flex; border: 1px solid theme(colors.paper.rule); border-radius: 3px; background: theme(colors.paper.DEFAULT); overflow: hidden; }
+.ws-seg button { font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.4; color: theme(colors.ink.muted); background: none; border: 0; padding: 6px 14px; cursor: pointer; }
+.ws-seg button[aria-pressed="true"] { background: theme(colors.oxblood.tint); color: theme(colors.oxblood.DEFAULT); }
+.ws-seg button + button { border-left: 1px solid theme(colors.paper.rule); }
+.ws-tool-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.ws-hint { font-family: theme(fontFamily.ui); font-size: 13px; color: theme(colors.ink.muted); }
+.ws-hint kbd { font-family: theme(fontFamily.plexmono); font-size: 12px; color: theme(colors.ink.code); background: theme(colors.paper.2); border: 1px solid theme(colors.paper.inner); border-radius: 3px; padding: 0 4px; }
+.ws-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 22px; padding: 16px 20px; background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px; }
+.ws-foot .what { font-family: theme(fontFamily.ui); font-size: 14.5px; color: theme(colors.ink.body); }
+.ws-foot .what .where { color: theme(colors.ink.muted); }
+.ws-foot .right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
+/* Steady state (§5.11), solution settings (§5.12). */
+.ws-choice { display: grid; gap: 8px; margin: 2px 0 6px; }
+.ws-choice-title { font-family: theme(fontFamily.ui); font-size: 14.5px; color: theme(colors.ink.DEFAULT); font-weight: 500; margin-bottom: 2px; }
+.ws-radio { display: flex; align-items: baseline; gap: 9px; font-family: theme(fontFamily.ui); font-size: 14.5px; line-height: 1.5; color: theme(colors.ink.body); cursor: pointer; }
+.ws-radio input { accent-color: theme(colors.oxblood.DEFAULT); margin: 0; transform: translateY(1px); }
+.ws-radio .sub { color: theme(colors.ink.muted); }
+.ws-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ws-mcard { display: grid; grid-template-columns: 16px 1fr; align-content: start; gap: 4px 10px; padding: 14px 16px; background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px; cursor: pointer; }
+.ws-mcard:has(input:checked) { border-color: theme(colors.oxblood.border); background: theme(colors.paper.2); box-shadow: 0 0 0 1px theme(colors.oxblood.border) inset; }
+.ws-mcard input { accent-color: theme(colors.oxblood.DEFAULT); margin: 4px 0 0; }
+.ws-mcard b { font-family: theme(fontFamily.spectral); font-size: 16.5px; font-weight: 600; color: theme(colors.ink.DEFAULT); }
+.ws-mcard p { grid-column: 2; font-family: theme(fontFamily.ui); font-size: 14.5px; line-height: 1.55; color: theme(colors.ink.body); }
+.ws-tline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 18px; font-family: theme(fontFamily.ui); font-size: 14.5px; color: theme(colors.ink.body); }
+.ws-tline .helix-expr { font-size: 16px; color: theme(colors.ink.DEFAULT); }
+details.ws-adv { margin-top: 20px; border-top: 1px solid theme(colors.paper.inner); padding-top: 12px; }
+details.ws-adv > summary { font-family: theme(fontFamily.ui); font-size: 14.5px; color: theme(colors.oxblood.DEFAULT); cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 8px; }
+details.ws-adv > summary::-webkit-details-marker { display: none; }
+details.ws-adv > summary .ws-caret { color: theme(colors.oxblood.DEFAULT); }
+details.ws-adv > summary .sub { color: theme(colors.ink.muted); }
+.ws-adv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 360px)); gap: 18px 28px; margin-top: 14px; }
+.ws-check { display: flex; align-items: baseline; gap: 9px; font-family: theme(fontFamily.ui); font-size: 14.5px; line-height: 1.5; color: theme(colors.ink.body); cursor: pointer; }
+.ws-check input { accent-color: theme(colors.oxblood.DEFAULT); }
+
+/* Narrow: the form is 960px wide or less (a tutorial's pane, a tablet). */
+@container ws (max-width: 960px) {
+  .ft-head, .ft-row { grid-template-columns: var(--cols-narrow, 104px minmax(0, 1fr)); }
+  .ft:not(.keep3) .ft-row > .ft-c3 { grid-column: 2; }
+  .ft:not(.keep3) .ft-row > .ft-c3.ft-ds { font-size: 14.5px; color: theme(colors.ink.muted); }
+  .ft.full3 .ft-row > .ft-c3 { grid-column: 1 / -1; }
+  .ft:not(.keep3) .ft-head > .ft-h3 { display: none; }
+  .ft:not(.keep3) .ft-row-wrap.open > .ft-row > .ft-c3 { margin-top: 8px; }
+  .ft-rail .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ws-lines { padding-left: 26px; }
+  .ws-lines > button { grid-template-columns: 1fr; }
+  .ws-lines .ln { margin-bottom: 4px; }
+}
+/* Phone: the form is 700px wide or less. */
+@container ws (max-width: 700px) {
+  .ws-pad, .ws-pad.compact { padding: 16px 16px 40px; }
+  .ws-sec-head { padding: 14px; grid-template-columns: 12px 12px 1fr; }
+  .ws-sec-head .ws-sec-sum { grid-column: 3; justify-self: start; text-align: left; margin-top: 2px; }
+  .ws-sec-body { padding: 14px 14px 20px; }
+  .ws-methods, .ws-adv-grid { grid-template-columns: 1fr; }
+  .ws-tool-right { margin-left: 0; width: 100%; justify-content: space-between; }
+  .ws-tabs-row { flex-wrap: wrap; }
+  .ws-tabs-row .ws-solve-wrap { order: -1; width: 100%; margin: 4px 0; }
+  .ws-solve-wrap.full .ws-solve, .ws-foot .ws-solve { width: 100%; }
+  .ws-solve-wrap.full .ws-solve > button:first-child, .ws-foot .ws-solve > button:first-child { flex: 1; justify-content: center; }
+  .ws-foot .right { align-items: stretch; width: 100%; }
+  .ws-name { font-size: 18px; width: 100%; }
+  .ft-rail .three, .ft-rail .pair { grid-template-columns: 1fr 1fr; }
+  .ft-rail .two { grid-template-columns: 1fr; }
+  .ws-confirm .acts { margin-left: 0; }
+  .ft-head.has-add { padding-top: 36px; padding-right: 9px; }
+  .ft-head.has-add > .ft-add { top: 9px; left: 9px; right: auto; }
+  .ft-add .ws-menu { left: 0; right: auto; }
+}
+
+/* ===========================================================================
+   The tutorial page (Docs/tutorial_redesign_spec.md, 2026-11-15). Plain CSS,
+   outside Tailwind's layers: TutorialPage.tsx (the frame), TutorialReader.tsx
+   (the reader), Menu.tsx, and the reader's Markdown (.tut-reader-md).
+   =========================================================================== */
+
+/* T15: the frame. The tutorial pane is 46% of the width, never wider than its
+   own text (the 74ch measure in its own font, and its padding) nor narrower
+   than 540px; the form takes the rest. The line between them does not move. */
+.tut-page { display: flex; flex-direction: column; height: calc(100dvh - 62px); overflow: hidden; }
+.tut-switch { display: none; }
+.tut-frame { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.tut-pane-l { width: clamp(540px, 46%, calc(74ch + 64px)); flex-shrink: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; background: theme(colors.paper.DEFAULT); }   /* the tutorial text is read: paper (2026-12-03) */
+.tut-frame.hide-workspace .tut-pane-l { width: calc(100% - 9px); }
+.tut-frame.hide-workspace .tut-pane-r, .tut-frame.hide-tutorial .tut-pane-l { display: none; }
+.tut-divider { position: relative; width: 9px; flex-shrink: 0; display: flex; justify-content: center; }
+.tut-divider .line { width: 1px; height: 100%; background: theme(colors.paper.rule); }
+.tut-dtab {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 30; width: 24px; padding: 10px 0;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); color: theme(colors.ink.muted);
+  font-family: theme(fontFamily.ui); font-size: 13px; line-height: 1; letter-spacing: .02em; cursor: pointer; transition: color .15s, border-color .15s;
+}
+.tut-dtab:hover, .tut-dtab:focus-visible { color: theme(colors.oxblood.DEFAULT); border-color: theme(colors.oxblood.border); outline: none; }
+.tut-dtab.l { right: 5px; border-right: 0; border-radius: 3px 0 0 3px; }
+.tut-dtab.r { left: 5px; border-left: 0; border-radius: 0 3px 3px 0; }
+.tut-dtab .w { writing-mode: vertical-rl; }
+.tut-dtab.l .w { transform: rotate(180deg); }
+.tut-pane-r { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; background: theme(colors.paper.ground); }
+.tut-ws-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+/* T8: the model file in the form, and the question before another opens. */
+.tut-filebar {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 9px 28px 8px;
+  border-bottom: 1px solid theme(colors.paper.rule); background: theme(colors.paper.DEFAULT);
+  font-family: theme(fontFamily.ui); font-size: 13.5px; color: theme(colors.ink.muted);
+}
+.tut-filebar .fname { font-family: theme(fontFamily.plexmono); font-size: 13px; color: theme(colors.ink.DEFAULT); }
+.tut-filebar .back { margin-left: auto; font-family: theme(fontFamily.ui); font-size: 13.5px; color: theme(colors.oxblood.DEFAULT); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+.tut-ask { margin: 12px 28px 0; }
+.tut-ask .fname { font-family: theme(fontFamily.plexmono); font-size: 13.5px; }
+
+/* T1: a part of the form, just shown. */
+@keyframes ws-arrived {
+  0%   { box-shadow: 0 0 0 4px theme(colors.oxblood.border); background-color: theme(colors.oxblood.tint); }
+  100% { box-shadow: 0 0 0 4px transparent; background-color: transparent; }
+}
+.ws-arrived { animation: ws-arrived 2.4s cubic-bezier(0.16, 1, 0.3, 1); border-radius: 4px; }
+
+/* T11: below 1180px, one pane at a time: the switch, or a swipe. */
+.tut-back {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 20;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: calc(100% - 32px);
+  font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.paper.DEFAULT); background: theme(colors.ink.DEFAULT);
+  border: 0; border-radius: 3px; padding: 10px 16px; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 10px 24px -12px rgba(35, 32, 28, .5);
+}
+@media (max-width: 1179px) {
+  .tut-switch { display: flex; align-items: flex-end; gap: 6px; height: 44px; flex-shrink: 0; padding: 0 20px; background: theme(colors.paper.DEFAULT); border-bottom: 1px solid theme(colors.paper.rule); }
+  .tut-switch [role=tab] { font-family: theme(fontFamily.spectral); font-size: 16px; color: theme(colors.ink.muted); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 0 18px 9px; cursor: pointer; }
+  .tut-switch [role=tab][aria-selected="true"] { color: theme(colors.oxblood.DEFAULT); border-bottom-color: theme(colors.oxblood.DEFAULT); }
+  .tut-switch .hint { margin-left: auto; align-self: center; font-family: theme(fontFamily.ui); font-size: 12.5px; color: theme(colors.ink.muted); }
+  .tut-frame { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .tut-frame::-webkit-scrollbar { display: none; }
+  .tut-divider { display: none; }
+  .tut-pane-l, .tut-pane-r { flex: 0 0 100%; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+  .tut-reader .tut-col { padding: 32px 56px 48px; }
+  /* A swipe on something that scrolls sideways scrolls it, not the page. */
+  .tut-md .katex-display, .tut-md .tut-table, .tut-md .code-surface, .tut-md p:has(> .tut-svg:only-child) { overscroll-behavior-x: contain; }
+  .tut-facts .wide-txt { display: none; }
+  .tut-facts .narrow-txt { display: inline; }
+}
+@media (min-width: 1180px) { .tut-back { display: none; } }
+
+/* ---- The reader ---------------------------------------------------------- */
+.tut-reader { --tut-scroll-top: 70px; --tut-pad: 32px; --tut-bleed: 16px; }
+.tut-col { padding: 30px var(--tut-pad) 48px; }
+
+/* T12: the header. */
+.tut-series { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; font-size: 14.5px; color: theme(colors.ink.muted); }
+.tut-series .crumb { color: theme(colors.ink.muted); }
+.tut-series .crumb:hover { color: theme(colors.oxblood.DEFAULT); }
+.tut-series .sl { color: theme(colors.paper.rule); padding: 0 2px; }
+.tut-series .pos { display: inline-flex; align-items: center; gap: 6px; font-family: theme(fontFamily.spectral); font-size: 14.5px; color: theme(colors.ink.DEFAULT); background: none; border: 0; padding: 4px 2px; cursor: pointer; }
+.tut-series .pos:hover { color: theme(colors.oxblood.DEFAULT); }
+.tut-series .pos svg { color: theme(colors.ink.label); }
+.tut-series .steps { margin-left: auto; display: flex; gap: 6px; }
+.tut-series .stepbtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid theme(colors.paper.rule); border-radius: 3px; color: theme(colors.ink.muted); background: theme(colors.paper.DEFAULT); }
+.tut-series a.stepbtn:hover { color: theme(colors.oxblood.DEFAULT); border-color: theme(colors.oxblood.border); }
+.tut-series .stepbtn.off { color: theme(colors.paper.disabled); border-color: theme(colors.paper.inner); }
+.tut-title { margin: 0; font-family: theme(fontFamily.spectral); font-weight: 400; font-size: 36px; line-height: 1.2; letter-spacing: -0.012em; color: theme(colors.ink.DEFAULT); }
+.tut-standfirst { max-width: 60ch; margin: 12px 0 26px; font-size: 18.5px; line-height: 1.65; color: theme(colors.ink.body); }
+
+/* The menus: the ten tutorials, Contents (Menu.tsx). */
+.tut-menuwrap { position: relative; flex-shrink: 0; }
+.tut-menu {
+  position: absolute; z-index: 40; top: 100%; margin-top: 4px; width: min(420px, calc(100vw - 40px)); max-height: min(70vh, 560px);
+  overflow-y: auto; overscroll-behavior: contain; padding: 8px 0;
+  background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px; box-shadow: 0 12px 28px -16px rgba(35, 32, 28, .35);
+}
+.tut-menu.left { left: 0; }
+.tut-menu.right { right: 0; }
+.tut-menu a { display: flex; align-items: baseline; gap: 12px; padding: 6px 16px; text-align: left; font-family: theme(fontFamily.spectral); font-weight: 400; font-size: 15.5px; line-height: 1.4; color: theme(colors.ink.DEFAULT); }
+.tut-menu a .n { width: 18px; flex-shrink: 0; text-align: right; font-family: theme(fontFamily.plexmono); font-size: 12px; color: theme(colors.ink.label); }
+.tut-menu a .w { min-width: 0; }
+.tut-menu a .k { margin-left: auto; padding-left: 12px; font-size: 13px; font-style: italic; color: theme(colors.ink.muted); }
+.tut-menu a.sub { padding-left: 46px; font-size: 14.5px; color: theme(colors.ink.muted); }
+.tut-menu a.here { color: theme(colors.oxblood.DEFAULT); background: theme(colors.oxblood.tint); }
+.tut-menu a:hover, .tut-menu a:focus-visible { color: theme(colors.oxblood.DEFAULT); background: theme(colors.paper.2); outline: none; }
+
+/* T13: the front matter, ruled like a booktabs table. */
+.tut-facts { margin: 0; border-top: 1px solid theme(colors.ink.DEFAULT); border-bottom: 1px solid theme(colors.paper.rule); }
+.tut-facts .row { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 2px 20px; padding: 11px 0; border-top: 1px solid theme(colors.paper.inner); }
+.tut-facts .row:first-child { border-top: 0; }
+.tut-facts dt { padding-top: 1px; font-size: 14.5px; font-style: italic; color: theme(colors.ink.label); }
+.tut-facts dd { margin: 0; font-size: 15.5px; line-height: 1.6; color: theme(colors.ink.body); }
+.tut-facts dd a { color: theme(colors.oxblood.DEFAULT); text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+.tut-facts code { font-family: theme(fontFamily.plexmono); font-size: .88em; color: theme(colors.ink.code); }
+.tut-facts a > code { color: theme(colors.oxblood.DEFAULT); }
+.tut-facts .file + .file { margin-top: 8px; }
+.tut-facts .fdesc { display: block; font-size: 14.5px; line-height: 1.5; color: theme(colors.ink.muted); }
+.tut-facts .fdesc .infm { margin-left: 8px; }
+.tut-facts .fdesc > .infm:first-child { margin-left: 0; }
+.tut-reader .tut-facts .fl-line { margin: 0; }
+.tut-facts .cap { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.55; color: theme(colors.ink.muted); }
+.tut-facts .narrow-txt { display: none; }
+.infm { white-space: nowrap; font-family: theme(fontFamily.ui); font-size: 12.5px; color: theme(colors.oxblood.DEFAULT); }
+.infm::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: theme(colors.oxblood.DEFAULT); vertical-align: 1px; }
+a.filelink .ic-pane { margin-left: 5px; vertical-align: -1px; }
+
+/* T6: "Open all sections" directly above the list. */
+.tut-sec-tools { display: flex; justify-content: flex-end; margin-top: 30px; padding-bottom: 6px; }
+.tut-openall { font-family: theme(fontFamily.spectral); font-size: 14.5px; color: theme(colors.oxblood.DEFAULT); background: none; border: 0; padding: 4px 0; cursor: pointer; text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+.tut-openall:hover { text-decoration-color: theme(colors.oxblood.DEFAULT); }
+.tut-reader-md > .tut-sec:first-child { margin-top: 0; }
+
+/* T7: sections. Closed, a list of headings; open, a sheet whose heading is a
+   band that stays at the top of the pane. */
+.tut-reader-md .tut-sec > h2.tut-sec-head { display: flex; align-items: center; gap: 4px 14px; }
+.tut-reader-md .tut-sec-toggle { flex: 1; width: auto; min-width: 0; }
+.tut-reader-md .tut-sec-toggle:focus-visible { outline: 2px solid theme(colors.oxblood.DEFAULT); outline-offset: 2px; border-radius: 2px; }   /* T10 */
+.tut-reader-md .tut-sec-num, .tut-reader-md .tut-sec-mark { color: theme(colors.ink.label); }                                             /* T5 */
+.tut-reader-md .tut-sec-body { padding-bottom: 0; }
+.tut-reader-md .tut-sec-body > hr:has(+ .sec-end) { display: none; }
+.tut-reader-md .tut-sec.open {
+  margin: 14px calc(-1 * var(--tut-bleed)); background: theme(colors.paper.DEFAULT);
+  border: 1px solid theme(colors.oxblood.border); border-radius: 4px;
+}
+.tut-reader-md .tut-sec.open + .tut-sec { border-top: 1px solid theme(colors.paper.rule); }
+.tut-reader-md .tut-sec.open > h2.tut-sec-head {
+  position: sticky; top: 0; z-index: 20; padding: 0 var(--tut-bleed);
+  background: theme(colors.oxblood.tint); border-bottom: 1px solid theme(colors.oxblood.border); border-radius: 3px 3px 0 0;
+  transition: box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tut-reader-md .tut-sec.open.stuck > h2.tut-sec-head { border-radius: 0; box-shadow: 0 8px 16px -14px rgba(35, 32, 28, .45); }
+.tut-reader-md .tut-sec.open.stuck .tut-sec-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tut-reader-md .tut-sec.open .tut-sec-num { color: theme(colors.oxblood.DEFAULT); }
+.tut-reader-md .tut-sec.open .tut-sec-toggle { padding: 13px 0; }
+.tut-reader-md .tut-sec.open .tut-sec-mark { display: none; }
+.tut-reader-md .tut-sec.open > .tut-sec-body { padding: 0 var(--tut-bleed); }
+.sec-acts { display: none; flex-shrink: 0; align-items: center; gap: 2px; }
+.tut-sec.open > h2 > .sec-acts { display: flex; }
+.sa {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 8px;
+  font-family: theme(fontFamily.ui); font-weight: 400; font-size: 13.5px; line-height: 1; color: theme(colors.ink.muted);
+  background: none; border: 0; border-radius: 3px; cursor: pointer; white-space: nowrap;
+}
+.sa:hover, .sa:focus-visible { color: theme(colors.oxblood.DEFAULT); background: theme(colors.paper.DEFAULT); }
+.sa-close { color: theme(colors.oxblood.DEFAULT); }
+.sec-acts .sa-top { display: none; }
+.tut-sec.stuck > h2 > .sec-acts .sa-top { display: inline-flex; }
+.sec-end { display: none; }
+.tut-sec.open .sec-end {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 24px calc(-1 * var(--tut-bleed)) 0; padding: 6px var(--tut-bleed);
+  background: theme(colors.oxblood.tint); border-top: 1px solid theme(colors.oxblood.border); border-radius: 0 0 3px 3px;
+}
+.sec-end .what { margin-right: auto; font-size: 14.5px; color: theme(colors.ink.muted); }
+.sec-end .what b { font-weight: 600; color: theme(colors.ink.DEFAULT); }
+
+/* T1: a line that opens a part of the form. */
+.ic-pane { display: inline-block; width: 18px; height: 12px; flex-shrink: 0; }   /* preflight sets svg to block */
+.tut-reader .fl-line { margin: 18px 0; max-width: var(--tut-measure, 74ch); }
+.formlink { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; padding: 6px 0; text-align: left; font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.45; color: theme(colors.oxblood.DEFAULT); background: none; border: 0; cursor: pointer; }
+.formlink .fl-verb { text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+.formlink:hover .fl-verb { text-decoration-color: theme(colors.oxblood.DEFAULT); }
+.formlink .fl-path { color: theme(colors.ink.muted); }
+.formlink .fl-sep { color: theme(colors.ink.label); }
+.formlink .helix-expr { color: theme(colors.ink.DEFAULT); }
+
+/* T2: cross-references, and an equation shown where the reader is. */
+.tut-reader-md a.xref { white-space: nowrap; text-decoration-style: dotted; text-decoration-thickness: 1px; }
+@keyframes tut-arrived { from { background-color: theme(colors.oxblood.tint); } to { background-color: transparent; } }
+.tut-arrived { animation: tut-arrived 1.8s cubic-bezier(0.16, 1, 0.3, 1); border-radius: 3px; }
+.tut-eqpop {
+  position: fixed; z-index: 80; max-width: min(620px, calc(100vw - 32px)); padding: 4px 18px; font-size: 16px;
+  background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px; box-shadow: 0 14px 32px -18px rgba(35, 32, 28, .4);
+  pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .16s cubic-bezier(0.16, 1, 0.3, 1), transform .16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tut-eqpop.on { opacity: 1; transform: none; }
+.tut-eqpop .katex { font-size: 1em; }
+.tut-eqpop .katex-display { margin: 10px 0; overflow: hidden; }
+.tut-eqpop .katex-display > .katex > .katex-html { display: flex; align-items: baseline; }
+.tut-eqpop .katex-display > .katex > .katex-html > .tag { position: static; order: 1; margin-left: auto; padding-left: 1.5em; }
+
+/* T5 and T10 in the reader. */
+.tut-reader-md li::marker, .tut-reader-md .tut-code-lang, .tut-reader-md .code-mute, .tut-foot .eyebrow { color: theme(colors.ink.label); }
+.tut-reader-md :not(pre) > code.glyph { background: none; border-color: transparent; padding: 0 1px; }
+.tut-reader-md .nw { white-space: nowrap; }
+
+/* T9: a phone. */
+@media (max-width: 759px) {
+  .tut-reader { --tut-pad: 20px; --tut-bleed: 12px; }
+  .tut-reader .tut-col { padding: 24px var(--tut-pad) 48px; }
+  .tut-switch { padding: 0 12px; }
+  .tut-switch .hint, .tut-filebar .fnote { display: none; }
+  .tut-filebar { padding: 8px 16px; }
+  .tut-ask { margin: 12px 16px 0; }
+  .tut-title { font-size: 30px; }
+  .tut-standfirst { font-size: 17.5px; }
+  .tut-facts .row { grid-template-columns: 1fr; }
+  .tut-reader-md .tut-sec > h2.tut-sec-head { font-size: 18.5px; }
+  .sa .lbl { display: none; }
+  .sa { min-width: 40px; padding: 0 9px; }
+  .sec-end .sa .lbl { display: inline; }
+  .tut-reader-md .tut-table.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+  .tut-reader-md .tut-table th:first-child, .tut-reader-md .tut-table td:first-child { position: sticky; left: 0; z-index: 1; padding-right: 14px; background: theme(colors.paper.DEFAULT); box-shadow: 1px 0 0 theme(colors.paper.inner); }
+  .tut-reader-md p:has(> .tut-svg:only-child) { overflow-x: auto; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .tut-reader-md p:has(> .tut-svg:only-child).end { -webkit-mask-image: none; mask-image: none; }
+  .tut-reader-md .tut-svg { min-width: 600px; }
+}
+
+/* T4: print the whole tutorial, without the form. */
+@media print {
+  @page { margin: 18mm 16mm; }
+  body:has(.tut-page) { background: #fff; }
+  body:has(.tut-page) header.sticky { display: none !important; }
+  .tut-page, .tut-frame { display: block; height: auto; overflow: visible; }
+  .tut-switch, .tut-divider, .tut-pane-r, .tut-series, .tut-sec-tools, .fl-line, .sec-acts, .sec-end, .tut-foot, .tut-eqpop, .tut-facts .usage { display: none !important; }
+  .tut-pane-l { width: auto !important; overflow: visible; background: none; }
+  .tut-reader .tut-col { max-width: none; padding: 0; }
+  .tut-reader-md .tut-sec-body[hidden] { display: block !important; }
+  .tut-reader-md .tut-sec, .tut-reader-md .tut-sec.open { margin: 0 !important; background: none !important; border: 0 !important; }
+  .tut-reader-md .tut-sec.open > h2.tut-sec-head { position: static; padding: 0; background: none; border: 0; box-shadow: none; }
+  .tut-reader-md .tut-sec.open > .tut-sec-body { padding: 0; }
+  .tut-reader-md .tut-sec-mark, .tut-md details > summary::before, .tut-md details.tut-aside > summary::after { display: none; }
+  .tut-md .katex-display, .tut-md .tut-table, .tut-md .tut-code, .tut-md .tut-svg, .tut-md details.tut-aside { break-inside: avoid; }
+  .tut-md h2, .tut-md h3 { break-after: avoid; }
+}
+
+/* ==== The Tutorials index (TutorialsPage.tsx, 2026-11-17) =================
+   From the mockup Docs/lookfeel/mockups/tutorials-index.html. Four sections,
+   each opened by a rule ABOVE its heading, with far more space above the rule
+   than below it, so the rule, heading and sentence belong to the rows that
+   follow. The heading starts at the left edge with the numbers, and sits
+   between the page title (34px) and the tutorial titles (20px). */
+html:has(.tix) { scroll-padding-top: 84px; }   /* a focused row clears the top bar */
+.tix-stand { max-width: 66ch; margin: 0; font-family: theme(fontFamily.spectral); font-size: 19px; line-height: 1.7; color: theme(colors.ink.body); }
+
+.tix-sec { margin-top: 84px; }
+.tix-sec:first-of-type { margin-top: 60px; }
+.tix-sec-head { display: grid; column-gap: 28px; align-items: end; padding: 22px 0 16px; border-top: 1px solid theme(colors.ink.DEFAULT); }
+.tix-sec-name { grid-column: 1 / -1; margin: 0; font-family: theme(fontFamily.spectral); font-weight: 500; font-size: 27px; line-height: 1.2; letter-spacing: -0.01em; color: theme(colors.ink.DEFAULT); text-wrap: balance; }
+.tix-sec-sent { grid-column: 1 / -1; margin: 9px 0 0; max-width: 66ch; font-family: theme(fontFamily.spectral); font-size: 17px; line-height: 1.6; color: theme(colors.ink.body); }
+.tix-ch, .tix-lbl { font-family: theme(fontFamily.plexmono); font-size: 11px; line-height: 1.5; text-transform: uppercase; letter-spacing: 0.1em; color: theme(colors.ink.label); }
+.tix-ch { letter-spacing: 0.12em; }
+.tix ol { list-style: none; margin: 0; padding: 0; }
+
+/* A row: the title is the link and covers the row; the whole row answers the pointer. */
+.tix-row { position: relative; z-index: 0; display: grid; column-gap: 28px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid theme(colors.paper.inner); }
+.tix-row:last-child { border-bottom: 0; }
+.tix-row::before { content: ''; position: absolute; inset: 0 -14px; z-index: -1; border-radius: 3px; transition: background-color .18s cubic-bezier(.16, 1, .3, 1); }
+.tix-row:hover::before { background: theme(colors.paper.ground); }
+.tix-num { font-family: theme(fontFamily.plexmono); font-size: 13px; line-height: 1.5; color: theme(colors.ink.label); }
+.tix-th { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 4px; margin-bottom: 4px; }
+.tix-ttl { margin: 0; font-family: theme(fontFamily.spectral); font-weight: 400; font-size: 20px; line-height: 1.5; }
+.tix-t { color: theme(colors.ink.DEFAULT); text-decoration: none; }
+.tix-t::after { content: ''; position: absolute; inset: 0 -14px; border-radius: 3px; }
+.tix-row:hover .tix-t { color: theme(colors.oxblood.DEFAULT); }
+.tix-t:focus-visible { outline: none; color: theme(colors.oxblood.DEFAULT); }
+.tix-t:focus-visible::after { outline: 2px solid theme(colors.oxblood.DEFAULT); outline-offset: -2px; }
+.tix-desc { margin: 0; max-width: 66ch; font-family: theme(fontFamily.spectral); font-size: 15.5px; line-height: 1.7; color: theme(colors.ink.body); }
+.tix-focus { margin: 0; font-family: theme(fontFamily.spectral); font-size: 15px; line-height: 1.6; color: theme(colors.ink.body); }
+.tix-focus { align-self: start; padding: 9px 14px 10px; border-left: 3px solid theme(colors.sea.DEFAULT); background: theme(colors.sea.tint); border-radius: 0 3px 3px 0; }
+.tix-focus.het { border-left-color: theme(colors.sea.DEFAULT); background: theme(colors.sea.tint); }
+.tix-ch { padding-left: 17px; }
+@media (max-width: 1023.98px) { .tix-focus { width: fit-content; } }
+.tix-desc code, .tix-focus code { font-family: theme(fontFamily.plexmono); font-size: 13.5px; line-height: 1; color: theme(colors.ink.code); }
+
+/* "Builds on:" — the titles are links, and look it (oxblood, underlined). */
+.tix-builds { position: relative; z-index: 1; width: fit-content; margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 2px; font-family: theme(fontFamily.spectral); font-size: 14.5px; line-height: 1.55; color: theme(colors.ink.muted); }
+.tix-builds a { color: theme(colors.oxblood.DEFAULT); text-decoration: none; border-radius: 2px; }
+.tix-builds a .n { display: inline-block; margin-right: 5px; font-family: theme(fontFamily.plexmono); font-size: 12px; line-height: 1; color: theme(colors.ink.label); }
+.tix-builds a .nm { text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.tix-builds a:hover .nm { text-decoration-color: theme(colors.oxblood.DEFAULT); }
+.tix-builds a:focus-visible { outline: 2px solid theme(colors.oxblood.DEFAULT); outline-offset: 2px; }
+.tix-builds .none { color: theme(colors.ink.label); }
+
+/* Three columns from 1024px. */
+@media (min-width: 1024px) {
+  .tix-sec-head, .tix-row { grid-template-columns: 44px minmax(0, 620px) minmax(240px, 1fr); }
+  .tix-sec-sent { grid-column: 1 / 3; }
+  .tix-ch { grid-column: 3; grid-row: 2; padding-bottom: 2px; }
+  .tix-focus .tix-lbl { display: none; }
+}
+/* 760–1023px: two columns, the focus line under the description. */
+@media (min-width: 760px) and (max-width: 1023.98px) {
+  .tix-sec-head, .tix-row { grid-template-columns: 44px minmax(0, 1fr); }
+  .tix-ch { display: none; }
+  .tix-focus { grid-column: 2; margin-top: 10px; }
+  .tix-focus .tix-lbl { margin-right: 10px; }
+}
+/* A phone: one column, the number before the title, text at the body size (§2.11). */
+@media (max-width: 759.98px) {
+  .tix-stand { font-size: 18px; }
+  .tix-sec { margin-top: 64px; }
+  .tix-sec:first-of-type { margin-top: 44px; }
+  .tix-sec-head { display: block; padding: 18px 0 12px; }
+  .tix-sec-name { font-size: 24px; }
+  .tix-ch { display: none; }
+  .tix-row { display: block; padding: 16px 0 18px; }
+  .tix-num { float: left; margin-right: 10px; line-height: 30px; }
+  .tix-desc { font-size: 17px; line-height: 1.65; }
+  .tix-focus { font-size: 16px; margin-top: 10px; }
+  .tix-focus .tix-lbl { margin-right: 10px; }
+  .tix-builds { font-size: 15px; }
+  .tix-row::before, .tix-t::after { inset: 0 -10px; }
+}
+@media (prefers-reduced-motion: reduce) { .tix-row::before { transition: none; } }
+
+/* ==== Ways to run Helix (WaysToRunPage.tsx, 2026-11-19) ===================
+   From the approved mockup Docs/lookfeel/get-started.html (second version).
+   Two panels side by side (the two ways), then sections that each open with a
+   rule ABOVE the heading, as on the Tutorials index. The panels share their
+   rows (subgrid), so the "Features" headings and lists line up. Small labels
+   are in ink.label (4.7:1), not paper.mute. */
+html:has(.wtr) { scroll-padding-top: 84px; }
+article:has(> .wtr) > .eyebrow { color: theme(colors.ink.label); }
+/* One right edge on the Get started pages (2026-12-03): the content is 900px
+   wide at most, and every block ends there. Bands still run to the edges. */
+article:has(> .wtr) > .wp-standfirst { max-width: 900px; }
+article:has(> .tsq) > * { max-width: 900px; }
+.wtr > section:not(#install), .wtr > nav, .wtr-sec#install > * { max-width: 900px; }
+.wtr { container-type: inline-size; }
+.wtr p { text-wrap: pretty; }
+.wtr a:focus-visible, .wtr summary:focus-visible { outline: 2px solid theme(colors.oxblood.DEFAULT); outline-offset: 2px; border-radius: 2px; }
+.wtr-link { font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.5; color: theme(colors.oxblood.DEFAULT);
+  text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.wtr-link:hover { text-decoration-color: theme(colors.oxblood.DEFAULT); }
+
+/* The two panels */
+.wtr-doors { display: grid; gap: 20px; }
+.wtr-door { display: flex; flex-direction: column; min-width: 0; background: theme(colors.sea.tint); border: 1px solid theme(colors.sea.border);
+  border-top: 3px solid theme(colors.sea.DEFAULT); border-radius: 3px; padding: 22px 24px 24px; }
+/* Docs/lookfeel/LOOK_AND_FEEL.md (2026-12-05): both panels are blue-green;
+   colour carries no meaning. */
+.wtr-door li, .wtr-door li:last-child { border-color: theme(colors.sea.border); }
+@container (min-width: 600px) {
+  .wtr-doors { grid-template-columns: 1fr 1fr; column-gap: 20px; row-gap: 0; }
+  .wtr-doors > .wtr-door { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; }
+  .wtr-doors > .wtr-door > .wtr-acts { align-self: end; }
+}
+.wtr-door h2 { margin: 0; font-family: theme(fontFamily.spectral); font-weight: 500; font-size: 25px; line-height: 1.2; letter-spacing: -.01em; color: theme(colors.ink.DEFAULT); }
+.wtr-lead { margin: 10px 0 18px; font-family: theme(fontFamily.spectral); font-size: 18px; line-height: 1.55; color: theme(colors.ink.DEFAULT); }
+.wtr-feat { margin: 0 0 6px; font-family: theme(fontFamily.spectral); font-weight: 600; font-size: 17px; line-height: 1.4; color: theme(colors.ink.DEFAULT); }
+.wtr-door ul { margin: 0 0 14px; padding: 0; list-style: none; }
+.wtr-door li { position: relative; padding: 8px 0 8px 18px; border-top: 1px solid theme(colors.paper.inner); font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.55; color: theme(colors.ink.body); }
+.wtr-door li:last-child { border-bottom: 1px solid theme(colors.paper.inner); }
+.wtr-door li::before { content: ''; position: absolute; left: 1px; top: 1.05em; width: 7px; height: 1px; background: theme(colors.ink.muted); }
+.wtr-see { margin: 0 0 22px; }
+.wtr-see .wtr-link { font-size: 15.5px; }
+.wtr-needs { margin: -8px 0 20px; font-family: theme(fontFamily.spectral); font-size: 15px; line-height: 1.55; color: theme(colors.ink.muted); }
+.wtr-acts { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.wtr-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border-radius: 3px;
+  font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1; text-decoration: none; transition: background-color .15s cubic-bezier(.16,1,.3,1); }
+.wtr-btn.dark { background: theme(colors.ink.DEFAULT); color: theme(colors.paper.DEFAULT); }
+.wtr-btn.dark:hover { background: theme(colors.ink.code); }
+.wtr-btn.light { background: theme(colors.paper.DEFAULT); color: theme(colors.ink.DEFAULT); border: 1px solid theme(colors.paper.button); }
+.wtr-btn.light:hover { background: theme(colors.paper.2); border-color: theme(colors.ink.label); }
+
+/* Sections: the rule above the heading */
+.wtr-sec { margin-top: 76px; }
+.wtr-sec > h2 { margin: 0; padding-top: 22px; border-top: 1px solid theme(colors.ink.DEFAULT); font-family: theme(fontFamily.spectral); font-weight: 500; font-size: 27px; line-height: 1.2; letter-spacing: -.01em; color: theme(colors.ink.DEFAULT); }
+.wtr-sub { margin-top: 52px; }
+.wtr-sub > h3 { margin: 0; font-family: theme(fontFamily.spectral); font-weight: 500; font-size: 22px; line-height: 1.25; color: theme(colors.ink.DEFAULT); }
+.wtr-p { margin: 14px 0 0; max-width: 68ch; font-family: theme(fontFamily.spectral); font-size: 16.5px; line-height: 1.7; color: theme(colors.ink.body); }
+.wtr-intro { margin-top: 12px; font-size: 17px; }
+
+/* Moving models between interfaces: the picture */
+.wtr-flow { display: grid; grid-template-columns: minmax(0,1fr) 44px auto 44px minmax(0,1fr); align-items: center; margin: 24px 0 6px; max-width: 760px; }
+.wtr-flow .end { border: 1px solid theme(colors.paper.rule); border-radius: 3px; background: theme(colors.paper.2); padding: 12px 14px; text-align: center;
+  font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.4; color: theme(colors.ink.DEFAULT); }
+.wtr-flow .end span { display: block; margin-top: 3px; font-size: 14.5px; color: theme(colors.ink.muted); }
+.wtr-flow .file { border: 1px solid theme(colors.ink.DEFAULT); border-radius: 3px; background: theme(colors.paper.DEFAULT); padding: 9px 12px; white-space: nowrap;
+  font-family: theme(fontFamily.plexmono); font-size: 14px; line-height: 1; color: theme(colors.ink.DEFAULT); }
+.wtr-flow svg { display: block; margin: 0 auto; color: theme(colors.ink.label); }
+.wtr-flow .end:first-child { background: theme(colors.sea.tint); border-color: theme(colors.sea.border); border-left: 3px solid theme(colors.sea.DEFAULT); }
+.wtr-flow .end:last-child { background: theme(colors.sea.tint); border-color: theme(colors.sea.border); border-left: 3px solid theme(colors.sea.DEFAULT); }
+.wtr-flow .v { display: none; }
+
+/* How large a model can run: the table and the rule of thumb */
+.wtr-sizes { margin: 18px 0 0; width: 100%; max-width: 560px; border-collapse: collapse; font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.5; }
+.wtr-sizes th { text-align: left; vertical-align: bottom; padding: 0 16px 8px 0; border-bottom: 1px solid theme(colors.ink.DEFAULT); font-weight: 400;
+  font-family: theme(fontFamily.plexmono); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: theme(colors.ink.label); }
+.wtr-sizes th:first-child { width: 42%; }
+.wtr-sizes td { padding: 10px 16px 10px 0; border-bottom: 1px solid theme(colors.paper.rule); color: theme(colors.ink.DEFAULT); }
+.wtr-sizes td + td { font-variant-numeric: tabular-nums; }
+.wtr-scroll { overflow-x: auto; }
+.wtr-settings { max-width: none; font-size: 15.5px; }
+.wtr-settings th:first-child { width: auto; }
+.wtr-settings td { vertical-align: top; }
+.wtr-settings td:not(:nth-child(2)) { white-space: nowrap; }
+.wtr-how { margin-top: 18px; max-width: 760px; }
+.wtr-how summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.5; color: theme(colors.oxblood.DEFAULT); }
+.wtr-how summary::-webkit-details-marker { display: none; }
+.wtr-how summary svg { transition: transform .18s cubic-bezier(.16,1,.3,1); }
+.wtr-how details[open] summary svg { transform: rotate(90deg); }
+.wtr-how details > p { margin: 8px 0 0; max-width: 68ch; font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.7; color: theme(colors.ink.body); }
+.wtr-how details > p.wtr-formula { margin-top: 10px; max-width: 64ch; padding: 10px 14px; background: theme(colors.sea.tint); border: 1px solid theme(colors.sea.border); border-left: 3px solid theme(colors.sea.DEFAULT); border-radius: 3px; font-size: 15.5px; line-height: 1.6; color: theme(colors.ink.DEFAULT); }
+
+/* Other limits on our servers */
+.wtr-limits { margin: 22px 0 0; max-width: 760px; border-top: 1px solid theme(colors.paper.rule); }
+.wtr-limits > div { display: grid; grid-template-columns: 170px minmax(0,1fr); column-gap: 24px; padding: 14px 0; border-bottom: 1px solid theme(colors.paper.rule); }
+.wtr-limits dt { font-family: theme(fontFamily.spectral); font-weight: 600; font-size: 16px; line-height: 1.55; color: theme(colors.ink.DEFAULT); }
+.wtr-limits dd { margin: 0; }
+.wtr-limits .val { font-family: theme(fontFamily.spectral); font-size: 17px; line-height: 1.55; color: theme(colors.ink.DEFAULT); }
+.wtr-limits .exp { margin: 4px 0 0; font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.65; color: theme(colors.ink.body); }
+
+/* Installing Helix */
+.wtr-needs-dl { margin: 18px 0 0; max-width: 760px; display: grid; grid-template-columns: 170px minmax(0,1fr); column-gap: 24px; row-gap: 6px;
+  font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.6; }
+.wtr-needs-dl dt { font-weight: 600; color: theme(colors.ink.DEFAULT); }
+.wtr-needs-dl dd { margin: 0; color: theme(colors.ink.body); }
+.wtr-code { margin: 14px 0 0; max-width: 760px; }
+.wtr-code .eyebrow { color: theme(colors.ink.label); }
+.wtr-code > h4 { margin: 22px 0 8px; font-family: theme(fontFamily.spectral); font-weight: 600; font-size: 16.5px; line-height: 1.4; color: theme(colors.ink.DEFAULT); }
+.wtr-step { display: grid; grid-template-columns: 30px minmax(0,1fr); column-gap: 10px; margin-top: 26px; max-width: 760px; }
+.wtr-step .n { padding-top: 2px; font-family: theme(fontFamily.plexmono); font-size: 14px; line-height: 1.6; color: theme(colors.sea.DEFAULT); }
+.wtr-step h4 { margin: 0; font-family: theme(fontFamily.spectral); font-weight: 600; font-size: 17px; line-height: 1.5; color: theme(colors.ink.DEFAULT); }
+.wtr-step p { margin: 6px 0 0; font-family: theme(fontFamily.spectral); font-size: 16px; line-height: 1.7; color: theme(colors.ink.body); }
+/* One right edge for the whole page: text, tables, the picture and the code
+   blocks all end where the two panels end (Vasudeva 2026-12-03). */
+.wtr-p, .wtr-flow, .wtr-how, .wtr-how details > p, .wtr-how details > p.wtr-formula,
+.wtr-limits, .wtr-needs-dl, .wtr-step { max-width: none; }
+/* The size table and the code blocks: narrower, centred under the text. */
+.wtr-sizes { max-width: 600px; margin-left: auto; margin-right: auto; }
+.wtr-code { max-width: 660px; margin-left: auto; margin-right: auto; }
+/* Installing Helix: the two ways to use an installed copy, side by side. */
+.wtr-subs { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.wtr-subs > .wtr-sub { min-width: 0; margin-top: 0; padding: 20px 22px 24px; background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.band.warmrule); border-top: 3px solid theme(colors.sea.DEFAULT); border-radius: 3px; }
+.wtr-subs .wtr-code { max-width: none; }
+/* In the Install band the text is 900px wide and starts at the left, so the
+   code block is centred under the text, not under the band. */
+.wtr-sec#install > .wtr-code { max-width: 660px; margin-left: max(0px, calc((min(100%, 900px) - 660px) / 2)); margin-right: 0; }
+@container (min-width: 820px) { .wtr-subs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 759.98px) { .wtr-subs > .wtr-sub { padding: 16px 14px 20px; } }
+
+/* Installing Helix: a warm band to the edges of the article (version A). */
+.wtr-sec#install { margin-left: -20px; margin-right: -20px; padding: 8px 20px 56px; background: theme(colors.band.warm); border-top: 1px solid theme(colors.band.warmrule); border-bottom: 1px solid theme(colors.band.warmrule); }
+@media (min-width: 760px) { .wtr-sec#install { margin-left: -56px; margin-right: -56px; padding-left: 56px; padding-right: 56px; } }
+@media (min-width: 1280px) { .wtr-sec#install { margin-left: -76px; margin-right: -76px; padding-left: 76px; padding-right: 76px; } }
+.wtr-sec#install > h2 { border-top: 0; }
+.wtr-closing { margin-top: 64px; padding-top: 20px; border-top: 1px solid theme(colors.paper.rule); display: flex; flex-wrap: wrap; gap: 10px 28px; }
+
+@media (max-width: 759.98px) {
+  .wtr-door { padding: 18px 16px 20px; }
+  .wtr-door h2 { font-size: 23px; }
+  .wtr-acts .wtr-btn { min-height: 44px; flex: 1 1 100%; }
+  .wtr-acts .wtr-link { min-height: 44px; display: inline-flex; align-items: center; }
+  .wtr-sec { margin-top: 60px; }
+  .wtr-sec > h2 { font-size: 24px; padding-top: 18px; }
+  .wtr-flow { grid-template-columns: minmax(0,1fr); justify-items: stretch; row-gap: 4px; }
+  .wtr-flow .file { justify-self: center; }
+  .wtr-flow .h { display: none; }
+  .wtr-flow .v { display: block; }
+  .wtr-limits > div, .wtr-needs-dl { grid-template-columns: minmax(0,1fr); }
+  .wtr-limits dt { margin-bottom: 2px; }
+  .wtr-needs-dl dd { margin-bottom: 8px; }
+  .wtr-sizes { font-size: 15.5px; }
+  .wtr-step { grid-template-columns: 24px minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .wtr-btn, .wtr-how summary svg { transition: none; } }
+
+/* ---- One content width, now that the right rail is gone (2026-12-03) ------
+   Vasudeva: no right rail; the page's headings are in the left rail. The
+   long pages keep one right edge at 900px (Docs/lookfeel/LOOK_AND_FEEL.md):
+   the Reference pages written in Markdown, and What Helix can do. The
+   tutorials, which share .tut-md, are not changed. */
+.ref-md { --tut-measure: 900px; max-width: 900px; }
+article:has(.ref-md) > .wp-standfirst { max-width: 900px; }
+article:has(> .whcd) > .wp-standfirst, article:has(> .whcd) > .wp-prose, .whcd .wp-prose, .whcd dl, .whcd > p { max-width: 900px; }
+
+/* ---- Reference pages, version A (Docs/lookfeel/LOOK_AND_FEEL.md, 2026-12-03) ----
+   Look only; the text is untouched. Reference only (.ref-md); the tutorials
+   share .tut-md and are not changed. */
+/* Tables: full content width, a blue-green heading row. */
+.ref-md .tut-table table { width: 100%; }
+.ref-md .tut-table th { background: theme(colors.sea.tint); border-bottom: 2px solid theme(colors.sea.DEFAULT); padding: 9px 20px 8px 12px; }
+.ref-md .tut-table td { padding-left: 12px; }
+/* Third-level headings (a key, a function, a stage): a blue-green mark. */
+.ref-md h3 { border-left: 3px solid theme(colors.sea.DEFAULT); padding-left: 12px; }
+/* Errors and messages: each message is a block with a rule in the colour of
+   its seriousness (the status colours, which are for messages). */
+.ref-md .ref-message { margin: 14px 0; padding: 6px 18px 14px; border: 1px solid theme(colors.paper.rule); border-left: 3px solid theme(colors.paper.mute); border-radius: 0 3px 3px 0; background: theme(colors.paper.DEFAULT); }
+.ref-md .ref-message:has(.ref-sev-stops_solve), .ref-md .ref-message:has(.ref-sev-result_not_usable) { border-left-color: theme(colors.status.blocks); }
+.ref-md .ref-message:has(.ref-sev-advisory) { border-left-color: theme(colors.status.look); }
+.ref-md .ref-message h3 { border-left: 0; padding-left: 0; }
+/* The literature: each entry on a light rule; the labels in blue-green. */
+.ref-md .ref-entry { max-width: none; }
+.ref-entry-label { color: theme(colors.sea.DEFAULT); }

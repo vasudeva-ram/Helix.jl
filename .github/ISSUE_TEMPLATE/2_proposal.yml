@@ -1,0 +1,23 @@
+name: A proposal
+description: A new feature, or a change to Helix.
+labels: ["proposal"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do with Helix
+      description: The model or the task that Helix cannot handle today, or handles badly.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: The change you propose
+      description: How it would look to a user, for example in the model file. This can be left empty.
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: A pull request
+      description: A pull request is welcome only after the maintainer has said in this issue that he would take one (CONTRIBUTING.md).
+      options:
+        - label: I would like to write this change myself.

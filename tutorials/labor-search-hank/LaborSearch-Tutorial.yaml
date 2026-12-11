@@ -1,0 +1,249 @@
+# Labor-search HANK — the one-asset HANK with an employment dimension,
+# agents-in-markets layout.
+#
+# β is calibrated here. Households are
+# employed (Ω = 1) or unemployed (Ω = 0), and move between the two states
+# with the job-finding rate f and the separation rate s.
+#
+# The feature this model teaches: the employment state's TRANSITION MATRIX
+# CONTAINS MODEL VARIABLES. f and s are endogenous — f comes from a
+# matching function over tightness θ, s responds to the cycle — and both
+# sit inside the matrix "[1-f f; s 1-s]", which Helix re-evaluates every
+# period along the transition path. The state is still EXOGENOUS to the
+# household: no household choice moves f or s.
+#
+# The labor market around the household is the firm's hiring and
+# separation rules (reduced-form stand-ins for a vacancy-creation problem —
+# see the .md) and the matching technology, written as the firm's rules
+# and definitions:
+#   tightness  θ = V/u                 (vacancies per searcher)
+#   matching   f = χ·θ^(1-ζ)           (constant-returns matching function)
+#   hiring     V = V_ss·(Y/Y_ss)^ξ_v   (procyclical vacancy posting)
+#   separation s = s_ss·(Y/Y_ss)^(-ξ_s)(countercyclical separations)
+# Unemployment is the Ω-marginal of the household distribution, computed by
+# aggregation: u = Σ(1-Ω) (LS-21). Benefits ben are paid to the unemployed
+# and financed in the government budget (LS-13).
+#
+# Everything else is the one-asset HANK. The Fisher equation (LS-12) sits
+# with the central bank (a heterogeneous agent's `definitions:` are
+# per-household objects).
+#
+# Calibration: β is found by the steady-state search (STEADY()) so that the
+# steady-state real rate equals the Taylor-rule intercept, r = r_ss, as in
+# the one-asset HANK calibration file. Y_ss, the reference level of the
+# hiring and separation rules, is STEADY(Y): it follows Y during the search
+# and is then held at its steady-state value.
+#
+# Equation tags (LS-1 … LS-22, definition LS-A1, shock LS-X1) match the
+# derivations in LaborSearch-Tutorial.md.
+#
+# Pure-YAML model: no companion .jl file is required.
+# Documentation: tutorials/labor-search-hank/LaborSearch-Tutorial.md
+
+name: "Labor-search HANK (one-asset HANK with employment risk)"
+
+agents:
+
+  - agent_name: "Household"
+    state_spec:
+      - description: "Bond holdings"
+        state: "b(-1)"
+        type: "endogenous"
+        grid: "double_exponential(n = 500, grid_min = 0.0, grid_max = 150.0)"
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * (1 + r)"   # W.r.t. bond holdings (LS-5)
+      - description: "Labor productivity"
+        state: "e"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 7, ρ = 0.966, σ = 0.5)"
+      # Employment status. The transition matrix contains the MODEL
+      # VARIABLES f and s — Helix looks them up from the aggregate economy
+      # and rebuilds the matrix every period.
+      - description: "Employment status"   # 0 = unemployed, 1 = employed
+        state: "Ω"
+        type: "exogenous"
+        grid: "[0, 1]"
+        transition: "[1-f f; s 1-s]"
+    policies:
+      - description: "Consumption (LS-3)"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Bond holdings (LS-4)"
+        policy: "b"
+        expression: "β * Vb(+1) + μ = λ"
+      - description: "Labor hours (LS-6)"
+        policy: "n"
+        expression: "λ * w * e * Ω = ω * (n^ν)"
+    constraints:
+      - description: "Budget-constraint multiplier (LS-1)"
+        multiplier: "λ"
+        expression: "c + b = (1 + r)*b(-1) + (w*n*e*Ω) + (ben*e*(1-Ω)) + (D*e) - (Tax*e)"
+      - description: "Borrowing-constraint multiplier (LS-2)"
+        multiplier: "μ"
+        expression: "b >= 0"
+    aggregates:
+      - description: "Aggregate bond demand (LS-20)"
+        aggregate_var: "B"
+        expression: "B = Σ(b)"
+      - description: "Aggregate consumption (LS-22)"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - description: "Aggregate effective labor supply (LS-14s)"
+        aggregate_var: "Ls"
+        expression: "Ls = Σ(n*e*Ω)"
+      - description: "Unemployment rate (LS-21)"
+        aggregate_var: "u"
+        expression: "u = Σ(1-Ω)"
+      - description: "Benefit bill base (LS-13b)"
+        aggregate_var: "Ub"
+        expression: "Ub = Σ(e*(1-Ω))"
+
+  - agent_name: "Firm"
+    policies:
+      - description: "Labor demand (LS-8)"
+        policy: "Ld"
+        expression: "w = mc * Z"
+      - description: "Net inflation rate (LS-9)"
+        policy: "π"
+        expression: "log(1 + π) = κ * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1))"
+      - description: "Vacancies posted (LS-18)"
+        policy: "V"
+        expression: "V = V_ss * (Y/Y_ss)^ξ_v"
+      - description: "Job-separation rate (LS-19)"
+        policy: "s"
+        expression: "s = s_ss * (Y/Y_ss)^(-ξ_s)"
+    constraints:
+      - description: "Real marginal cost (LS-7)"
+        multiplier: "mc"
+        expression: "Y = Z * Ld"
+    definitions:
+      - description: "Dividends (LS-10)"
+        defined_var: "D"
+        expression: "D = Y - w*Ld - Ψ"
+      - description: "Price-adjustment cost (LS-A1)"
+        defined_var: "Ψ"
+        expression: "Ψ = (μp/(μp - 1)) * (1/(2*κ)) * (log(1 + π)^2) * Y"
+      - description: "Labor-market tightness (LS-16)"
+        defined_var: "θ"
+        expression: "θ = V / u"
+      - description: "Job-finding rate (LS-17)"
+        defined_var: "f"
+        expression: "f = χ * θ^(1-ζ)"
+
+  - agent_name: "Central bank"
+    policies:
+      - description: "Nominal interest rate (LS-11)"
+        policy: "i"
+        expression: "i = r_ss + φ*π + ε_m"
+    definitions:
+      - description: "Net real interest rate (LS-12)"
+        defined_var: "r"
+        expression: "1 + r = (1 + i(-1)) / (1 + π)"
+
+  - agent_name: "Government"
+    policies:
+      - description: "Lump-sum taxes (LS-13)"
+        policy: "Tax"
+        expression: "Tax = r*Bg + ben*Ub"
+
+markets:
+  - description: "Real wage (LS-14)"
+    clearing_var: "w"
+    expression: "Ld = Ls"
+  - description: "Aggregate output (LS-15)"
+    clearing_var: "Y"
+    expression: "B = Bg"
+
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor (found by the steady-state search so that r = r_ss)"
+      value: "STEADY()"
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2.0
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply"
+      value: 2.0
+    - param: "ω"
+      description: "Labor disutility weight (as in the one-asset HANK)"
+      value: 0.7864403314854328
+    - param: "μp"
+      description: "Steady-state gross price markup"
+      value: 1.2
+    - param: "κ"
+      description: "Slope parameter of the Phillips curve (price-adjustment cost)"
+      value: 0.1
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "r_ss"
+      description: "Taylor rule intercept: the steady-state real interest rate of the one-asset HANK"
+      value: 0.005
+    - param: "Bg"
+      description: "Government bond supply (fixed)"
+      value: 5.6
+    - param: "Z"
+      description: "Aggregate productivity (constant; the shock in this model is monetary)"
+      value: 1.0
+    # ── Labor-market block ───────────────────────────────────────────────
+    - param: "χ"
+      description: "Matching efficiency (f = χ at θ = 1)"
+      value: 0.4
+    - param: "ζ"
+      description: "Matching-function elasticity with respect to searchers"
+      value: 0.5
+    - param: "ξ_v"
+      description: "Elasticity of vacancy posting with respect to output"
+      value: 1.0
+    - param: "ξ_s"
+      description: "Elasticity of separations with respect to output (negative direction)"
+      value: 1.0
+    - param: "s_ss"
+      description: "Steady-state separation rate"
+      value: 0.1
+    - param: "V_ss"
+      description: "Steady-state vacancies (chosen so that θ = 1 at u = 0.2)"
+      value: 0.2
+    - param: "Y_ss"
+      description: "Steady-state output: reference level of the hiring and separation rules"
+      value: "STEADY(Y)"
+    - param: "ben"
+      description: "Unemployment benefit (per unit of productivity e)"
+      value: 0.1
+
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0.0
+        r: "r_ss"         # calibration target: the real rate equals the Taylor-rule intercept (delivered by β)
+      guesses:
+        # β(1 + r) < 1 keeps household savings finite: β < 1/1.005 ≈ 0.995.
+        β: 0.977, (0.95, 0.99)
+        Y: 0.88, (0.0, Inf)
+        w: 0.83, (0.0, Inf)
+        π: 0.0, (-0.5, 0.5)
+        i: 0.005, (-0.5, 0.5)
+        D: 0.15, (0.0, Inf)
+        Tax: 0.05, (0.0, Inf)
+        u: 0.2, (0.0, 1.0)
+        f: 0.4, (0.0, 1.0)
+        s: 0.1, (0.0, 1.0)
+        θ: 1.0, (0.0, Inf)
+        V: 0.2, (0.0, Inf)
+
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (LS-X1)"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

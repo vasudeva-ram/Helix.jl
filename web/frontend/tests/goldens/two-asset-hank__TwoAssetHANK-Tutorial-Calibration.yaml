@@ -1,0 +1,280 @@
+name: "Two-asset HANK (two-asset RANK with heterogeneous households)"
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "b"
+        description: "Household liquid assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 50, grid_min = 0.0, grid_max = 50.0)"
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * (1 + rb)"
+      - state: "a"
+        description: "Household illiquid assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 70, grid_min = 0.0, grid_max = 4000.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + ra) * (1 + Φa + (χ2 - 1) * Φ / ((1 + ra)*a(-1) + χ0))"
+      - state: "e"
+        description: "Idiosyncratic productivity"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 3, ρ = 0.966, σ = 0.92)"
+    policies:
+      - description: "Consumption (TAH-4)"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Liquid assets (TAH-5)"
+        policy: "b"
+        expression: "β * Vb(+1) + μb = λ"
+      - description: "Illiquid assets (TAH-6)"
+        policy: "a"
+        expression: "β * Va(+1) + μa = λ * (1 + Φa)"
+    constraints:
+      - description: "Budget-constraint multiplier (TAH-1)"
+        multiplier: "λ"
+        expression: "c + a + b = ((1 + ra) * a(-1)) + ((1 + rb) * b(-1)) - Φ + ((1 - τ) * w * Ns * e)"
+      - description: "Illiquid borrowing multiplier (TAH-2)"
+        multiplier: "μa"
+        expression: "a >= 0"
+      - description: "Liquid borrowing multiplier (TAH-3)"
+        multiplier: "μb"
+        expression: "b >= b_min"
+    definitions:
+      - description: "Net deposit (TAH-A2)"
+        defined_var: "d"
+        expression: "d = a - (1 + ra)*a(-1)"
+      - description: "Portfolio-adjustment cost (TAH-A3)"
+        defined_var: "Φ"
+        expression: "Φ = (χ1/χ2) * abs(d)^χ2 * ((1 + ra)*a(-1) + χ0)^(1 - χ2)"
+      - description: "Marginal cost of a deposit (TAH-A4)"
+        defined_var: "Φa"
+        expression: "Φa = χ1 * sign(d) * (abs(d) / ((1 + ra)*a(-1) + χ0))^(χ2 - 1)"
+    aggregates:
+      - description: "Aggregate illiquid asset demand (TAH-28)"
+        aggregate_var: "A"
+        expression: "A = Σ(a)"
+      - description: "Aggregate liquid asset demand (TAH-27)"
+        aggregate_var: "B"
+        expression: "B = Σ(b)"
+      - description: "Productivity-weighted average marginal utility (TAH-29)"
+        aggregate_var: "Λ"
+        expression: "Λ = Σ(e * c^(-γ))"
+      - description: "Aggregate consumption (TAH-30)"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - description: "Aggregate portfolio-adjustment cost (TAH-33)"
+        aggregate_var: "Φbar"
+        expression: "Φbar = Σ(Φ)"
+  - agent_name: "Firm"
+    policies:
+      - description: "Labor demand (TAH-10)"
+        policy: "Nd"
+        expression: "w = mc * (1 - α) * Y / Nd"
+      - description: "Inflation (TAH-11)"
+        policy: "π"
+        expression: "log(1 + π) = κp * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1)) + ε_μ"
+      - description: "Capital demand (TAH-13)"
+        policy: "K"
+        expression: "α * Z(+1) * (Nd(+1)/K)^(1 - α) * mc(+1) - (K(+1)/K - (1 - δ) + (K(+1)/K - 1)^2 / (2*δ*eI)) + (K(+1)/K) * Q(+1) = (1 + r(+1) + ε_i) * Q"
+    constraints:
+      - description: "Marginal cost (TAH-9)"
+        multiplier: "mc"
+        expression: "Y = Z * K(-1)^α * Nd^(1 - α)"
+    definitions:
+      - description: "Tobin's Q (TAH-12)"
+        defined_var: "Q"
+        expression: "Q = 1 + (K/K(-1) - 1) / (δ * eI)"
+      - description: "Investment expenditure (TAH-14)"
+        defined_var: "I"
+        expression: "I = K - (1 - δ)*K(-1) + K(-1) * (K/K(-1) - 1)^2 / (2*δ*eI)"
+      - description: "Dividends (TAH-15)"
+        defined_var: "D"
+        expression: "D = Y - w*Nd - I - ψp"
+      - description: "Price-adjustment cost (TAH-A1)"
+        defined_var: "ψp"
+        expression: "ψp = (μp/(μp - 1)) * (1/(2*κp)) * (log(1 + π)^2) * Y"
+      - description: "Technology (TAH-25)"
+        defined_var: "Z"
+        expression: "Z = Z_ss + ε_Z"
+  - agent_name: "Intermediary"
+    policies:
+      - description: "Equity price (TAH-16)"
+        policy: "p_e"
+        expression: "D(+1) + p_e(+1) = p_e * (1 + r(+1))"
+    definitions:
+      - description: "Liquid return (TAH-17)"
+        defined_var: "rb"
+        expression: "rb = r - ζ"
+      - description: "Illiquid return (TAH-18)"
+        defined_var: "ra"
+        expression: "1 + ra = Θp * (D + p_e)/p_e(-1) + (1 - Θp)*(1 + r)"
+  - agent_name: "Union"
+    policies:
+      - description: "Wage (TAH-21)"
+        policy: "w"
+        expression: "log(1 + πw) = κw * (ω * Ns^(1 + ν) - (1 - τ)*w*Ns*Λ / μw) + β * log(1 + πw(+1)) + ε_μw"
+    definitions:
+      - description: "Wage inflation (TAH-20)"
+        defined_var: "πw"
+        expression: "1 + πw = (1 + π) * w / w(-1)"
+  - agent_name: "Central bank"
+    policies:
+      - description: "Nominal interest rate (TAH-22)"
+        policy: "i"
+        expression: "i = r_ss + φ*π + ε_m"
+    definitions:
+      - description: "Real interest rate (TAH-19)"
+        defined_var: "r"
+        expression: "1 + r = (1 + i(-1)) / (1 + π)"
+  - agent_name: "Government"
+    policies:
+      - description: "Tax rate (TAH-23)"
+        policy: "τ"
+        expression: "τ*w*Ns = r*Bg + G"
+    definitions:
+      - description: "Government spending (TAH-24)"
+        defined_var: "G"
+        expression: "G = G_ss + ε_G"
+markets:
+  - description: "Aggregate output (TAH-26)"
+    clearing_var: "Y"
+    expression: "B + A = p_e + Bg"
+  - description: "Aggregate labor supply (TAH-32)"
+    clearing_var: "Ns"
+    expression: "Ns = Nd"
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor — calibrated so that total household wealth is B + A = 14"
+      value: "STEADY()"
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply"
+      value: 1
+    - param: "ω"
+      description: "Labor disutility weight — calibrated so that the wage Phillips curve holds at Ns = 1"
+      value: "STEADY()"
+    - param: "μp"
+      description: "Steady-state gross price markup — computed from the equity-price target (see the fixed: block)"
+      value: "STEADY()"
+    - param: "μw"
+      description: "Steady-state gross wage markup"
+      value: 1.1
+    - param: "κp"
+      description: "Slope parameter of the price Phillips curve (price-adjustment cost)"
+      value: 0.1
+    - param: "κw"
+      description: "Slope parameter of the wage Phillips curve (wage-adjustment penalty)"
+      value: 0.1
+    - param: "α"
+      description: "Capital share — computed so that firms demand K = 10 at the steady-state rental rate (see the fixed: block)"
+      value: "STEADY()"
+    - param: "δ"
+      description: "Depreciation rate"
+      value: 0.02
+    - param: "eI"
+      description: "Elasticity of the investment adjustment cost"
+      value: 4
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "r_ss"
+      description: "Taylor rule intercept: the steady-state real interest rate (the fixed: block pins r to this parameter; β is calibrated against it)"
+      value: 0.0125
+    - param: "Bg"
+      description: "Government bond supply (fixed)"
+      value: 2.8
+    - param: "G_ss"
+      description: "Steady-state government spending"
+      value: 0.2
+    - param: "Z_ss"
+      description: "Steady-state technology — computed so that steady-state output is Y = 1 at K = 10 (see the fixed: block)"
+      value: "STEADY()"
+    - param: "ζ"
+      description: "Liquidity premium: the illiquid-liquid return spread the intermediary charges"
+      value: 0.005
+    - param: "Θp"
+      description: "Share of equity in the illiquid portfolio — computed so that the illiquid account absorbs all equity (see the fixed: block)"
+      value: "STEADY()"
+    - param: "χ0"
+      description: "Portfolio adjustment cost: pivot"
+      value: 0.25
+    - param: "χ1"
+      description: "Portfolio adjustment cost: scale — calibrated so that liquid wealth is B = 1.04"
+      value: "STEADY()"
+    - param: "χ2"
+      description: "Portfolio adjustment cost: curvature"
+      value: 2
+    - param: "b_min"
+      description: "Liquid borrowing constraint"
+      value: 0
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0
+        ε_G: 0
+        ε_μ: 0
+        ε_Z: 0
+        ε_i: 0
+        ε_μw: 0
+        r: "r_ss"
+        Ns: 1
+        Nd: 1
+        "Y": 1
+        K: 10
+        B: 1.04
+        π: 0
+        πw: 0
+        ψp: 0
+        i: "r"
+        Q: 1
+        G: "G_ss"
+        A: "14.0 - B"
+        p_e: "A + B - Bg"
+        mc: "1 - r*(p_e - K)"
+        μp: "1 / mc"
+        α: "(r + δ) * (K / mc)"
+        Z_ss: "K^(-α)"
+        Z: "Z_ss"
+        Θp: "p_e / A"
+        w: "mc * (1 - α)"
+        τ: "(r*Bg + G) / (w*Ns)"
+        I: "δ * K"
+        D: "Y - w*Nd - I"
+        rb: "r - ζ"
+        ra: "r"
+      guesses:
+        β: "0.97, (0.95, 1.0)"
+        χ1: "6.4, (6.0, 7.0)"
+        ω: "1.7, (1.5, 2.5)"
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (TAH-X1)"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+  - variable: "ε_G"
+    description: "Government spending shock"
+    path: 0
+  - variable: "ε_μ"
+    description: "Price markup shock"
+    path: 0
+  - variable: "ε_Z"
+    description: "Technology shock"
+    path: 0
+  - variable: "ε_i"
+    description: "Investment wedge shock"
+    path: 0
+  - variable: "ε_μw"
+    description: "Wage markup shock"
+    path: 0
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

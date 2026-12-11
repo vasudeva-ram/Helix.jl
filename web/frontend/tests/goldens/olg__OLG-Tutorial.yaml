@@ -1,0 +1,125 @@
+name: "OLG HANK (Krusell-Smith with a life cycle)"
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "a(-1)"
+        description: "Household assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 100, grid_min = 0.0, grid_max = 5.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + r)"
+      - state: "e"
+        description: "Labor productivity"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 5, ρ = 0.7, σ = 0.3)"
+      - state: "j"
+        description: "Age"
+        type: "exogenous"
+        grid:
+          ηj: [0.6, 1.4, 1.0]
+          n: [1.0, 1.0, 0.0]
+          ret: [0.0, 0.0, 1.0]
+        transition: "[0.0 1.0 0.0; 0.0 0.0 1.0; 0.0 0.0 0.0]"
+    entry:
+      distribution:
+        j: [1.0, 0.0, 0.0]
+    policies:
+      - description: "Consumption (OLG-3)"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Assets (OLG-4)"
+        policy: "a"
+        expression: "β * Va(+1) + μ = λ"
+    constraints:
+      - description: "Budget-constraint multiplier (OLG-1)"
+        multiplier: "λ"
+        expression: "c + a = (1 + r)*a(-1) + (1 - τ_w)*(w*e*ηj*n) + (ret*Pens)"
+      - description: "Borrowing-constraint multiplier (OLG-2)"
+        multiplier: "μ"
+        expression: "a >= 0"
+    aggregates:
+      - description: "Aggregate capital stock (OLG-12)"
+        aggregate_var: "K"
+        expression: "K = Σ(a)"
+      - description: "Aggregate consumption (OLG-13)"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - description: "Aggregate effective labor supply (OLG-14)"
+        aggregate_var: "Ls"
+        expression: "Ls = Σ(e*ηj*n)"
+      - description: "Mass of retirees (OLG-15)"
+        aggregate_var: "Mret"
+        expression: "Mret = Σ(ret)"
+  - agent_name: "Firm"
+    policies:
+      - description: "Capital services demanded (OLG-6)"
+        policy: "K̃"
+        expression: "rk = α * Z * K̃^(α-1) * Ld^(1-α)"
+      - description: "Labor demand (OLG-7)"
+        policy: "Ld"
+        expression: "w = (1-α) * Z * K̃^α * Ld^(-α)"
+    definitions:
+      - description: "Net interest rate (OLG-10)"
+        defined_var: "r"
+        expression: "r = rk - δ"
+      - description: "Aggregate output (OLG-A1)"
+        defined_var: "Y"
+        expression: "Y = Z * K̃^α * Ld^(1-α)"
+      - description: "Gross investment (OLG-A2)"
+        defined_var: "I"
+        expression: "I = K - (1-δ) * K(-1)"
+      - description: "Price level (OLG-16)"
+        defined_var: "P"
+        expression: "P = 1"
+  - agent_name: "Government"
+    policies:
+      - description: "Pension benefit per retiree (OLG-11)"
+        policy: "Pens"
+        expression: "Pens * Mret = τ_w * w * Ls"
+markets:
+  - description: "Real wage (OLG-8)"
+    clearing_var: "w"
+    expression: "Ld = Ls"
+  - description: "Rental rate of capital (OLG-9)"
+    clearing_var: "rk"
+    expression: "K̃ = K(-1)"
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor per generation (~0.98 per year over ~20 years)"
+      value: 0.65
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 1
+    - param: "α"
+      description: "Capital share in production"
+      value: 0.33
+    - param: "δ"
+      description: "Depreciation rate per generation (capital mostly depreciates over ~20 years)"
+      value: 0.8
+    - param: "τ_w"
+      description: "Payroll tax rate funding the pension system"
+      value: 0.15
+  steady_states:
+    initial:
+      fixed:
+        Z: 1
+      guesses:
+        w: "0.9, (0.0, Inf)"
+        K̃: "0.6, (0.0, Inf)"
+        rk: "1.0, (0.0, 5.0)"
+        Pens: "0.06, (0.0, Inf)"
+exogenous_vars:
+  - variable: "Z"
+    description: "Aggregate technology"
+    path: "ar1_path(z_0 = 1.0, z_1 = 0.9, σ_e = 0.01)"
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 150
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

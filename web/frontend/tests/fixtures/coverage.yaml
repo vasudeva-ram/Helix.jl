@@ -1,0 +1,160 @@
+# Coverage fixture (test V6, Docs/form_redesign_spec.md §10).
+#
+# A synthetic model, never solved. It sets the fields of the form that no
+# tutorial uses, so that every row of the spec's §9 is set by at least one
+# model: a function file, an endogenous grid by manual entry from a call with
+# arguments, an exogenous state whose grid and matrix are calls (manual entry,
+# 2026-11-28), an exogenous state from one function under process:
+# (2026-12-03), a manual-entry dimension with named vectors, labels, an
+# entry: section with shares for two states (a list, and a function for the
+# asset grid), mass and growth, a gridless endogenous state, a constant path, a
+# path function, the keywords STEADY(), STEADY(var) and HETERO(expr), both
+# steady states loaded (the saved one, and a file with a selector), perfect
+# foresight with the chord solver, the Broyden steady-state solver, both
+# reductions off, and T and ε changed.
+#
+# It needs the local server answer (function files and loading one's own
+# steady states are allowed): HELIX_MOCK_MODE=local.
+name: "Coverage fixture"
+function_file: "coverage_functions.jl"
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "a(-1)"
+        description: "Assets"
+        type: "endogenous"
+        grid: "cov_asset_grid(n = 60, grid_max = 40.0, curvature = 2.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + r)"
+      - state: "z"
+        description: "Productivity"
+        type: "exogenous"
+        grid: "cov_income_grid(n = 5)"
+        transition: "cov_income_matrix(n = 5, persistence = 0.95)"
+      - state: "age"
+        description: "Age group"
+        type: "exogenous"
+        grid:
+          ζ: [1.0, 1.2, 0.8]
+          ret: [0.0, 0.0, 1.0]
+        transition: "[0.9 0.1 0.0; 0.0 0.9 0.1; 0.0 0.0 0.95]"
+        labels: ["Y", "M", "O"]
+      - state: "q"
+        description: "Type"
+        type: "exogenous"
+        process: "cov_types(n = 2, share = 0.4)"
+    entry:
+      distribution:
+        a: "cov_entry_assets()"
+        age: [1.0, 0.0, 0.0]
+      mass: "0.1 * ζbar"
+      growth: 1.01
+    policies:
+      - description: "Consumption"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Assets"
+        policy: "a"
+        expression: "β * Va(+1) + μ = λ"
+    constraints:
+      - description: "Budget-constraint multiplier"
+        multiplier: "λ"
+        expression: "c + a = (1 + r)*a(-1) + w*ζ*z*(1 - ret) + p*ret - τ"
+      - description: "Borrowing-constraint multiplier"
+        multiplier: "μ"
+        expression: "a >= 0"
+    definitions:
+      - description: "Pension"
+        defined_var: "p"
+        expression: "p = 0.4 * w"
+    aggregates:
+      - description: "Aggregate assets"
+        aggregate_var: "A"
+        expression: "A = Σ(a)"
+      - description: "Aggregate consumption"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+  - agent_name: "Firm"
+    state_spec:
+      - state: "k(-1)"
+        description: "Capital"
+        type: "endogenous"
+        envelope_var: "Vk"
+        envelope_condition: "Vk = (1 + r) * q"
+    policies:
+      - description: "Investment"
+        policy: "k"
+        expression: "q = 1 + ψ * (k/k(-1) - 1)"
+      - description: "Labor demand"
+        policy: "L"
+        expression: "w = (1 - α) * Y / L"
+    definitions:
+      - description: "Output"
+        defined_var: "Y"
+        expression: "Y = Z * k(-1)^α * L^(1 - α)"
+  - agent_name: "Government"
+    policies:
+      - description: "Lump-sum taxes"
+        policy: "τ"
+        expression: "τ = g + r * Bg"
+markets:
+  - description: "Interest rate"
+    clearing_var: "r"
+    expression: "A = k + Bg"
+  - description: "Price of capital"
+    clearing_var: "q"
+    expression: "C + k - (1 - δ)*k(-1) + g = Y"
+calibration:
+  parameters:
+    - param: "β"
+      description: "Discount factor"
+      value: "STEADY()"
+    - param: "γ"
+      description: "Risk aversion"
+      value: 2.0
+    - param: "α"
+      description: "Capital share"
+      value: 0.33
+    - param: "δ"
+      description: "Depreciation rate"
+      value: "0.1 / 4"
+    - param: "ψ"
+      description: "Adjustment cost"
+      value: 4.0
+    - param: "Bg"
+      description: "Government bonds"
+      value: "STEADY(A)"
+    - param: "ζbar"
+      description: "Mean efficiency"
+      value: "HETERO(sum(ζ) / 3)"
+    - param: "Z"
+      description: "Productivity"
+      value: 1.0
+  steady_states:
+    initial:
+      use: "saved"
+    ending:
+      use: "cov_run.helixss, initial"
+exogenous_vars:
+  - variable: "ε_z"
+    description: "Productivity shock"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.8, σ_e = 0.01)"
+  - variable: "g"
+    description: "Government purchases"
+    path: 0.2
+  - variable: "τ_s"
+    description: "Tax shock"
+    path: "cov_tax_path(level = 0.2)"
+solution:
+  method: "perfect_foresight"
+  solver: "chord"
+  ss_solver: "broyden"
+  ss_reduction: false
+  transition_reduction: false
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 250
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-10

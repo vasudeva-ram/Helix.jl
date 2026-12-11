@@ -1,0 +1,193 @@
+# One asset HANK specification.
+
+name: "One-Asset HANK Model with Labor Search (compiled EGM)"
+# function_file: ""
+
+# Heterogeneous block: defines the heterogeneous agent's policies and constraints
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "a(-1)"
+        description: "Household assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 500, grid_min = 0.0, grid_max = 150.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + r)"   # Envelope condition w.r.t. assets
+      - state: "e"
+        description: "Idiosyncratic productivity"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 7, ρ = 0.966, σ = 0.5)"
+      - state: "Ω"
+        description: "Employment status"
+        type: "exogenous"
+        grid: [0, 1]   # 0 = unemployed, 1 = employed
+        transition: "[1-f f ; s 1-s]"   # row i = from grid[i]; row-stochastic
+    policies:
+      - policy: "c"
+        description: "Consumption"
+        expression: "λ = c^(-γ)"
+      - policy: "a"
+        description: "Assets"
+        expression: "β * Va(+1) + μx = λ"
+      - policy: "n"
+        expression: "λ * w * e = ω * (n^ν)"
+    constraints:
+      - multiplier: "λ"
+        description: "Budget constraint"
+        expression: "c + a = ((1 + r)*a(-1)) + (w * n * e * Ω) + ((Div/η) * e) - ((Tax/η) * e) + (ben * e * (1 - Ω))"
+      - multiplier: "μx"
+        description: "Borrowing constraint"
+        expression: "a >= 0"
+    aggregates:
+      - aggregate_var: "A"
+        description: "Aggregate asset demand"
+        expression: "A = Σ(a)"
+      - aggregate_var: "N"
+        description: "Aggregate effective labor supply"
+        expression: "N = Σ(n * e * Ω)"
+
+  - agent_name: "Firm"
+    policies:
+      # Labor demand
+      - description: "Aggregate effective labor"
+        policy: "L"
+        expression: "Y = Z * L"
+      # - description: "Fischer Equation"
+      #   expression: "1 + r = (1 + i(-1)) / (1 + π)"
+      # New Keynesian Phillips curve
+      - description: "Inflation rate"
+        policy: "π"
+        expression: "(κ * ((w/Z) - (1/μ))) + ((Y(+1)/Y) * (log(1 + π(+1))/(1 + r(+1)))) = log(1 + π)"
+    definitions:
+      - description: "Dividends"
+        defined_var: "Div"
+        expression: "Div = Y - (w * L) - ((μ / (μ - 1)) * (1/(2 * κ)) * (log(1 + π)^2)) * Y"
+
+  - agent_name: "Central bank"
+    policies:
+      # - variable: "i"
+      #   description: "Nominal interest rate"
+      # Taylor rule
+      - description: "Real interest rate"
+        policy: "r"
+        expression: "r = rstar + (φ * π)"
+
+  - agent_name: "Government"
+    policies:
+      # Government budget constraint
+      - description: "Taxes"
+        policy: "Tax"
+        expression: "Tax = (r * B)"
+
+  - agent_name: "Labor market flows"
+    definitions:
+      # Unemployment
+      - description: "Unemployment rate"
+        defined_var: "u"
+        expression: "u = (1 - f)*u(-1) + s*(1 - u(-1))"
+
+markets:
+  # Labor market clearing
+  - description: "Real wage"
+    clearing_var: "w"
+    expression: "N = L"
+  # Asset market clearing
+  - description: "Aggregate output"
+    clearing_var: "Y"
+    expression: "A = B"
+
+calibration:
+  # Model parameters.
+  parameters:
+    - param: "β"
+      description: "Household discount factor"
+      value: "STEADY()"
+    - param: "κ"
+      description: "NKPC parameter"
+      value: 0.1
+    - param: "borrow_cons"
+      description: "Borrowing constraint (lower bound on household wealth)"
+      value: 0.0
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2.0
+    - param: "ν"
+      description: "Inverse frisch elasticity"
+      value: 2.0
+    - param: "ω"
+      description: "Labor disutility weight"
+      value: "STEADY()"
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "μ"
+      description: "Steady state markup"
+      value: 1.2
+    - param: "ben"
+      description: "Unemployment benefits"
+      value: 0.1
+    - param: "B"
+      description: "Government debt"
+      value: 5.6
+    - param: "η"
+      description: "Normalizing constant for incidence matrices"
+      value: "HETERO(a.n)"
+    - param: "rstar"
+      description: "Steady state real interest rate"
+      value: 0.005
+    - param: "Z"
+      description: "TFP (normalized)"
+      value: 1.0
+
+  steady_states:
+    initial:
+      fixed:
+        f: 0.4
+        s: 0.1
+        π: 0.0
+        Y: 1.0
+        r: "rstar"
+        # i: "r"
+        u: "s/(s+f)"
+        w: "Z/μ"
+        L: 1.0
+      guesses:
+        β: 0.99, (0.9, 1.0)
+        ω: 0.5, (0.0, 1.0)
+        w: 0.83, (0.0, Inf)
+        Div: 0.16, (0.0, Inf)
+        Tax: 0.42, (0.0, Inf)
+        Y: 1.0, (0.0, Inf)
+        r: 0.005, (0.0, 0.99)
+        # i: 0.005, (0.0, 0.99)
+        π: 0.0, (-0.99, 0.99)
+        u: 0.2, (0.0, 1.0)
+
+    # ending:
+    #   fixed:
+    #     Z: 2.0
+    #   guesses:
+    #     r: 0.04
+    #     w: 1.5
+    #     Y: 2.0
+    #     KS: 5.0
+
+exogenous_vars:
+  - variable: "s"
+    description: "Job separation rate"
+    path: "ar1_path(z_0 = 0.1, z_1 = 0.6, σ_e = 0.005)"
+  - variable: "f"
+    description: "Job finding rate"
+    path: "ar1_path(z_0 = 0.4, z_1 = 0.0, σ_e = 0.0)"
+
+solution:
+  method: "perfect_foresight"
+  solver: "gmres" # options: "gmres", "adaptive_richardson", "chord"
+  # ss_solver: "newton"   # options: "newton" (default; auto-falls-back to LM on failure), "lm", "broyden", "anderson"
+  computational_params:
+    - param: "T"
+      description: "Number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

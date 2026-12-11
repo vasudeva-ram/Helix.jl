@@ -1,0 +1,191 @@
+# OLG — the Krusell-Smith model with a life cycle, agents-in-markets layout.
+#
+# Three overlapping generations: young
+# workers, middle-aged workers, and retirees. Age is ONE more entry in the
+# household's `state_spec:` — an exogenous state `j` whose transition
+# matrix is a Leslie matrix: age 1 leads to age 2, age 2 to age 3, and
+# age 3 to death (its row sums to zero).
+#
+# Two features of Helix debut here:
+#
+# 1. BUNDLED ATTRIBUTE VECTORS. The age index carries three perfectly-
+#    correlated attributes — the productivity profile ηj, hours n, and the
+#    retirement indicator ret — written as named vectors under `grid:`
+#    sharing one transition matrix. The index `j` itself never appears in
+#    any equation; only the attributes do.
+#
+# 2. A LEAKY (non-ergodic) TRANSITION. The Leslie matrix loses mass every
+#    period (the terminal row sums to 0), so it has no steady-state
+#    distribution in the usual sense. The one extra piece of information
+#    Helix needs is where the reborn mass enters: the household's `entry:`
+#    section places newborns at age 1. Newborn assets default to the
+#    bottom of the asset grid (the no-bequest case), and productivity to
+#    its stationary distribution.
+#
+# One period here is a GENERATION (~20 years), so β, δ, and the
+# productivity process are recalibrated to generational frequency; the
+# aggregate economy is Krusell-Smith's, line for line, plus a pension
+# system run by the government (payroll tax τ_w funds a benefit Pens paid
+# to retirees). The net rate r = rk − δ sits with the firm (a heterogeneous
+# agent's `definitions:` are per-household objects).
+#
+# Notation (see OLG-Tutorial.md): uppercase = aggregate quantities
+# (K, K̃, Ls, Ld, C, Y, I, Pens, Mret), lowercase = prices and net rates
+# (w, rk, r), parameters, and household-level variables (c, a, e, ηj, n, ret).
+#
+# Equation tags (OLG-1 … OLG-16, definitions OLG-A1/A2, shock OLG-X1) match
+# the derivations in OLG-Tutorial.md.
+#
+# Pure-YAML model: no companion .jl file is required.
+# Documentation: tutorials/olg/OLG-Tutorial.md
+
+name: "OLG HANK (Krusell-Smith with a life cycle)"
+
+agents:
+
+  - agent_name: "Household"
+    state_spec:
+      - description: "Household assets"
+        state: "a(-1)"
+        type: "endogenous"
+        grid: "double_exponential(n = 100, grid_min = 0.0, grid_max = 5.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + r)"   # W.r.t. assets (OLG-5)
+      - description: "Labor productivity"
+        state: "e"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 5, ρ = 0.7, σ = 0.3)"
+      # Age. One index j = 1 (young), 2 (middle-aged), 3 (retired) carrying
+      # three bundled age-determined attributes. The transition matrix is a
+      # Leslie matrix — deterministic aging, death at the terminal age (row 3
+      # sums to 0: the leak). The `entry:` section below says where the reborn
+      # mass enters.
+      - description: "Age"   # 1 = young worker, 2 = middle-aged worker, 3 = retired
+        state: "j"
+        type: "exogenous"
+        grid:
+          ηj: [0.6, 1.4, 1.0]   # lifecycle productivity profile (hump-shaped)
+          n: [1.0, 1.0, 0.0]   # hours by age: work full time, then retire
+          ret: [0.0, 0.0, 1.0]   # retirement indicator (pension receipt)
+        transition: "[0.0 1.0 0.0; 0.0 0.0 1.0; 0.0 0.0 0.0]"
+    # Where newborns start. Agents leave along age (row 3 of its matrix sums
+    # to 0), so age must be named. A state left out takes its default: assets
+    # at the bottom of the grid (a = 0, the no-bequest case), productivity
+    # from its stationary distribution.
+    entry:
+      distribution:
+        j: [1.0, 0.0, 0.0]    # all newborns enter at age 1
+      # mass: left out, so newborns replace whoever died and total mass stays 1.
+      # growth: left out, so 1 (no population growth).
+    policies:
+      - description: "Consumption (OLG-3)"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Assets (OLG-4)"
+        policy: "a"
+        expression: "β * Va(+1) + μ = λ"
+    constraints:
+      - description: "Budget-constraint multiplier (OLG-1)"
+        multiplier: "λ"
+        expression: "c + a = (1 + r)*a(-1) + (1 - τ_w)*(w*e*ηj*n) + (ret*Pens)"
+      - description: "Borrowing-constraint multiplier (OLG-2)"
+        multiplier: "μ"
+        expression: "a >= 0"
+    aggregates:
+      - description: "Aggregate capital stock (OLG-12)"
+        aggregate_var: "K"
+        expression: "K = Σ(a)"
+      - description: "Aggregate consumption (OLG-13)"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - description: "Aggregate effective labor supply (OLG-14)"
+        aggregate_var: "Ls"
+        expression: "Ls = Σ(e*ηj*n)"
+      - description: "Mass of retirees (OLG-15)"
+        aggregate_var: "Mret"
+        expression: "Mret = Σ(ret)"
+
+  - agent_name: "Firm"
+    policies:
+      - description: "Capital services demanded (OLG-6)"
+        policy: "K̃"
+        expression: "rk = α * Z * K̃^(α-1) * Ld^(1-α)"
+      - description: "Labor demand (OLG-7)"
+        policy: "Ld"
+        expression: "w = (1-α) * Z * K̃^α * Ld^(-α)"
+    definitions:
+      - description: "Net interest rate (OLG-10)"
+        defined_var: "r"
+        expression: "r = rk - δ"
+      - description: "Aggregate output (OLG-A1)"
+        defined_var: "Y"
+        expression: "Y = Z * K̃^α * Ld^(1-α)"
+      - description: "Gross investment (OLG-A2)"
+        defined_var: "I"
+        expression: "I = K - (1-δ) * K(-1)"
+      # The goods price is one by assumption; as a firm definition it leaves
+      # the goods market with no free member, so that market is the one
+      # Walras' law implies and is not listed under `markets:` (OLG-16).
+      - description: "Price level (OLG-16)"
+        defined_var: "P"
+        expression: "P = 1"
+
+  - agent_name: "Government"
+    policies:
+      - description: "Pension benefit per retiree (OLG-11)"
+        policy: "Pens"
+        expression: "Pens * Mret = τ_w * w * Ls"
+
+markets:
+  - description: "Real wage (OLG-8)"
+    clearing_var: "w"
+    expression: "Ld = Ls"
+  - description: "Rental rate of capital (OLG-9)"
+    clearing_var: "rk"
+    expression: "K̃ = K(-1)"
+
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor per generation (~0.98 per year over ~20 years)"
+      value: 0.65
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 1.0
+    - param: "α"
+      description: "Capital share in production"
+      value: 0.33
+    - param: "δ"
+      description: "Depreciation rate per generation (capital mostly depreciates over ~20 years)"
+      value: 0.8
+    - param: "τ_w"
+      description: "Payroll tax rate funding the pension system"
+      value: 0.15
+
+  steady_states:
+    initial:
+      fixed:
+        Z: 1.0
+      guesses:
+        # Generational calibration: capital is small relative to (20-year)
+        # output, so the per-generation rental rate is large.
+        w: 0.9, (0.0, Inf)
+        K̃: 0.6, (0.0, Inf)
+        rk: 1.0, (0.0, 5.0)
+        Pens: 0.06, (0.0, Inf)
+
+exogenous_vars:
+  - variable: "Z"
+    description: "Aggregate technology"
+    path: "ar1_path(z_0 = 1.0, z_1 = 0.9, σ_e = 0.01)"
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 150
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

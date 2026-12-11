@@ -1,0 +1,170 @@
+# One asset HANK specification.
+
+name: "One-Asset HANK Model (compiled EGM)"
+function_file: "OneAssetHANK.jl"
+
+# Heterogeneous block: defines the heterogeneous agent's policies and constraints
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "a(-1)"
+        description: "Household assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 500, grid_min = 0.0, grid_max = 150.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + r)"   # Envelope condition w.r.t. assets
+      - state: "e"
+        description: "Idiosyncratic productivity"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 7, ρ = 0.966, σ = 0.5)"
+    policies:
+      - policy: "c"
+        description: "Consumption"
+        expression: "λ = c^(-γ)"
+      - policy: "a"
+        description: "Assets"
+        expression: "β * Va(+1) + μx = λ"
+      - policy: "n"
+        expression: "λ * w * e = ω * (n^ν)"
+    constraints:
+      - multiplier: "λ"
+        description: "Budget constraint"
+        expression: "c + a = ((1 + r)*a(-1)) + (w * n * e) + ((Div) * e) - ((Tax) * e) "
+      - multiplier: "μx"
+        description: "Borrowing constraint"
+        expression: "a >= 0"
+    aggregates:
+      - aggregate_var: "A"
+        description: "Aggregate asset demand"
+        expression: "A = Σ(a)"
+      - aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - aggregate_var: "N"
+        description: "Aggregate effective labor supply"
+        expression: "N = Σ(n * e)"
+
+  - agent_name: "Firm"
+    policies:
+      # Labor demand
+      - description: "Aggregate labor"
+        policy: "L"
+        expression: "L = Y / Z"
+      # NKPC
+      - description: "Inflation rate"
+        policy: "π"
+        expression: "(κ * ((w/Z) - (1/μ))) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1)) = log(1 + π)"
+    definitions:
+      - description: "Dividends"
+        defined_var: "Div"
+        expression: "Div = Y - (w * L) - ((μ / (μ - 1)) * (1/(2 * κ)) * (log(1 + π)^2)) * Y"
+
+  - agent_name: "Central bank"
+    policies:
+      # Taylor rule
+      - description: "Real interest rate"
+        policy: "r"
+        expression: "1 + r = ((1 + r_ss + ε_i(-1) + (φ * π(-1))) / (1 + π))"
+        # expression: "r = r_ss + ε_i + (φ * π)"
+
+  - agent_name: "Government"
+    policies:
+      # Government budget constraint
+      - description: "Taxes"
+        policy: "Tax"
+        expression: "Tax = r * B"
+
+markets:
+  # Labor market clearing
+  - description: "Real wage"
+    clearing_var: "w"
+    expression: "N = L"
+  # Asset market clearing
+  - description: "Aggregate output"
+    clearing_var: "Y"
+    expression: "A = B"
+
+calibration:
+  # Model parameters.
+  parameters:
+    - param: "β"
+      description: "Household discount factor"
+      value: "STEADY()"
+    - param: "κ"
+      description: "NKPC parameter"
+      value: 0.1
+    - param: "borrow_cons"
+      description: "Borrowing constraint (lower bound on household wealth)"
+      value: 0.0
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2.0
+    - param: "ν"
+      description: "Inverse frisch elasticity"
+      value: 2.0
+    - param: "ω"
+      description: "Labor disutility weight"
+      value: "STEADY()"
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "μ"
+      description: "Steady state markup"
+      value: 1.2
+    - param: "B"
+      description: "Government debt"
+      value: 5.6
+    - param: "η"
+      description: "Normalizing constant for incidence matrices"
+      value: "HETERO(a.n)"
+    - param: "Z"
+      description: "Aggregate productivity"
+      value: 1.0
+    - param: "r_ss"
+      description: "Steady state real interest rate"
+      value: 0.005
+
+  steady_states:
+    initial:
+      fixed:
+        r: 0.005
+        π: 0.0
+        Y: 1.0
+        ε_i: 0.0
+      guesses:
+        β: 0.99, (0.9, 1.0)
+        # r_ss: 0.005, (0.0, 0.1)
+        ω: 0.5, (0.0, 2.0)
+        w: 1.0, (0.0, Inf)
+        L: 1.0, (0.0, Inf)
+        Div: 0.5, (0.0, Inf)
+        Tax: 0.5, (0.0, Inf)
+        Y: 1.0, (0.0, Inf)
+        r: 0.005, (0.0, 0.99)
+        i: 0.005, (0.0, 0.99)
+        π: 0.0, (-0.99, 0.99)
+
+    # ending:
+    #   fixed:
+    #     Z: 2.0
+    #   guesses:
+    #     r: 0.04
+    #     w: 1.5
+    #     Y: 2.0
+    #     KS: 5.0
+
+exogenous_vars:
+  - variable: "ε_i"
+    description: "Monetary policy shock"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+
+solution:
+  method: "perfect_foresight" # options: "perfect_foresight", "perturbation"
+  solver: "gmres" # options: "gmres", "adaptive_richardson", "chord"
+  # ss_solver: "lm"   # options: "newton" (default; auto-falls-back to LM on failure), "lm", "broyden", "anderson"
+  computational_params:
+    - param: "T"
+      description: "Number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

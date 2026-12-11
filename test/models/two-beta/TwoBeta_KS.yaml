@@ -1,0 +1,156 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Two-β Krusell–Smith — patient / impatient types          [DRAFT v1]
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# The Krusell–Smith model verbatim, plus ONE frozen heterogeneity dimension:
+# the discount factor β. Two types — patient (β=0.99) and impatient (β=0.97) —
+# fixed in the population (identity transition), with population shares
+# ν = [1−λ, λ]. This is the first model exercising the ν_d-authoritative
+# *specified-distribution* path (block-wise SS distribution over a frozen dim).
+#
+# KEY IDEA: β is no longer a model parameter — it is the GRID of a frozen
+# exogenous dimension. The Euler references the state `β` exactly as KS
+# references the productivity state `e`; its per-type grid value threads through
+# element-wise. So the Euler text is UNCHANGED from KS.
+#
+# Validate with find_ss only (the specified-dim get_jacobian/Enzyme path is
+# deferred):
+#     mod = build_model_from_yaml(".../TwoBeta_KS.yaml")
+#     ss, _, _ = get_SteadyStates(mod)
+#
+# ─── WHAT CHANGED vs KrusellSmith_compiled.yaml ──────────────────────────────
+#   1. `β` removed from `parameters` (it is now a heterogeneity state, below).
+#   2. New frozen exogenous dim `β` (grid [0.97, 0.99], identity transition,
+#      equilibrium_distribution = population shares). Forced via the block-wise
+#      SS distribution.
+#   3. SS calibration: KS *fixed* r and *calibrated* β to clear K=KS. With β now
+#      fixed by type, β can't be the equilibrating unknown — so `r` becomes the
+#      market-clearing price (standard Aiyagari closure). `r` moves from `fixed`
+#      to `guesses`; β is dropped from both.
+#   Everything else (production block, EGM policy block, aggregates) is KS verbatim.
+#
+# ─── VALIDATION TARGETS ──────────────────────────────────────────────────────
+#   • find_ss solves; SS β-marginal forced to exactly [1−λ, λ].
+#   • Patient type (β=0.99) holds MORE wealth than impatient (β=0.97):
+#       mean(a | β=0.99) > mean(a | β=0.97).
+#   • β₁=β₂ recovers single-β KS: set grid [0.99, 0.99] ⇒ the type split is
+#     trivial ⇒ outcomes match a plain KS run with endogenous r at that β.
+#
+# ─── RISKS / TO VERIFY ───────────────────────────────────────────────────────
+# [R1] β-as-state in the EGM. The analytic Stage-3 Euler solve must use the
+#      per-cell β (now a state, not a scalar param). Most likely fine (β is just
+#      a coefficient in c = (β·E[Va'])^(-1/γ)), but the compiler may have assumed
+#      β scalar — first thing to check if the build/SS misbehaves.
+# [R2] r-calibration is delicate. The patient type needs r < 1/β_patient − 1 =
+#      0.0101 for finite savings, and the equilibrium r sits just below it. The
+#      `r` guess/bounds below are a starting point; expect to tune. If the
+#      patient HH problem diverges, lower the upper bound on r.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: "Two-Beta Krusell–Smith (patient/impatient)"
+
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "a(-1)"
+        description: "Household assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 200, grid_min = 0.0, grid_max = 200.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + r)"   # Envelope condition w.r.t. assets
+      - state: "e"
+        description: "Idiosyncratic productivity"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 7, ρ = 0.966, σ = 0.283)"
+      # Frozen discount-factor type. Identity transition (agents never switch
+      # type); population shares supplied as equilibrium_distribution (MANDATORY
+      # here — an identity transition admits every distribution as stationary, so
+      # ν_d is the only thing pinning the split). The marginal is forced to these
+      # shares via the block-wise SS distribution.
+      - state: "β"
+        description: "Discount factor (patient=0.99 / impatient=0.97), frozen type"
+        type: "exogenous"
+        grid: "[0.97, 0.99]"
+        transition: "[1.0 0.0; 0.0 1.0]"
+        equilibrium_distribution: [0.5, 0.5]   # [share impatient, share patient]
+    policies:
+      - policy: "c"
+        description: "Consumption"
+        expression: "λ = c^(-γ)"
+      - policy: "a"
+        description: "Assets"
+        expression: "β * Va(+1) + μ = λ"     # β is now the per-type STATE (unchanged text)
+    constraints:
+      - multiplier: "λ"
+        description: "Budget constraint"
+        expression: "c + a = (1 + r)*a(-1) + (w*e)"
+      - multiplier: "μ"
+        description: "Borrowing constraint"
+        expression: "a >= 0"
+    aggregates:
+      - aggregate_var: "KS"
+        description: "Capital supply (aggregate household asset demand)"
+        expression: "KS = Σ(a)"
+
+  - agent_name: "Firm"
+    policies:
+      # Capital demand: the firm's first-order condition for capital
+      - description: "Capital demand"
+        policy: "K"
+        expression: "r + δ = α * Z * K(-1)^(α-1)"
+    definitions:
+      # Labor is supplied inelastically, so the wage is the marginal product of labor
+      - description: "Wages"
+        defined_var: "w"
+        expression: "w = (1-α) * Z * K(-1)^α"
+
+markets:
+  # Asset market clearing
+  - description: "Interest rate"
+    clearing_var: "r"
+    expression: "K = KS"
+
+calibration:
+  parameters:
+    - param: "borrow_cons"
+      description: "Borrowing constraint (lower bound on household wealth)"
+      value: 0.0
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 1.0
+    - param: "α"
+      description: "Capital share in production"
+      value: 0.33
+    - param: "δ"
+      description: "Depreciation rate"
+      value: 0.08
+    # NOTE: β is intentionally NOT here — it is the grid of the frozen `β`
+    # dimension in the heterogeneous_block below.
+
+  steady_states:
+    initial:
+      fixed:
+        Z: 1.0
+      guesses:
+        # r now clears the capital market (was fixed in KS; β no longer free).
+        # Upper bound < 1/β_patient − 1 = 0.0101 so the patient type's savings
+        # stay finite — see [R2].
+        r: 0.005, (0.0, 0.0101)
+        w: 1.0, (0.0, Inf)
+        K: 4.0, (0.0, Inf)
+
+exogenous_vars:
+  - variable: "Z"
+    description: "Aggregate technology"
+    path: "ar1_path(z_0 = 1.0, z_1 = 0.9, σ_e = 0.01)"
+
+solution:
+  method: "perfect_foresight"
+  solver: "gmres"
+  computational_params:
+    - param: "T"
+      description: "Number of transition periods"
+      value: 150
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

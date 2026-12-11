@@ -1,0 +1,17 @@
+# .dockerignore — the image needs only what the Dockerfile copies.
+*
+!Project.toml
+!Manifest.toml
+!LICENSE
+!NOTICE
+!src
+!web/backend
+!web/sysimage
+!web/frontend
+!tutorials
+!saved/build.jl
+# A solve's log next to its model file (** = in any folder).
+**/*.helix.log
+web/frontend/node_modules
+web/frontend/dist
+**/.DS_Store

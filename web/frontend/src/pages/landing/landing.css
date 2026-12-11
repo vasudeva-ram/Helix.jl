@@ -1,0 +1,243 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2024–2026 Vasudeva Ramaswamy */
+
+/* The landing page (design session of 2026-12-01 and 2026-12-02, all four
+   sections LOCKED by Vasudeva on 2026-12-02). Ported from the mockup
+   Docs/lookfeel/mockups/landing-v2-src/template-v5.html; every rule is scoped
+   to .lp so that no other page changes. The values are the mockup's; the
+   tokens are those of tailwind.config.ts ("Working Paper"). */
+
+.lp {
+  --ground: #faf7f1;
+  --paper: #fffdf8;
+  --paper-2: #fcfaf5;
+  --band: #f5eee2;   /* = band-warm in tailwind.config.ts */
+  --rule: #e3dccd;
+  --field: #ddd5c5;
+  --ink: #23201c;
+  --ink-body: #4a453d;
+  --ink-muted: #6b6459;
+  --ink-faint: #766e62;
+  --dash: #b3a796;
+  --ox: #8c2f28;
+  --ox-deep: #7a2822;
+  --ox-tint: #f7ece9;
+  --ox-underline: #d3b6b2;
+
+  --spectral: 'Spectral', Georgia, serif;
+  --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --ui: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --wrap: 1240px;
+  --gutter: 40px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dh: 1.333px; /* the first section's type, 1 pt below the earlier sizes (Vasudeva, 2026-12-01) */
+  --shot-shadow: 0 1px 2px rgba(35,32,28,.05), 0 14px 32px -20px rgba(35,32,28,.30);
+
+  overflow-x: clip;
+  background: var(--paper);   /* the page is read: paper (LOOK_AND_FEEL.md, backgrounds; 2026-12-03) */
+  color: var(--ink-body);
+  font-family: var(--spectral);
+  font-size: 17px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  text-wrap: pretty;
+}
+/* Scroll snapping, proximity mode, while the landing page is shown: scrolling
+   stays free, and the page settles on a section's start when it stops close
+   to one. The top bar's height is kept clear. */
+html.lp-snap { scroll-snap-type: y proximity; scroll-padding-top: 62px; }
+.lp .first, .lp section.band { scroll-snap-align: start; }
+
+.lp ::selection { background: var(--ox-tint); color: var(--ink); }
+.lp a { color: var(--ox); text-decoration: underline; text-decoration-color: var(--ox-underline); text-underline-offset: 4px; }
+.lp a:hover { text-decoration-color: var(--ox); }
+.lp :focus-visible { outline: 2px solid var(--ox); outline-offset: 3px; border-radius: 2px; }
+.lp h1, .lp h2, .lp h3 { color: var(--ink); font-weight: 400; margin: 0; text-wrap: balance; }
+.lp p { margin: 0; }
+.lp figure { margin: 0; }
+.lp img { display: block; max-width: 100%; height: auto; }
+.lp .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
+
+.lp .btn-dark { display: inline-flex; align-items: center; font-family: var(--spectral); font-size: 15px; color: var(--paper); background: var(--ink); border: 1px solid var(--ink); border-radius: 3px; padding: 7px 16px; text-decoration: none; }
+.lp .btn-dark:hover { background: #3a352e; color: var(--paper); }
+.lp .btn-line { display: inline-flex; align-items: center; font-family: var(--spectral); font-size: 15px; color: var(--ink); background: transparent; border: 1px solid var(--ink); border-radius: 3px; padding: 7px 16px; text-decoration: none; }
+.lp .btn-line:hover { background: var(--paper); }
+
+/* ---- The first section: the headline, the buttons, three figures -------- */
+.lp .first { position: relative; min-height: calc(100svh - 62px - 40px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 80px; align-items: center; padding: 48px 0 72px; }
+.lp .first h1 { font-size: calc(clamp(44px, 4.7vw, 66px) - var(--dh) - 2.667px); /* 2 pt smaller (Vasudeva, 2026-12-02) */ line-height: 1.08; letter-spacing: -0.022em; }
+.lp .first h1 .l { display: block; white-space: nowrap; }
+.lp .first .sub { margin-top: 24px; font-size: calc(20px - var(--dh) - 1.333px); /* 1 pt smaller (Vasudeva, 2026-12-02) */ line-height: 1.55; color: var(--ink-body); max-width: 40ch; }
+.lp .first .sub2 { margin-top: 12px; }
+/* The refrain "focus on the economics" (Vasudeva, 2026-12-02): the same look
+   wherever it appears. */
+.lp .refrain { font-style: italic; font-weight: 600; color: var(--ox); white-space: nowrap; }
+.lp .ctas { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 12px; }
+.lp .ctas .brk { flex-basis: 100%; height: 0; }
+.lp .ctas a { font-size: calc(17px - var(--dh)); padding: 11px 22px; }
+/* The cue at the bottom left of the first section: more of the page is below. */
+.lp .cue { position: absolute; left: 0; bottom: 22px; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; color: var(--ink-muted); text-decoration: none; }
+.lp .cue:hover { color: var(--ox); }
+.lp .cue svg { width: 14px; height: 14px; transition: transform .25s var(--ease-out); }
+.lp .cue:hover svg { transform: translateY(2px); }
+
+/* Three figures from the Results tab, laid over one another so that each stays in view. */
+.lp .stack .cards { position: relative; aspect-ratio: 100 / 78; }
+.lp .stack .card { position: absolute; border-radius: 4px; box-shadow: var(--shot-shadow); outline: 1px solid var(--rule); outline-offset: -1px; background: var(--paper); transition: transform .35s var(--ease-out), box-shadow .35s var(--ease-out); }
+.lp .stack .k1 { width: 62%; left: 0; top: 0; z-index: 1; }
+.lp .stack .k2 { width: 56%; left: 44%; top: 9%; z-index: 2; }
+.lp .stack .k3 { width: 56%; left: 20%; top: 32%; z-index: 3; }
+.lp .stack .card:hover { z-index: 4; transform: translateY(-4px); box-shadow: 0 1px 2px rgba(35,32,28,.06), 0 22px 44px -22px rgba(35,32,28,.38); }
+.lp .stack figcaption { margin-top: 14px; font-size: 14px; line-height: 1.55; color: var(--ink-muted); }
+.lp .stack figcaption .one { display: block; min-height: 3.1em; }
+.lp .stack figcaption .all { display: block; text-align: center; font-weight: 600; color: var(--ink-body); }
+
+/* ---- Sections below the first ------------------------------------------- */
+.lp section.band { padding: 96px 0; }
+.lp section.band.tint { position: relative; z-index: 0; }
+.lp section.band.tint::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); background: var(--band); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.lp .band-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 48px; margin-bottom: 28px; }
+.lp .band-head h2 { font-size: clamp(30px, 3.1vw, 42px); line-height: 1.12; letter-spacing: -0.015em; }
+.lp .band-head p { margin-top: 14px; font-size: 17px; line-height: 1.7; color: var(--ink-body); max-width: 64ch; }
+
+/* What you can do with Helix: the four items listed on the left, all visible
+   at once. The selected one shows its text on the left and its picture on the right. */
+.lp .feat { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: minmax(0, 1fr); border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); }
+.lp .feat-list { list-style: none; margin: 0; padding: 14px 0; display: flex; flex-direction: column; justify-content: flex-start; }
+.lp .feat-item { position: relative; }
+.lp .feat-item + .feat-item { border-top: 1px solid var(--rule); }
+.lp .feat-item .bar { position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; pointer-events: none; }
+.lp .feat-item.on .bar { background: var(--rule); }
+.lp .feat-item .bar::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 100%; background: var(--ox); transform-origin: top; transform: scaleY(0); }
+.lp .feat-item.on .bar::after { transform: scaleY(1); }
+.lp .feat.auto .feat-item.on .bar::after { animation: lp-feat-fill var(--dwell, 10s) linear forwards; }
+.lp .feat.auto.paused .feat-item.on .bar::after, .lp .feat.auto.held .feat-item.on .bar::after { animation-play-state: paused; }
+@keyframes lp-feat-fill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.lp .feat-list h3 { margin: 0; font-size: clamp(19px, 1.55vw, 22px); line-height: 1.3; letter-spacing: -0.005em; }
+.lp .feat-tab { display: flex; gap: 12px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; padding: 19px 34px 19px 30px; cursor: pointer; font: inherit; color: var(--ink-muted); }
+.lp .feat-tab .n { flex: none; width: 16px; font-family: var(--mono); font-size: 12.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.lp .feat-tab:hover { color: var(--ink); }
+.lp .feat-tab:focus-visible { outline: 2px solid var(--ox); outline-offset: -4px; }
+.lp .feat-item.on .feat-tab { color: var(--ink); padding-bottom: 8px; cursor: default; }
+.lp .feat-item.on .feat-tab .n { color: var(--ox); }
+.lp .feat-body { padding: 0 34px 22px 58px; }
+.lp .feat-body[hidden] { display: none; }
+.lp .feat-body p { font-size: 16.5px; line-height: 1.65; color: var(--ink-body); }
+.lp .feat-body p + p { margin-top: 8px; }
+.lp .feat-body .more { margin-top: 12px; font-size: 16px; }
+.lp .feat-panels { display: grid; grid-template-rows: minmax(0, 1fr); background: var(--paper-2); border-left: 1px solid var(--rule); border-radius: 0 4px 4px 0; min-width: 0; }
+.lp .feat-panel { grid-area: 1 / 1; padding: 32px 34px 28px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.lp .feat-panel[hidden] { display: none; }
+
+/* Item 2: the dimensions of the household in four tutorial models. */
+.lp .dims { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.lp .dims figure { margin: 0; background: var(--paper); border-radius: 3px; box-shadow: var(--shot-shadow); outline: 1px solid var(--rule); outline-offset: -1px; padding: 14px 12px 14px; }
+.lp .dims .flabel { margin: 0 0 8px; }
+.lp .dims .who { font-size: 15px; line-height: 1.4; color: var(--ink); margin-bottom: 10px; }
+.lp .dims ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lp .dims li { font-family: var(--ui); font-size: 12.5px; line-height: 1.35; padding: 5px 8px; border-radius: 3px; background: var(--band); color: var(--ink-body); }
+.lp .dims li code { font-family: var(--mono); font-size: 12px; color: var(--ox); margin-right: 5px; }
+.lp .dims .none { font-family: var(--ui); font-size: 12.5px; line-height: 1.4; color: var(--ink-faint); }
+
+/* Item 4: the ten tutorials, in the four groups of the tutorials page. */
+.lp .tuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lp .tuts .grp { background: var(--paper); border-radius: 3px; box-shadow: var(--shot-shadow); outline: 1px solid var(--rule); outline-offset: -1px; padding: 14px 16px 16px; }
+.lp .tuts .flabel { margin: 0 0 8px; }
+.lp .tuts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.lp .tuts li { font-size: 16px; line-height: 1.45; }
+
+/* Pictures in the items: screenshots of the workspace. */
+.lp .shot { border-radius: 3px; box-shadow: var(--shot-shadow); outline: 1px solid var(--rule); outline-offset: -1px; background: var(--paper); }
+.lp .flabel { display: block; margin: 0 0 7px 1px; font-family: var(--mono); font-size: 11.5px; line-height: 1.4; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+.lp .flabel b { font-weight: 500; color: var(--ox); }
+.lp .steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 12px 1px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+.lp .steps b { font-weight: 500; color: var(--ox); margin-right: 5px; }
+.lp .steps i { font-style: normal; color: var(--dash); }
+.lp .frames { position: relative; aspect-ratio: 100 / 49; }
+.lp .frames .shot { position: absolute; width: 44%; aspect-ratio: 760 / 640; object-fit: cover; object-position: top; }
+.lp .frames .f1 { left: 0; top: 0; z-index: 1; }
+.lp .frames .f2 { left: 28%; top: 12%; z-index: 2; }
+.lp .frames .f3 { left: 56%; top: 24%; z-index: 3; }
+.lp .cap { margin-top: 16px; font-size: 14px; line-height: 1.55; color: var(--ink-muted); }
+
+/* The chart in item 3, drawn as the Results tab draws a path. */
+.lp svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+.lp svg.chart text { font-family: var(--mono); font-size: 10px; fill: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.lp svg.chart .axis { stroke: var(--rule); stroke-width: 1; }
+.lp svg.chart .zero { stroke: var(--field); stroke-width: 1; }
+.lp svg.chart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lp svg.chart .ln.a { stroke: var(--ink-muted); }
+.lp svg.chart .ln.b { stroke: var(--ox); }
+.lp svg.chart .lbl-a { fill: var(--ink-muted); font-family: var(--ui); font-size: 11.5px; }
+.lp svg.chart .lbl-b { fill: var(--ox); font-family: var(--ui); font-size: 11.5px; }
+.lp svg.chart .note { fill: var(--ink-muted); }
+
+.lp .after-slides { margin-top: 24px; font-size: 16.5px; }
+/* On a wide screen at least 650 px tall, the section is exactly one window
+   tall: the items take the height that is left, and each picture is scaled to
+   fit (--r: its height over its width; --fix: fixed heights inside it, such as
+   labels; --cap: room for the caption). Below that height the section scrolls
+   as usual. */
+@media (min-width: 1121px) and (min-height: 650px) {
+  .lp #can { height: calc(100svh - 62px); display: flex; flex-direction: column; padding: 34px 0 30px; }
+  .lp #can .band-head { flex: none; margin-bottom: 20px; }
+  .lp #can .feat { flex: 1 1 auto; min-height: 0; }
+  .lp #can .feat-list { overflow: auto; }
+  .lp #can .feat-panel { container-type: size; padding: 22px 30px 18px; }
+  .lp #can .vis { width: min(100%, calc((100cqh - var(--cap) - var(--fix, 0px)) / var(--r))); margin: 0 auto; }
+  .lp #can .after-slides { flex: none; margin-top: 16px; }
+}
+
+/* Ways to run Helix and About Helix: columns between hairlines. */
+.lp .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.lp .cols > div { padding: 26px 32px 30px 0; display: flex; flex-direction: column; }
+.lp .cols > div + div { padding-left: 32px; border-left: 1px solid var(--rule); }
+.lp .cols h3 { font-size: 21px; line-height: 1.3; margin-bottom: 10px; }
+.lp .cols p { font-size: 16px; line-height: 1.7; }
+.lp .cols p + p { margin-top: 10px; }
+.lp .cols .act { margin-top: auto; padding-top: 18px; font-size: 16px; }
+.lp .after { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 16.5px; }
+.lp .after p { color: var(--ink-body); max-width: 70ch; }
+.lp .author { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.lp .author img { width: 72px; height: 72px; border-radius: 50%; outline: 1px solid var(--rule); outline-offset: -1px; }
+.lp .author .who { font-size: 17px; line-height: 1.45; color: var(--ink); }
+.lp .author .who a { font-size: 15px; }
+.lp .bibbox { position: relative; margin-top: 12px; }
+.lp .bibbox .copy { position: absolute; top: 7px; right: 7px; font-family: var(--ui); font-size: 12px; line-height: 1.5; color: var(--ink-body); background: var(--paper); border: 1px solid var(--rule); border-radius: 3px; padding: 3px 9px; cursor: pointer; }
+.lp .bibbox .copy:hover { border-color: var(--ink); color: var(--ink); }
+.lp pre.bib { margin: 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 3px; font-family: 'JetBrains Mono', var(--mono); font-size: 12px; line-height: 1.6; color: var(--ink); overflow-x: auto; white-space: pre; }
+
+/* ---- Widths -------------------------------------------------------------- */
+@media (max-width: 1120px) {
+  .lp .feat { grid-template-columns: 1fr; grid-template-rows: auto; }
+  .lp .feat-panels { display: none; }
+  .lp .feat-item > .feat-panel { padding: 4px 18px 24px 58px; background: none; }
+}
+@media (max-width: 960px) {
+  .lp .first { grid-template-columns: 1fr; gap: 44px; min-height: 0; padding: 56px 0 72px; }
+  .lp .first h1 { max-width: 15ch; }
+  .lp .cue { display: none; }
+  .lp .first h1 .l { display: inline; white-space: normal; }
+  .lp .stack { max-width: 640px; }
+  .lp .cols { grid-template-columns: 1fr; }
+  .lp .cols > div { padding: 22px 0 24px; }
+  .lp .cols > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+}
+@media (max-width: 700px) {
+  .lp { --gutter: 16px; }
+  .lp .first { padding: 36px 0 56px; gap: 36px; }
+  .lp .first h1 { font-size: 40px; line-height: 1.1; }
+  .lp .ctas { margin-top: 26px; }
+  .lp .ctas a { font-size: 16px; padding: 10px 18px; }
+  .lp section.band { padding: 64px 0; }
+  .lp .feat-tab { padding: 16px 18px 16px 16px; }
+  .lp .feat-body { padding: 0 18px 18px 44px; }
+  .lp .feat-item > .feat-panel { padding: 4px 16px 20px; }
+  .lp .dims { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp .tuts { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.lp-snap { scroll-behavior: auto; }
+  .lp *, .lp *::before, .lp *::after { transition: none !important; animation: none !important; }
+}

@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use Helix in your research, please cite it as below."
+type: software
+title: "Helix"
+abstract: "A free, open-source platform for solving DSGE models with sequence-space methods. A model is written as agents who interact in markets; Helix finds the steady state, computes the Jacobians and solves for the paths."
+authors:
+  - family-names: "Ramaswamy"
+    given-names: "Vasudeva"
+    orcid: "https://orcid.org/0009-0007-9954-3476"
+version: "0.1.0"
+license: AGPL-3.0-only
+repository-code: "https://github.com/vasudeva-ram/helix"
+url: "https://www.helixmacro.org"
+keywords:
+  - macroeconomics
+  - DSGE models
+  - heterogeneous agents
+  - sequence-space methods
+  - Julia

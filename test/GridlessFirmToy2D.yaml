@@ -1,0 +1,97 @@
+# Toy MULTI-EXOG-DIM gridless firm model (2026-07-28): sector productivity
+# A_z ∈ {1.0, 1.2} × financing wedge χ_f ∈ {1.0, 1.1} — a 2×2 joint product
+# space with outer-product weights [0.6,0.4] ⊗ [0.5,0.5]. Analytic SS per
+# joint type: k = (α·A_z/(R·χ_f − 1 + δ))^(1/(1−α)).
+# The 19-NAICS × 2-legal-type pattern in miniature.
+
+name: "GridlessFirmToy2D"
+
+agents:
+  - agent_name: "Firms"
+    state_spec:
+      - state: "k(-1)"
+        description: "Installed capital"
+        type: "endogenous"
+        envelope_var: "Vk"
+        envelope_condition: "Vk = α*A_z*k(-1)^(α-1) + 1 - δ"   # Envelope w.r.t. capital
+      - state: "A_z"
+        description: "Sector productivity"
+        type: "exogenous"
+        grid: [1.0, 1.2]
+        transition: "[1.0 0.0; 0.0 1.0]"
+        equilibrium_distribution: [0.6, 0.4]
+        labels: ["lo", "hi"]
+      - state: "χ_f"
+        description: "Financing wedge by legal form"
+        type: "exogenous"
+        grid: [1.0, 1.1]
+        transition: "[1.0 0.0; 0.0 1.0]"
+        equilibrium_distribution: [0.5, 0.5]
+        labels: ["a", "b"]
+    definitions:
+      - defined_var: "y"
+        description: "Output"
+        expression: "y = A_z*k(-1)^α"
+      - defined_var: "i"
+        description: "Investment"
+        expression: "i = k - (1-δ)*k(-1)"
+    policies:
+      - policy: "k"
+        description: "Capital FOC (split surface — backend substitutes the envelope)"
+        expression: "R*χ_f = Vk(+1)"
+    aggregates:
+      - aggregate_var: "K"
+        description: "Aggregate capital"
+        expression: "K = Σ(k)"
+      - aggregate_var: "Y_agg"
+        description: "Aggregate output"
+        expression: "Y_agg = Σ(y)"
+
+  - agent_name: "Accounts"
+    definitions:
+      - description: "Capital-output ratio"
+        defined_var: "KY"
+        expression: "KY = K/Y_agg"
+
+calibration:
+  parameters:
+    - param: "α"
+      value: 0.3
+    - param: "δ"
+      value: 0.1
+    - param: "R"
+      value: 1.05
+
+  steady_states:
+    initial:
+      fixed:
+      guesses:
+        KY: 2.5, (0.1, 10.0)
+        k__lo_a: 2.5, (0.1, 20.0)
+        k__hi_a: 3.5, (0.1, 20.0)
+        k__lo_b: 1.5, (0.1, 20.0)
+        k__hi_b: 2.5, (0.1, 20.0)
+        Vk__lo_a: 1.05, (0.5, 2.0)
+        Vk__hi_a: 1.05, (0.5, 2.0)
+        Vk__lo_b: 1.155, (0.5, 2.0)
+        Vk__hi_b: 1.155, (0.5, 2.0)
+        y__lo_a: 1.3, (0.1, 10.0)
+        y__hi_a: 1.7, (0.1, 10.0)
+        y__lo_b: 1.1, (0.1, 10.0)
+        y__hi_b: 1.5, (0.1, 10.0)
+        i__lo_a: 0.25, (0.0, 5.0)
+        i__hi_a: 0.35, (0.0, 5.0)
+        i__lo_b: 0.15, (0.0, 5.0)
+        i__hi_b: 0.25, (0.0, 5.0)
+        K: 2.5, (0.1, 30.0)
+        Y_agg: 1.4, (0.1, 15.0)
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      value: 50
+    - param: "ε"
+      value: 1.0e-10

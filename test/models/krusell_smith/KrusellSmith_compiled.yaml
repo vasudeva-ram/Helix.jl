@@ -1,0 +1,116 @@
+# Krusell-Smith (1998) heterogeneous agent model specification.
+# Uses the ModelParser-compiled EGM (FOCs + constraints → RuntimeGeneratedFunctions).
+# Parsed by build_model_from_yaml (ModelParser.jl).
+#
+# Switch between implementations:
+#   Compiled (this file):   build_model_from_yaml(".../KrusellSmith_compiled.yaml")
+#   Hand-written:           build_model_from_yaml(".../KrusellSmith.yaml")
+
+name: "Krusell Smith Model (compiled EGM)"
+function_file: "KrusellSmith.jl"
+
+agents:
+  - agent_name: "Household"
+    state_spec:
+      - state: "a(-1)"
+        description: "Household assets"
+        type: "endogenous"
+        grid: "double_exponential(n = 200, grid_min = 0.0, grid_max = 200.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + r)"   # Envelope condition w.r.t. assets
+      - state: "e"
+        description: "Idiosyncratic productivity"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 7, ρ = 0.966, σ = 0.283)"
+    policies:
+      - policy: "c"
+        description: "Consumption"
+        expression: "λ = c^(-γ)"
+      - policy: "a"
+        description: "Assets"
+        expression: "β * Va(+1) + μ = λ"
+    constraints:
+      - multiplier: "λ"
+        description: "Budget constraint"
+        expression: "c + a = (1 + r)*a(-1) + (w*e)"
+      - multiplier: "μ"
+        description: "Borrowing constraint"
+        expression: "a >= 0"
+    aggregates:
+      - aggregate_var: "KS"
+        description: "Capital supply (aggregate household asset demand)"
+        expression: "KS = Σ(a)"
+
+  - agent_name: "Firm"
+    policies:
+      # Capital demand: the firm's first-order condition for capital
+      - description: "Capital demand"
+        policy: "K"
+        expression: "r + δ = α * Z * K(-1)^(α-1)"
+    definitions:
+      # Labor is supplied inelastically, so the wage is the marginal product of labor
+      - description: "Wages"
+        defined_var: "w"
+        expression: "w = (1-α) * Z * K(-1)^α"
+
+markets:
+  # Asset market clearing
+  - description: "Interest rate"
+    clearing_var: "r"
+    expression: "K = KS"
+
+calibration:
+  # Model parameters.
+  parameters:
+    - param: "β"
+      description: "Household discount factor"
+      value: "STEADY()"
+    - param: "borrow_cons"
+      description: "Borrowing constraint (lower bound on household wealth)"
+      value: 0.0
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 1.0
+    - param: "α"
+      description: "Capital share in production"
+      value: 0.33
+    - param: "δ"
+      description: "Depreciation rate"
+      value: 0.08
+
+  steady_states:
+    initial:
+      fixed:
+        Z: 1.0
+        r: 0.005
+      guesses:
+        # r: 0.005, (0.0, 1.0)
+        w: 1.0, (0.0, Inf)
+        K: 3.5, (0.0, Inf)
+        β: 0.99, [0.9, 1.0)
+
+    # ending:
+    #   fixed:
+    #     Z: 2.0
+    #   guesses:
+    #     r: 0.04
+    #     w: 1.5
+    #     Y: 2.0
+    #     KS: 5.0
+
+exogenous_vars:
+  - variable: "Z"
+    description: "Aggregate technology"
+    path: "ar1_path(z_0 = 1.0, z_1 = 0.9, σ_e = 0.01)"
+
+solution:
+  method: "perfect_foresight"
+  solver: "gmres"
+  # ss_solver: "lm"
+  computational_params:
+    - param: "T"
+      description: "Number of transition periods"
+      value: 150
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

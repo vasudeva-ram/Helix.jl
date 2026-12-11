@@ -1,0 +1,350 @@
+# Two-asset HANK — the NK2 model with a heterogeneous household,
+# agents-in-markets layout.
+#
+# The model is written as agents
+# interacting in markets: a heterogeneous household, a firm, a financial
+# intermediary, a union, a central bank and a government, then the asset
+# market that clears in output Y (the one variable left once every agent's
+# equations have determined their own, as the tutorial's §3 table says) and
+# the labor market that clears in household labor supply Ns. The goods market
+# is implied by Walras' law and is not written. The household aggregate
+# Φbar = Σ(Φ) (TAH-33), economy-wide portfolio-adjustment spending, is carried
+# so that the implied goods condition Y = C + I + G + ψp + ζ·B(-1) + Φbar can
+# be checked on a solved path; Φ is the named definition TAH-A3.
+#
+# Households divide wealth between a liquid account b (return rb) and an
+# illiquid account a (return ra); moving wealth into or out of the
+# illiquid account costs real resources (the χ adjustment cost). Most
+# households therefore hold both accounts at once, and the two returns
+# differ in equilibrium by the liquidity premium ζ the intermediary
+# charges. The production, union, and policy blocks are identical to
+# NK2-Tutorial.yaml. The Fisher equation (TAH-19) sits with the central
+# bank (a heterogeneous agent's `definitions:` are per-household objects).
+#
+# CALIBRATION version: β, χ1, and ω are found by the steady-state search
+# (STEADY()) to hit the targets B + A = 14 (total wealth, delivered by β),
+# B = 1.04 (liquid wealth, delivered by χ1), and Ns = 1 (via the wage
+# Phillips curve, delivered by ω). The parameters μp, α, Z_ss, and Θp are
+# COMPUTED from the targets by expression pins — the same "calibration by
+# construction" taught in NK2-Tutorial.md §5.
+#
+# See TwoAssetHANK-Tutorial.yaml for the fully parameterized version with
+# the resulting parameter values hard-coded. The two files differ only
+# inside `calibration:`.
+#
+# Equation tags (TAH-1 … TAH-30, TAH-32, TAH-33, definitions TAH-A1 … TAH-A4, shock TAH-X1)
+# match the derivations in TwoAssetHANK-Tutorial.md: same tag = same
+# equation, searchable in both files. Baseline model and calibration follow
+# the shade-econ two-asset HANK example.
+#
+# Pure-YAML model: no companion .jl file is required.
+# Documentation: tutorials/two-asset-hank/TwoAssetHANK-Tutorial.md
+
+name: "Two-asset HANK (two-asset RANK with heterogeneous households)"
+
+agents:
+
+  - agent_name: "Household"
+    state_spec:
+      - description: "Household liquid assets"
+        state: "b"
+        type: "endogenous"
+        grid: "double_exponential(n = 50, grid_min = 0.0, grid_max = 50.0)"
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * (1 + rb)"   # W.r.t. liquid assets (TAH-7)
+      - description: "Household illiquid assets"
+        state: "a"
+        type: "endogenous"
+        grid: "double_exponential(n = 70, grid_min = 0.0, grid_max = 4000.0)"
+        envelope_var: "Va"
+        envelope_condition: "Va = λ * (1 + ra) * (1 + Φa + (χ2 - 1) * Φ / ((1 + ra)*a(-1) + χ0))"   # W.r.t. illiquid assets (TAH-8)
+      - description: "Idiosyncratic productivity"
+        state: "e"
+        type: "exogenous"
+        process: "rouwenhorst_discretization(n = 3, ρ = 0.966, σ = 0.92)"
+    policies:
+      - description: "Consumption (TAH-4)"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Liquid assets (TAH-5)"
+        policy: "b"
+        expression: "β * Vb(+1) + μb = λ"
+      - description: "Illiquid assets (TAH-6)"
+        policy: "a"
+        expression: "β * Va(+1) + μa = λ * (1 + Φa)"
+    constraints:
+      - description: "Budget-constraint multiplier (TAH-1)"
+        multiplier: "λ"
+        expression: "c + a + b = ((1 + ra) * a(-1)) + ((1 + rb) * b(-1)) - Φ + ((1 - τ) * w * Ns * e)"
+      - description: "Illiquid borrowing multiplier (TAH-2)"
+        multiplier: "μa"
+        expression: "a >= 0"
+      - description: "Liquid borrowing multiplier (TAH-3)"
+        multiplier: "μb"
+        expression: "b >= b_min"
+    definitions:
+      # The net deposit d, the portfolio-adjustment cost Φ, and its derivative
+      # Φa = ∂Φ/∂a, named as the tutorial names them (§2.1). Each is a
+      # per-household object in the choice a, the state a(-1) and the aggregate
+      # return ra. Helix substitutes them into the equations that use them
+      # (the budget constraint, the FOC for a, and the envelope condition for
+      # a(-1)); Φ is also aggregated as Φbar below.
+      - description: "Net deposit (TAH-A2)"
+        defined_var: "d"
+        expression: "d = a - (1 + ra)*a(-1)"
+      - description: "Portfolio-adjustment cost (TAH-A3)"
+        defined_var: "Φ"
+        expression: "Φ = (χ1/χ2) * abs(d)^χ2 * ((1 + ra)*a(-1) + χ0)^(1 - χ2)"
+      - description: "Marginal cost of a deposit (TAH-A4)"
+        defined_var: "Φa"
+        expression: "Φa = χ1 * sign(d) * (abs(d) / ((1 + ra)*a(-1) + χ0))^(χ2 - 1)"
+    aggregates:
+      # Listed in the legacy file's declaration order (A, B, Λ, C), which is
+      # the aggregate system's variable order.
+      - description: "Aggregate illiquid asset demand (TAH-28)"
+        aggregate_var: "A"
+        expression: "A = Σ(a)"
+      - description: "Aggregate liquid asset demand (TAH-27)"
+        aggregate_var: "B"
+        expression: "B = Σ(b)"
+      - description: "Productivity-weighted average marginal utility (TAH-29)"
+        aggregate_var: "Λ"
+        expression: "Λ = Σ(e * c^(-γ))"
+      - description: "Aggregate consumption (TAH-30)"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - description: "Aggregate portfolio-adjustment cost (TAH-33)"
+        aggregate_var: "Φbar"
+        expression: "Φbar = Σ(Φ)"
+
+  - agent_name: "Firm"
+    policies:
+      - description: "Labor demand (TAH-10)"
+        policy: "Nd"
+        expression: "w = mc * (1 - α) * Y / Nd"
+      - description: "Inflation (TAH-11)"
+        policy: "π"
+        expression: "log(1 + π) = κp * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1)) + ε_μ"
+      - description: "Capital demand (TAH-13)"
+        policy: "K"
+        expression: "α * Z(+1) * (Nd(+1)/K)^(1 - α) * mc(+1) - (K(+1)/K - (1 - δ) + (K(+1)/K - 1)^2 / (2*δ*eI)) + (K(+1)/K) * Q(+1) = (1 + r(+1) + ε_i) * Q"
+    constraints:
+      - description: "Marginal cost (TAH-9)"
+        multiplier: "mc"
+        expression: "Y = Z * K(-1)^α * Nd^(1 - α)"
+    definitions:
+      - description: "Tobin's Q (TAH-12)"
+        defined_var: "Q"
+        expression: "Q = 1 + (K/K(-1) - 1) / (δ * eI)"
+      - description: "Investment expenditure (TAH-14)"
+        defined_var: "I"
+        expression: "I = K - (1 - δ)*K(-1) + K(-1) * (K/K(-1) - 1)^2 / (2*δ*eI)"
+      - description: "Dividends (TAH-15)"
+        defined_var: "D"
+        expression: "D = Y - w*Nd - I - ψp"
+      - description: "Price-adjustment cost (TAH-A1)"
+        defined_var: "ψp"
+        expression: "ψp = (μp/(μp - 1)) * (1/(2*κp)) * (log(1 + π)^2) * Y"
+      - description: "Technology (TAH-25)"
+        defined_var: "Z"
+        expression: "Z = Z_ss + ε_Z"
+
+  - agent_name: "Intermediary"
+    policies:
+      - description: "Equity price (TAH-16)"
+        policy: "p_e"
+        expression: "D(+1) + p_e(+1) = p_e * (1 + r(+1))"
+    definitions:
+      - description: "Liquid return (TAH-17)"
+        defined_var: "rb"
+        expression: "rb = r - ζ"
+      - description: "Illiquid return (TAH-18)"
+        defined_var: "ra"
+        expression: "1 + ra = Θp * (D + p_e)/p_e(-1) + (1 - Θp)*(1 + r)"
+
+  - agent_name: "Union"
+    policies:
+      - description: "Wage (TAH-21)"
+        policy: "w"
+        expression: "log(1 + πw) = κw * (ω * Ns^(1 + ν) - (1 - τ)*w*Ns*Λ / μw) + β * log(1 + πw(+1)) + ε_μw"
+    definitions:
+      - description: "Wage inflation (TAH-20)"
+        defined_var: "πw"
+        expression: "1 + πw = (1 + π) * w / w(-1)"
+
+  - agent_name: "Central bank"
+    policies:
+      - description: "Nominal interest rate (TAH-22)"
+        policy: "i"
+        expression: "i = r_ss + φ*π + ε_m"
+    definitions:
+      - description: "Real interest rate (TAH-19)"
+        defined_var: "r"
+        expression: "1 + r = (1 + i(-1)) / (1 + π)"
+
+  - agent_name: "Government"
+    policies:
+      - description: "Tax rate (TAH-23)"
+        policy: "τ"
+        expression: "τ*w*Ns = r*Bg + G"
+    definitions:
+      - description: "Government spending (TAH-24)"
+        defined_var: "G"
+        expression: "G = G_ss + ε_G"
+
+markets:
+  - description: "Aggregate output (TAH-26)"
+    clearing_var: "Y"
+    expression: "B + A = p_e + Bg"
+  # With labor split into supply and demand, the labor market has
+  # a free member again: the firm's first-order condition sets Nd and the union
+  # sets w, so the market clears in the quantity households supply.
+  - description: "Aggregate labor supply (TAH-32)"
+    clearing_var: "Ns"
+    expression: "Ns = Nd"
+
+calibration:
+  parameters:
+    - param: "β"
+      description: "Household discount factor — calibrated so that total household wealth is B + A = 14"
+      value: "STEADY()"
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2.0
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply"
+      value: 1.0
+    - param: "ω"
+      description: "Labor disutility weight — calibrated so that the wage Phillips curve holds at Ns = 1"
+      value: "STEADY()"
+    - param: "μp"
+      description: "Steady-state gross price markup — computed from the equity-price target (see the fixed: block)"
+      value: "STEADY()"
+    - param: "μw"
+      description: "Steady-state gross wage markup"
+      value: 1.1
+    - param: "κp"
+      description: "Slope parameter of the price Phillips curve (price-adjustment cost)"
+      value: 0.1
+    - param: "κw"
+      description: "Slope parameter of the wage Phillips curve (wage-adjustment penalty)"
+      value: 0.1
+    - param: "α"
+      description: "Capital share — computed so that firms demand K = 10 at the steady-state rental rate (see the fixed: block)"
+      value: "STEADY()"
+    - param: "δ"
+      description: "Depreciation rate"
+      value: 0.02
+    - param: "eI"
+      description: "Elasticity of the investment adjustment cost"
+      value: 4.0
+    - param: "φ"
+      description: "Taylor rule inflation coefficient"
+      value: 1.5
+    - param: "r_ss"
+      description: "Taylor rule intercept: the steady-state real interest rate (the fixed: block pins r to this parameter; β is calibrated against it)"
+      value: 0.0125
+    - param: "Bg"
+      description: "Government bond supply (fixed)"
+      value: 2.8
+    - param: "G_ss"
+      description: "Steady-state government spending"
+      value: 0.2
+    - param: "Z_ss"
+      description: "Steady-state technology — computed so that steady-state output is Y = 1 at K = 10 (see the fixed: block)"
+      value: "STEADY()"
+    - param: "ζ"
+      description: "Liquidity premium: the illiquid-liquid return spread the intermediary charges"
+      value: 0.005
+    - param: "Θp"
+      description: "Share of equity in the illiquid portfolio — computed so that the illiquid account absorbs all equity (see the fixed: block)"
+      value: "STEADY()"
+    - param: "χ0"
+      description: "Portfolio adjustment cost: pivot"
+      value: 0.25
+    - param: "χ1"
+      description: "Portfolio adjustment cost: scale — calibrated so that liquid wealth is B = 1.04"
+      value: "STEADY()"
+    - param: "χ2"
+      description: "Portfolio adjustment cost: curvature"
+      value: 2.0
+    - param: "b_min"
+      description: "Liquid borrowing constraint"
+      value: 0.0
+
+  steady_states:
+    initial:
+      fixed:
+        ε_m: 0.0
+        ε_G: 0.0
+        ε_μ: 0.0
+        ε_Z: 0.0
+        ε_i: 0.0
+        ε_μw: 0.0
+        # ── Targets: the aggregate steady state we want ────────────────────
+        r: "r_ss"         # the real rate equals the Taylor-rule intercept
+        Ns: 1.0           # hours normalized to 1 (delivered by ω)
+        Nd: 1.0           # labor demand equals supply
+        Y: 1.0            # output normalized to 1 (delivered by Z_ss below)
+        K: 10.0           # capital target (delivered by α below)
+        B: 1.04           # liquid wealth target (delivered by χ1)
+        # ── Policy choices and consistent implications ─────────────────────
+        π: 0.0            # POLICY CHOICE: steady-state price inflation
+        πw: 0.0           # zero wage inflation follows from π = 0 and a constant wage
+        ψp: 0.0           # no price adjustment at π = 0
+        i: "r"            # the Taylor rule at π = 0 delivers i = r
+        Q: 1.0            # a constant capital stock means Q = 1
+        G: "G_ss"
+        # ── Implications of the targets ────────────────────────────────────
+        A: "14.0 - B"     # illiquid wealth: the TOTAL wealth target (14) minus the liquid target (delivered by β)
+        p_e: "A + B - Bg" # asset-market clearing prices the equity
+        # ── Computed parameters: what the targets force them to be ─────────
+        mc: "1 - r*(p_e - K)"         # dividends must support the equity price: D = r·p
+        μp: "1 / mc"                # the NKPC at π = 0 then forces this markup
+        α: "(r + δ) * (K / mc)"     # the capital FOC at Q = 1 forces this share
+        Z_ss: "K^(-α)"              # Y = 1 at K = 10, Nd = 1 forces this level
+        Z: "Z_ss"
+        Θp: "p_e / A"                 # the illiquid account holds all the equity
+        # ── The rest of the aggregate steady state, spelled out ────────────
+        w: "mc * (1 - α)"
+        τ: "(r*Bg + G) / (w*Ns)"
+        I: "δ * K"
+        D: "Y - w*Nd - I"
+        rb: "r - ζ"
+        ra: "r"
+      guesses:
+        β: 0.97, (0.95, 1.0)
+        χ1: 6.4, (6.0, 7.0)
+        ω: 1.7, (1.5, 2.5)
+
+exogenous_vars:
+  - variable: "ε_m"
+    description: "Monetary policy shock (TAH-X1)"
+    path: "ar1_path(z_0 = 0.0, z_1 = 0.61, σ_e = -0.0025)"
+  - variable: "ε_G"
+    description: "Government spending shock"   # off in this experiment
+    path: 0.0
+  - variable: "ε_μ"
+    description: "Price markup shock"   # off in this experiment
+    path: 0.0
+  - variable: "ε_Z"
+    description: "Technology shock"   # off in this experiment
+    path: 0.0
+  - variable: "ε_i"
+    description: "Investment wedge shock"   # off in this experiment
+    path: 0.0
+  - variable: "ε_μw"
+    description: "Wage markup shock"   # off in this experiment
+    path: 0.0
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 300
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8

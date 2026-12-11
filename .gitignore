@@ -1,0 +1,60 @@
+*.pdf
+# Only the repository's own Manifest.toml and the image build's are tracked
+# (2026-10-24), so every build uses the tested package versions; other
+# environments' stay local.
+Manifest.toml
+!/Manifest.toml
+!/web/sysimage/Manifest.toml
+
+# Julia sysimage binaries (platform-specific, not committed)
+web/helix_sysimage.so
+web/helix_sysimage.dylib
+web/*.so
+web/*.dylib
+
+# Frontend build artifacts and dependencies
+web/*/node_modules/
+web/*/dist/
+web/*/.vite/
+
+# macOS
+.DS_Store
+
+# Saved Helix runs (results.json + results.npz). Pattern matches both directories
+# (current format) and bundled single-files (future v2). To commit a baseline,
+# put it under a dedicated path (e.g. tests/fixtures/) and `git add -f` it.
+*.helix
+*.helixss
+
+# S13 on-disk Expr-plan cache (content-addressed compile cache; regenerable)
+.helix_cache/
+
+# Per-solve log files (WEB_PLAN W1)
+helix_logs/
+*.helix.log
+
+# LaTeX build files next to release documents (e.g. release/preview/INSTALL.tex)
+release/**/*.aux
+release/**/*.fdb_latexmk
+release/**/*.fls
+release/**/*.synctex.gz
+release/**/*.out
+release/**/*.log
+
+# The CodeSandbox builder's packages (npm install in bench/hosting/codesandbox)
+bench/hosting/codesandbox/node_modules/
+bench/hosting/codesandbox/helix.tgz
+# CodeSandbox API token for the hosting work (never commit)
+.codesandbox_api_key
+
+# The `use: saved` collection (saved/build.jl): ~12 MB, rebuilt whenever the
+# numerics or a tutorial change, so built where it is used, not committed
+saved/*.helixss
+
+# Per-checkout preferences (src/PrecompileWorkload.jl). Development checkouts
+# set precompile_tutorials = "none", so an edit to src/ precompiles Helix in
+# about 20 s instead of solving RBC and Krusell-Smith (about 2 min); the
+# Dockerfile writes its own.
+LocalPreferences.toml
+# The packed artifacts of a release (web/make_artifacts.jl).
+web/artifacts/
