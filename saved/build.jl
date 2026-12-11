@@ -17,7 +17,11 @@ using Helix
 using YAML
 
 const ROOT  = normpath(joinpath(@__DIR__, ".."))
-const OUT   = Helix.saved_steady_states_dir()
+# The collection is written into this folder (or HELIX_SAVED_DIR), never into
+# the release's artifact, which Helix.saved_steady_states_dir() would name in a
+# checkout whose saved/ is still empty once Artifacts.toml lists one (found by
+# the install workflow, 2026-12-11).
+const OUT   = get(ENV, "HELIX_SAVED_DIR", @__DIR__)
 const MODELS = [
     "tutorials/rbc/RBC-Tutorial.yaml",
     "tutorials/krusell_smith/KrusellSmith-Tutorial.yaml",
