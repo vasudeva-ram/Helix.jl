@@ -3,11 +3,11 @@
 //   npm run test:data
 //
 // V1: the frozen files (types/model.ts, lib/yamlParser.ts, lib/yamlBuilder.ts,
-//     lib/hetValidation.ts) are unchanged since the base of the branch.
+//     lib/hetValidation.ts, lib/calls.ts) have the fingerprints written below.
 // V2: for every model, buildYaml(parseYaml(source)) equals its golden byte
 //     for byte, and reading the golden back writes it again unchanged.
 import { readFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { loadDataLayer, formWrites } from './support/datalayer.mjs'
 import { allModels, legacyFiles, REPO } from './support/models.mjs'
 
@@ -23,18 +23,26 @@ import { allModels, legacyFiles, REPO } from './support/models.mjs'
 // written out as a YAML list is kept as the text of the vector (d660dc8, REVIEW.md §53).
 // A seventh time: names with an accent, NFC on reading and writing (12c00c7, REVIEW.md §54).
 // Then the licence lines at the top of each file (0a299af, comments only; before that 9e9693d).
-// V1 compares with the last of these.
-export const BASE = '0a299af'
-const FROZEN = ['types/model.ts', 'lib/yamlParser.ts', 'lib/yamlBuilder.ts', 'lib/hetValidation.ts', 'lib/calls.ts']
-  .map(f => `web/frontend/src/${f}`)
+// V1 compared with the last of these through git (0a299af). The public
+// repository has no such history, so since 2026-12-11 V1 compares each file
+// with its SHA-256 fingerprint, written here. A change made on purpose writes
+// the new fingerprint (`shasum -a 256 web/frontend/src/<file>`) and a line above.
+const FROZEN = {
+  'types/model.ts':       'a7f5a09f689542fa6a29e244486ec5d4d830e0c47dd9c3b5e2012d61450750db',
+  'lib/yamlParser.ts':    '4c79f9c3fcf1e71c09c8e17017a4ba10e1d4c0f79e620063b94eaa043e8a1d57',
+  'lib/yamlBuilder.ts':   'da6bad0ba14c736b48c00bfc86bfa62566dc790e59183eb437e68d43624d14b7',
+  'lib/hetValidation.ts': 'be4d54bae5e9aee470dcde59e0a1e3874b052d1e079a2397d7f95f38cd16cf33',
+  'lib/calls.ts':         'a0b349c9f6506d50608cb6d422e8dbc7e1fbb4a638e3d2b6fde251d8b13f4dd1',
+}
 
 let failed = 0
 const check = (ok, label) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${label}`); if (!ok) failed++ }
 
 // V1
-let frozenSame = true
-try { execFileSync('git', ['diff', '--quiet', BASE, '--', ...FROZEN], { cwd: REPO }) } catch { frozenSame = false }
-check(frozenSame, `V1  frozen files unchanged since ${BASE}`)
+for (const [f, want] of Object.entries(FROZEN)) {
+  const got = createHash('sha256').update(readFileSync(`${REPO}/web/frontend/src/${f}`)).digest('hex')
+  check(got === want, `V1  frozen file unchanged: ${f}`)
+}
 
 // V2
 const dl = await loadDataLayer()
