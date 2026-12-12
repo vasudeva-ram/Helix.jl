@@ -257,14 +257,17 @@ async function cases() {
     const csv = await call('GET', `/api/download/results?id=${s}&format=csv`, s)
     const fig = await call('GET', `/api/figure/options?id=${s}`, s)
     const dim = fig.json?.dimensions?.[0]?.name
-    const prof = await call('GET', `/api/figure/ss_profile?id=${s}&dimension=${dim}&which=initial`, s)
+    // Two answers of the front's copy of the figures (the Results tab's
+    // steady-state views; the route ss_profile left with the redesign).
+    const vals = await call('GET', `/api/figure/ss_values?id=${s}&steady_state=initial`, s)
+    const lor = await call('GET', `/api/figure/ss_lorenz?id=${s}&steady_state=initial`, s)
     const logA = await call('GET', `/api/jobs/${j.json.job_id}/log`, s)
     const replay = await follow(j.json.job_id, s)
     const released = await call('POST', '/api/release', s, {})
     check('a worker per solve: given back after the solve; downloads, figures, log, stream from the copy',
-          back !== null && csv.status === 200 && fig.status === 200 && prof.status === 200 && logA.status === 200 &&
+          back !== null && csv.status === 200 && fig.status === 200 && vals.status === 200 && lor.status === 200 && logA.status === 200 &&
             replay.events.length === events.length && released.json?.released === false,
-          `back after ${back} s, csv ${csv.status}, options ${fig.status} (${dim}), profile ${prof.status}, ` +
+          `back after ${back} s, csv ${csv.status}, options ${fig.status} (${dim}), values ${vals.status}, Lorenz ${lor.status}, ` +
             `log ${logA.status} (${logA.text.length} chars), replay ${replay.events.length}/${events.length} events, ` +
             `released again ${released.json?.released}`)
   }

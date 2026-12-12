@@ -17,7 +17,7 @@
 #   3. Pack both and write Artifacts.toml:
 #        julia web/make_artifacts.jl <address of the folder the files will be served from>
 #      for example
-#        julia web/make_artifacts.jl https://github.com/vasudeva-ram/helix/releases/download/artifacts-0.1.0
+#        julia web/make_artifacts.jl https://github.com/vasudeva-ram/helix-artifacts/releases/download/v0.1.0
 #   4. Upload the two files this prints (they are written to web/artifacts/)
 #      to that address.
 #   5. Commit Artifacts.toml. That commit is the one to tag: Artifacts.toml
