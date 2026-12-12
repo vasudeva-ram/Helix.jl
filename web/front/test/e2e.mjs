@@ -271,6 +271,39 @@ async function cases() {
             `log ${logA.status} (${logA.text.length} chars), replay ${replay.events.length}/${events.length} events, ` +
             `released again ${released.json?.released}`)
   }
+  {
+    // A steady state that does not converge (the RBC tutorial with a guess and
+    // bounds that hold `rk` away from its value, as web/backend/check_hosting.jl
+    // has it): the job fails, its `results` event says `converged: false` (on
+    // which the site keeps the Results tab closed), and the figure and results
+    // routes refuse: 409 "did not converge" from a server asked directly
+    // (check_hosting.jl); 404 HX-SITE-EXPIRED from the front, which copies only
+    // the record of a failed job and holds no results for it.
+    const s = newSession()
+    const rbc = tutorial('rbc')
+    const a = '        rk: 0.085, (0.0, 1.0)\n'
+    if (!rbc.includes(a) || !rbc.includes('solution:\n')) throw new Error('the RBC tutorial changed: this case needs its rk guess')
+    const yaml = rbc.replace(a, '        rk: 0.3, (0.25, 1.0)\n').replace('solution:\n', 'solution:\n  ss_reduction: false\n')
+    const j = await call('POST', '/api/solve', s, { yaml, session_id: s })
+    const { events } = await follow(j.json.job_id, s)
+    const res = events.filter(e => e.event === 'results').map(e => e.data)
+    const status = events.filter(e => e.event === 'status').pop()?.data?.status
+    await workerBack(s, Date.now())
+    const answers = []
+    for (const p of [`/api/figure/options?id=${s}`, `/api/figure/ss_values?id=${s}&steady_state=initial`,
+                     `/api/download/results?id=${s}&format=json`, `/api/download/results?id=${s}&format=helixss`]) {
+      const r = await call('GET', p, s)
+      answers.push(r.status === 409 && /did not converge/.test(r.text) ? '409'
+                   : r.status === 404 && r.json?.id === 'HX-SITE-EXPIRED' ? '404 HX-SITE-EXPIRED' : `${r.status} ${r.text.slice(0, 80)}`)
+    }
+    const model = await call('GET', `/api/download/yaml?id=${s}`, s)
+    await call('POST', '/api/release', s, {})
+    check('a steady state that does not converge: failed, results say so, figures and downloads refuse',
+          status === 'failed' && res.length === 1 && res[0].converged === false &&
+            answers.every(x => x === '409' || x === '404 HX-SITE-EXPIRED'),
+          `status ${status}, results events ${res.length} (converged ${res[0]?.converged}), ` +
+            `options/values/json/helixss ${answers.join(', ')}, model file ${model.status}`)
+  }
 
   {
     // The page closed during the solve: no stream open when it ends.
