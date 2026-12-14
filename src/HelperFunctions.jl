@@ -273,7 +273,7 @@ The pre-shock state is `Z_0 = z_0` (the steady-state value), so:
 
 For `|z_1| < 1` the path decays monotonically back to `z_0` by period T.
 
-**Usage** — in the YAML aggregate block:
+**Usage** — in the model file:
 
 ```yaml
 exogenous_vars:

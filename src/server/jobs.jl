@@ -523,8 +523,9 @@ function run_job!(job::SolveJob)
             "distributions_available" => true,
             "converged"               => hasproperty(d, :converged) ? d.converged : true,
             "n_iterations"            => hasproperty(d, :n_iterations) ? d.n_iterations : nothing,
-            "final_residual"          => hasproperty(d, :final_residual) ? d.final_residual :
-                                         hasproperty(d, :residual_norm_joint) ? d.residual_norm_joint : nothing,
+            # Perfect foresight only: under perturbation there is no final
+            # residual (‖ΔF₀‖ was sent here until 0.1.1; download_route.jl).
+            "final_residual"          => hasproperty(d, :final_residual) ? d.final_residual : nothing,
         ))
         push_event!(job, "stage_done", Dict("stage" => "results",
             "seconds" => round(time() - t0, digits = 2)))
@@ -561,7 +562,9 @@ function _stage_files!(tmp_dir::AbstractString, yaml::AbstractString, session_id
     tmp_yaml = joinpath(tmp_dir, "model.yaml")
     write(tmp_yaml, yaml)
 
-    yaml_dict = YAML.load(yaml)
+    # A file that is not valid YAML is left to the build, which reports it
+    # with its line (HX-PARSE-YAML-SYNTAX) on the Monitor and in the job's log.
+    yaml_dict = try YAML.load(yaml) catch; nothing end
     yaml_dict isa AbstractDict || return tmp_yaml   # the build reports it
     # Top level, the only place the parser reads it (ModelParser.jl). (The
     # nested `file: {function_file: …}` form of an old builder was read here

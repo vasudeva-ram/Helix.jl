@@ -31,7 +31,7 @@ function handle_precheck(req::HTTP.Request)
         # `use:` at the check as it does at the solve.
         with(Helix.HOSTED_SOLVE => !settings().is_local) do
             Helix._checked() do
-                yaml_dict = YAML.load(string(yaml_str))
+                yaml_dict = Helix._yaml_load(string(yaml_str))
                 # A few bytes of YAML anchors can stand for millions of entries (hosting.jl).
                 yaml_too_large(yaml_dict) &&
                     Helix.helix_error(:HX_SITE_TOO_LARGE; limit = "$(settings().max_yaml_nodes) entries")

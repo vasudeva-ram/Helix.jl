@@ -793,6 +793,14 @@ end
 # branch-compile tasks inherit it.
 const _STAGE_REF_ENV = ScopedValue{Union{Nothing,NamedTuple}}(nothing)
 
+# The switch of the one-sided inverses (`_pow_checked`, EquationAnalysis.jl):
+# `nothing` in every solve; a `StrictInverseLog` during the one pass at the
+# converged steady state (`_ss_strict_inverse_check`). It reaches only the
+# stage on the real grid (Stage 3), where each cell is solved on its own; the
+# stage on the endogenous grid is left as it is, since its cells are knots of
+# an interpolation and not households.
+const _HET_STRICT = ScopedValue{Union{Nothing,StrictInverseLog}}(nothing)
+
 """
     _stage_ref_env(heterogeneity, params, ref_values) -> NamedTuple
 
@@ -2369,7 +2377,7 @@ function _run_branch_runtime!(branch::EGMBranch, brt::NamedTuple, ctx::NamedTupl
 
     θ_stage1 = merge(ctx.params_local, ctx.agg_nt, ctx.exog_nt,
                      EVa_nt, a_next_nt, a_prev_nt, slack_zeros_nt,
-                     (__scope__ = ctx.uf_scope,))
+                     (__scope__ = ctx.uf_scope, __strict__ = nothing))
 
     # ── Stage 1 warm-start ────────────────────────────────────────────────
     # Warm: previous converged Stage-1 solution (cache). Cold: `ones`, except
@@ -2802,7 +2810,7 @@ function _run_branch_runtime!(branch::EGMBranch, brt::NamedTuple, ctx::NamedTupl
 
     θ_stage3 = merge(ctx.params_local, ctx.agg_nt, ctx.exog_nt,
                       a_next_nt_s3, a_prev_nt_s3, μ_nt,
-                      (__scope__ = ctx.uf_scope,))
+                      (__scope__ = ctx.uf_scope, __strict__ = ctx.strict))
     # `definitions:` may reference `<env>(+1)` — Stage 3 then keeps `_egm_E<v>`
     # as θ-knowns (see `_compile_stage3`), so provide the matching matrices.
     # Gated on n_def so no-defs models keep a byte-identical θ_stage3.
@@ -3499,7 +3507,8 @@ function _compile_het_block_impl(block,
                          stage1_extras,
                          comp_zeros_nt,
                          (__scope__ = RuntimeScope(params_local, model.heterogeneity,
-                                                    _model_user_fns(model)),))
+                                                    _model_user_fns(model)),
+                          __strict__ = nothing))
 
         # Float64-only warm-start cache (Dual safety per EGMSolver.jl L625-665).
         if stage1_cache[] !== nothing &&
@@ -3554,7 +3563,8 @@ function _compile_het_block_impl(block,
             (TF.(E_Va), a_prime, a_cur_mat))
         θ_stage3 = merge(params_local, agg_nt, exog_nt, stage3_extras,
                          (__scope__ = RuntimeScope(params_local, model.heterogeneity,
-                                                    _model_user_fns(model)),))
+                                                    _model_user_fns(model)),
+                          __strict__ = _HET_STRICT[]))
         for μ_sym in comp_lag_syms
             θ_stage3 = merge(θ_stage3,
                               NamedTuple{(μ_sym,)}((zeros(TF, n_a, n_e),)))
@@ -3959,7 +3969,8 @@ function _compile_het_block_branching(block,
                   endog_grids, endog_dim_sizes, endog_grid_mats,
                   E_V_per_env, exog_nt, agg_nt, params_local, ε_egm,
                   uf_scope = RuntimeScope(params_local, model.heterogeneity,
-                                           _model_user_fns(model)))
+                                           _model_user_fns(model)),
+                  strict   = _HET_STRICT[])
         _rec_sweep!(:serial_expectation_ctx, _t_ev)
 
         # Run every branch.
@@ -4061,7 +4072,8 @@ function _compile_het_block_branching(block,
         μ_nt      = NamedTuple{Tuple(brt.comp_lag_syms)}(
             Tuple(zeros(TF, n_a, n_e) for _ in brt.comp_lag_syms))
         θ = merge(prms, agg_nt, exog_nt, stay_nt, prev_nt, μ_nt,
-                  (__scope__ = RuntimeScope(prms, model.heterogeneity, _model_user_fns(model)),))
+                  (__scope__ = RuntimeScope(prms, model.heterogeneity, _model_user_fns(model)),
+                   __strict__ = nothing))
         # A definition may read <env>(+1): give it the cold expectation.
         brt.n_def > 0 && (θ = merge(θ, NamedTuple{Tuple(Symbol("E", v) for v in brt.env_vars)}(
                                            Tuple(ones(TF, n_a, n_e) for _ in brt.env_vars))))

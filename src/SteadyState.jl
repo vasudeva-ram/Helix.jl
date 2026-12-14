@@ -506,10 +506,13 @@ _root_exception(e) =
     e isa LoadError ? _root_exception(e.error) : e
 
 # Errors that no value of the unknowns can cause: a name that does not exist, a
-# function called with arguments it has no method for, a field that is not there.
+# function called with arguments it has no method for, a field that is not there,
+# arrays whose sizes do not agree. (`DimensionMismatch` was missing until
+# 2026-12-12: a function called on a whole grid matrix threw it at every point,
+# each throw became the penalty, and HX-SS-NOCONV sent the user to the guesses.)
 _is_programming_error(e) =
     e isa Union{UndefVarError, MethodError, FieldError, UndefKeywordError, TypeError,
-                KeyError, StackOverflowError, OutOfMemoryError}
+                KeyError, StackOverflowError, OutOfMemoryError, DimensionMismatch}
 
 function _ss_bad_point!(e)
     _is_cancelled(e) && rethrow()
@@ -835,6 +838,156 @@ function _kkt_fallback_mass_guard(fallbacks, D::AbstractVector, n_exog::Int, lab
         limit = round(100 * _KKT_FALLBACK_MASS_LIMIT, sigdigits = 3),
         label = isempty(string(label)) ? "" : " ($label)")
     return nothing
+end
+
+# Share of households at the last point of a grid above which Helix says so.
+const _TOP_OF_GRID_SHARE = 1e-3
+
+"""
+    _ss_top_of_grid_notice(D, endog_dim_keys, endog_dims, n_exog, label) -> Nothing
+
+At the accepted steady state: for each endogenous state with a grid, the share
+of the distribution on the grid's last point. Above `_TOP_OF_GRID_SHARE` it is
+reported (HX-SS-GRID-TOP): households held at the end of the grid make the
+result depend on where the grid ends (students' final projects, 2026-12-09: 19%
+of the mass on the last point, "Converged").
+"""
+function _ss_top_of_grid_notice(D, endog_dim_keys, endog_dims, n_exog, label)
+    sizes = Int[length(d.grid) for d in endog_dims]
+    (isempty(sizes) || prod(sizes) * n_exog != length(D)) && return nothing
+    A   = reshape(D, sizes..., n_exog)
+    tot = sum(D)
+    for (i, k) in enumerate(endog_dim_keys)
+        sizes[i] > 1 || continue
+        share = sum(selectdim(A, i, sizes[i])) / tot
+        share > _TOP_OF_GRID_SHARE &&
+            helix_warn(:HX_SS_GRID_TOP; state = k, label,
+                       share = round(100 * share, sigdigits = 3),
+                       top   = round(Float64(endog_dims[i].grid[end]), sigdigits = 6))
+    end
+    return nothing
+end
+
+"""
+    _ss_even_power_notice(spec, result, vars, params, D, asm, label) -> Nothing
+
+At the accepted steady state: for each term that sits under an even power in an
+equation the agent's block solves by Newton (`even_power_terms`, noted by the
+compile), the share of households at grid points where the term is negative.
+Such an equation has a root on each side of the term's zero, both valid, and
+Newton takes the nearer one; when households are on the negative side Helix
+says so (HX-SS-AGENT-ROOTS) and leaves the judgement to the user. A term that
+cannot be evaluated from the policies, the states, the aggregates and the
+parameters (it holds a multiplier, a user function) is not looked at.
+"""
+function _ss_even_power_notice(spec, result, vars, params, D, asm, label)
+    cf = spec.compiled_functions
+    (hasproperty(cf, :even_power_terms) && !isempty(cf.even_power_terms)) || return nothing
+    sizes = Int[length(d.grid) for d in asm.endog_dims]
+    n_a   = prod(sizes); n_e = asm.n_exog
+    n_a * n_e == length(D) || return nothing
+    cart  = CartesianIndices(Tuple(sizes))
+    dimof = Dict{Symbol,Int}(k => i for (i, k) in enumerate(asm.endog_dim_keys))
+    tot   = sum(D)
+    for (term, eq) in cf.even_power_terms
+        ast = try Meta.parse(term) catch; continue end
+        mass = 0.0; n = 0; evaluable = true
+        for j in 1:n_e, i in 1:n_a
+            c = i + (j - 1) * n_a
+            function lookup(sym::Symbol)
+                str = String(sym)
+                m = match(r"^_egm_(.+)_(next|prev)$", str)
+                if m !== nothing
+                    k = Symbol(m.captures[1])
+                    m.captures[2] == "next" && return haskey(result, k) ? Float64(result[k][c]) : nothing
+                    return haskey(dimof, k) ? Float64(asm.endog_dims[dimof[k]].grid[cart[i][dimof[k]]]) : nothing
+                end
+                haskey(result, sym) && length(result[sym]) == length(D) && return Float64(result[sym][c])
+                haskey(spec.exog_grids, sym) && length(spec.exog_grids[sym]) == n_e &&
+                    return Float64(spec.exog_grids[sym][j])
+                haskey(vars, sym)   && return Float64(vars[sym])
+                haskey(params, sym) && params[sym] isa Real && return Float64(params[sym])
+                return nothing
+            end
+            v = _ref_eval(ast, lookup)
+            v === nothing && (evaluable = false; break)
+            if v < 0
+                n += 1; mass += D[c]
+            end
+        end
+        evaluable || continue
+        share = mass / tot
+        share > _STRICT_INVERSE_MASS_FLOOR &&
+            helix_warn(:HX_SS_AGENT_ROOTS; label, eq, n, term = _pretty_egm_names(term),
+                       share = round(100 * share, sigdigits = 3))
+    end
+    return nothing
+end
+
+# Share of households above which a failed one-sided inverse stops the solve.
+# The test on each cell is the sign of a number, so there is no tolerance to
+# allow for; the floor only keeps cells that hold no households out of it.
+const _STRICT_INVERSE_MASS_FLOOR = 1e-8
+
+"""
+    _ss_strict_inverse_check(spec, model, ss_value, xVals, result, D, label) -> Nothing
+
+The check, at the accepted steady state, of the inverses that hold on one side
+only (`_pow_checked`, EquationAnalysis.jl): `sqrt(x) = y` solved as `x = y^2`
+satisfies the equation the user wrote only where `y ≥ 0`. During the search
+these formulas are the plain powers. Here the agent's block is solved once more
+at the accepted point with the condition enforced: a cell where it fails comes
+back non-finite, or on another branch. If such cells hold households, the
+accepted point is not a steady state of the model as written, and the solve
+stops (HX-SS-INVERSE-INVALID) with the equation and the share of households.
+
+The pass changes nothing that a later stage reads: the agent's warm-start state
+and the search's record of fallback cells are put back as they were. A model
+whose agent has no such formula pays one evaluation of the agent's block.
+"""
+function _ss_strict_inverse_check(spec, model, ss_value, xVals, result, D, label)
+    cf   = spec.compiled_functions
+    snap = hasproperty(cf, :snapshot_egm_warmstart) ? cf.snapshot_egm_warmstart() : nothing
+    st   = _SEARCH_STATE[]
+    kept = st === nothing ? nothing :
+           (st.kkt_fallbacks, st.kkt_genuine, copy(st.branch_nocol))
+    log  = StrictInverseLog()
+    strict = try
+        with(_HET_STRICT => log) do
+            model.compiled_functions.value_fn(ss_value, xVals, model)
+        end
+    catch err
+        _is_cancelled(err) && rethrow()
+        nothing             # the block has no solution at all with the condition enforced
+    finally
+        snap === nothing || cf.restore_egm_warmstart!(snap)
+        if kept !== nothing
+            st.kkt_fallbacks, st.kkt_genuine = kept[1], kept[2]
+            empty!(st.branch_nocol); append!(st.branch_nocol, kept[3])
+        end
+    end
+    isempty(log.eqs) && return nothing
+
+    bad = strict === nothing ? trues(length(D)) : falses(length(D))
+    if strict !== nothing
+        for k in keys(result)
+            haskey(strict, k) || continue
+            a, b = result[k], strict[k]
+            size(a) == size(b) && length(a) == length(D) || continue
+            @inbounds for c in eachindex(a)
+                (isfinite(b[c]) && abs(b[c] - a[c]) <= 1e-6 * (1 + abs(a[c]))) || (bad[c] = true)
+            end
+        end
+    end
+    share = sum(@view D[bad]) / sum(D)
+    eqs   = join(sort!(collect(log.eqs)), "; ")
+    _log_line("INFO  one-sided inverse at the accepted steady state$(isempty(string(label)) ? "" : " ($label)"): " *
+              "$(count(bad)) cell(s), share of households $(share); $eqs")
+    share > _STRICT_INVERSE_MASS_FLOOR || return nothing
+    helix_error(:HX_SS_INVERSE_INVALID;
+                share = round(100 * share, sigdigits = 3), n = count(bad), eqs,
+                where = strict === nothing ? :everywhere : :cells,
+                label = isempty(string(label)) ? "" : " ($label)")
 end
 
 """
@@ -2257,6 +2410,14 @@ function _find_ss_search(spec::ModelSpec, ss_spec, label::String;
         # and unreached-state checks, deferred from the parse, run at these values.
         our_converged && validate_entry_at_steady_state!(spec.space, spec.heterogeneity,
                                                           full_params_final, xVals_nt_ss)
+        our_converged && _ss_top_of_grid_notice(D, asm.endog_dim_keys, asm.endog_dims,
+                                                asm.n_exog, label)
+        our_converged && _ss_even_power_notice(spec, result_ss, xVals_nt_ss,
+                                               full_params_final, D, asm, label)
+        # An inverse that holds on one side only (a square for a square root)
+        # checked at the accepted point, for the cells that hold households.
+        our_converged && _ss_strict_inverse_check(spec, tmp_model, ss_value, xVals_ss,
+                                                  result_ss, D, label)
 
         _ss_timing_on() && println("  [ss-timing:$label] policy/Λ/D extraction: " *
                                    "$(round(time() - t_hx, digits=2)) s;  find_ss TOTAL " *
@@ -2420,6 +2581,7 @@ function get_SteadyStates(spec::ModelSpec; ss_reduction::Union{Nothing,Bool}=not
                     try
                         analyze_ss_structure(spec_fg, spec.ss_ending)
                     catch err
+                        _note_interrupt!(err)   # a Ctrl+C that landed here is the solve's
                         nothing   # the ending-SS stage re-derives; a worker failure is harmless
                     end
                 end
@@ -2431,6 +2593,7 @@ function get_SteadyStates(spec::ModelSpec; ss_reduction::Union{Nothing,Bool}=not
                     build_transition_reduction(spec)
                     _auto_prewarm_wanted() && prewarm()
                 catch err
+                    _note_interrupt!(err)   # a Ctrl+C that landed here is the solve's
                     nothing
                 end
             end

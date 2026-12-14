@@ -6,6 +6,8 @@
 // the backend cannot be reached.
 //   • mode: where the solver runs — 'hosted' (our servers) or 'local' (the
 //     user's own machine, `Helix.serve()`); shown, not used for rules.
+//   • version: the version of Helix that solves there, shown beside the
+//     wordmark so that results can be cited by version.
 //   • capabilities: what a workspace may do there. Controls are greyed because
 //     the server says so, not because a mode was recognised by name
 //     (Docs/site_modes_and_saved_results.md §1).
@@ -20,7 +22,7 @@ export interface ServerCapabilities {
   download_steady_states: boolean    // Results → a loadable .helixss file
 }
 
-interface Health { mode: ServerMode | null; capabilities: ServerCapabilities | null }
+interface Health { mode: ServerMode | null; capabilities: ServerCapabilities | null; version: string | null }
 
 let pending: Promise<Health | null> | null = null
 
@@ -32,6 +34,7 @@ function fetchHealth(): Promise<Health | null> {
         mode: d.mode === 'local' || d.mode === 'hosted' ? (d.mode as ServerMode) : null,
         capabilities: d.capabilities && typeof d.capabilities === 'object'
           ? (d.capabilities as ServerCapabilities) : null,
+        version: typeof d.helix_version === 'string' && d.helix_version ? d.helix_version : null,
       }))
       .catch(() => {
         pending = null // ask again next time: the backend may still be starting
@@ -53,6 +56,12 @@ function useHealth(): Health | null {
 
 export function useServerMode(): ServerMode | null {
   return useHealth()?.mode ?? null
+}
+
+/** The version of Helix that the server runs (the installed package under
+ *  `Helix.serve()`); null until known. */
+export function useHelixVersion(): string | null {
+  return useHealth()?.version ?? null
 }
 
 export function useServerCapabilities(): ServerCapabilities | null {

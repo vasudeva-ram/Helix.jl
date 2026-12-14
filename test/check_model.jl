@@ -84,8 +84,10 @@
     @testset "a file that is not YAML" begin
         f = joinpath(dir, "bad.yaml"); write(f, "name: [unclosed\n  x: : :\n")
         r = check_model(f)
-        @test !r.ok && r.id === nothing && r.section === nothing
+        # Since 0.1.1 a message of the registry, with the line (test/a2_messages.jl).
+        @test !r.ok && r.id == "HX-PARSE-YAML-SYNTAX" && r.section === nothing
         @test r.title == "The file is not valid YAML"
+        @test occursin("line ", r.message)
     end
 
     @testset "the section of each stopping message of the parser" begin

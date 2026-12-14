@@ -58,9 +58,9 @@ end
 # prefetch worker's reducer ran unlocked, 2026-09-25).
 function _qr_sym_iszero(x)::Bool
     x isa Number && return iszero(x)
-    s = try Symbolics.simplify(x; expand = true) catch; return false end
+    s = try Symbolics.simplify(x; expand = true) catch e; _pass_stop(e); return false end
     s isa Number && return iszero(s)
-    return try isequal(s, 0) catch; false end
+    return try isequal(s, 0) catch e; _pass_stop(e); false end
 end
 
 # Isolate `var` from `lhs = rhs` when the residual is LINEAR in `var` (at shift 0).
@@ -88,12 +88,12 @@ function _qr_linear_isolate_impl(lhs::AbstractString, rhs::AbstractString,
     (lhs_sym === nothing || rhs_sym === nothing) && return nothing
     vsym  = sv[var]
     resid = lhs_sym - rhs_sym
-    a  = try Symbolics.derivative(resid, vsym) catch; return nothing end
-    a2 = try Symbolics.derivative(a, vsym)     catch; return nothing end
+    a  = try Symbolics.derivative(resid, vsym) catch e; _pass_stop(e); return nothing end
+    a2 = try Symbolics.derivative(a, vsym)     catch e; _pass_stop(e); return nothing end
     _qr_sym_iszero(a2) || return nothing            # not linear in var
     _qr_sym_iszero(a)  && return nothing            # var does not actually appear
-    b   = try Symbolics.substitute(resid, Dict(vsym => 0)) catch; return nothing end
-    sol = try Symbolics.simplify(-b / a) catch; (-b / a) end
+    b   = try Symbolics.substitute(resid, Dict(vsym => 0)) catch e; _pass_stop(e); return nothing end
+    sol = try Symbolics.simplify(-b / a) catch e; _pass_stop(e); (-b / a) end
     return _sym_to_str(sol, back_map)
 end
 
@@ -193,7 +193,8 @@ function _qr_pivot_degenerate(eq_str::AbstractString, rhs_str::AbstractString, v
             isfinite(d) && (scale = max(scale, abs(d)))
         end
         return abs(a) <= rtol * scale ? :zero : nothing
-    catch
+    catch e
+        _pass_stop(e)
         return nothing
     end
 end
@@ -272,6 +273,7 @@ function _qr_isolate(eq_strs, e::Int, var::Symbol,
                      cache::Dict{Tuple{Int,Symbol},Union{String,Nothing}})
     key = (e, var)
     haskey(cache, key) && return cache[key]
+    _cancel_check!()   # a stop point before each symbolic isolation
     r = _qr_extract_rhs(eq_strs[e], var)
     (r !== nothing && occursin("Σ(", r)) && (r = nothing)
     cache[key] = r

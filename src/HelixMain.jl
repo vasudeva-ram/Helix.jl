@@ -59,7 +59,9 @@ spec  = build_model("tutorials/krusell_smith/KrusellSmith-Tutorial.yaml")
 solved = solve_model(spec)
 ```
 """
-function build_model(yaml_path::String)
+build_model(yaml_path::String) = _stop_on_interrupt(() -> _build_model(yaml_path))
+
+function _build_model(yaml_path::String)
     _stage_reset!()
     _log_start_for_yaml!(yaml_path)
     ok = false
@@ -176,12 +178,12 @@ function get_steady_state(@nospecialize(spec::ModelSpec);
                           ss_reduction::Union{Nothing,Bool}=nothing,
                           strict::Bool=false, prefetch::Bool=true,
                           use::Union{Nothing, SteadyStateResult, SolvedModel}=nothing
-                          ) :: SteadyStateResult
+                          ) :: Union{SteadyStateResult, Nothing}
     # Thin non-specializing shell — same entry barrier as solve_model (see
     # there): the pre-line prints before the impl's compile, which the
     # dynamic dispatch below triggers.
     _entry_preline!()
-    return _get_steady_state_impl(spec, ss_reduction, strict, prefetch, use)
+    return _stop_on_interrupt(() -> _get_steady_state_impl(spec, ss_reduction, strict, prefetch, use))
 end
 
 function _get_steady_state_impl(spec::ModelSpec, ss_reduction, strict, prefetch, use)
@@ -232,7 +234,10 @@ Jacobian from a `SteadyStateResult`.
 J = get_jacobian(ss)
 ```
 """
-function get_jacobian(ss::SteadyStateResult) :: SparseMatrixCSC{Float64,Int}
+get_jacobian(ss::SteadyStateResult) :: Union{SparseMatrixCSC{Float64,Int}, Nothing} =
+    _stop_on_interrupt(() -> _get_jacobian(ss))
+
+function _get_jacobian(ss::SteadyStateResult) :: SparseMatrixCSC{Float64,Int}
     _log_resume!(ss.spec)    # next step of the same run: reopen its log (append)
     ok = false
     try
@@ -297,7 +302,10 @@ pert   = solve_model(spec)                # solution.method: perturbation
 nonlin = solve_transition(spec, pert)     # nonlinear path, nothing re-solved
 ```
 """
-function solve_transition(ss::SteadyStateResult,
+solve_transition(ss::SteadyStateResult, J::SparseMatrixCSC; kwargs...) :: Union{SolvedModel, Nothing} =
+    _stop_on_interrupt(() -> _solve_transition(ss, J; kwargs...))
+
+function _solve_transition(ss::SteadyStateResult,
                           J::SparseMatrixCSC;
                           λ_tikhonov::Union{Float64,Symbol} = :auto,
                           null_dirs::Union{Symbol,Nothing,AbstractMatrix} = :auto,
@@ -353,7 +361,7 @@ function solve_transition(ss::SteadyStateResult,
     end
 end
 
-function solve_transition(spec::ModelSpec, solved::SolvedModel; kwargs...) :: SolvedModel
+function solve_transition(spec::ModelSpec, solved::SolvedModel; kwargs...) :: Union{SolvedModel, Nothing}
     ss = SteadyStateResult(solved.steady_states.initial.state,
                            solved.steady_states.ending.state,
                            solved.model, spec, solved.diagnostics)
@@ -395,6 +403,10 @@ stage (HX-SS-SOLVE-STOPPED) and returns the [`SteadyStateResult`](@ref) instead
 diagnostics), so the failure can be inspected directly (`ss_svd(result)`,
 `result.diagnostics`) without re-running the search. Transition paths and IRFs
 around a non-steady point would be meaningless, so no Jacobian is computed.
+
+Ctrl+C stops the solve: one line is printed and `solve_model` returns `nothing`.
+The same holds for `build_model`, `get_steady_state`, `get_jacobian` and
+`solve_transition`.
 """
 function solve_model(@nospecialize(spec::ModelSpec);
                      λ_tikhonov::Union{Float64,Symbol} = :auto,
@@ -402,7 +414,7 @@ function solve_model(@nospecialize(spec::ModelSpec);
                      strict_rank::Bool = false,
                      prefetch::Bool = true,
                      use::Union{Nothing, SteadyStateResult, SolvedModel} = nothing
-                     ) :: Union{SolvedModel, SteadyStateResult}
+                     ) :: Union{SolvedModel, SteadyStateResult, Nothing}
     # Thin non-specializing shell (2026-08-17). Until 2026-11-02 ModelSpec was
     # a NEW concrete type for every model (its type parameters carried the
     # model's names), so the first solve of each model paid inference +
@@ -414,7 +426,7 @@ function solve_model(@nospecialize(spec::ModelSpec);
     # generic (compiled once, milliseconds); the pre-line prints; the impl's
     # first act closes it with the real elapsed time (≈0 s once compiled).
     _entry_preline!()
-    return _solve_model_impl(spec, λ_tikhonov, null_dirs, strict_rank, prefetch, use)
+    return _stop_on_interrupt(() -> _solve_model_impl(spec, λ_tikhonov, null_dirs, strict_rank, prefetch, use))
 end
 
 function _solve_model_impl(spec::ModelSpec, λ_tikhonov, null_dirs, strict_rank,

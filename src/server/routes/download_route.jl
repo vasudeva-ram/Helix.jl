@@ -47,13 +47,26 @@ function handle_download_results(req::HTTP.Request)
     d = solved.diagnostics
 
     if fmt == "json"
-        payload = JSON3.write(Dict(
+        out = Dict{String, Any}(
+            # The version that made the results, so that they can be cited.
+            "helix_version"  => string(pkgversion(Helix)),
+            "method"         => string(solved.method),
             "sequences"      => seq_dict,
-            "n_iterations"   => hasproperty(d, :n_iterations) ? d.n_iterations : nothing,
-            "converged"      => hasproperty(d, :converged) ? d.converged : true,
-            "final_residual" => hasproperty(d, :final_residual) ? d.final_residual :
-                                hasproperty(d, :residual_norm_joint) ? d.residual_norm_joint : nothing,
-        ))
+        )
+        if hasproperty(d, :n_lu_solves)
+            # Perturbation is one linear solve for each shock: there are no
+            # iterations, and its accuracy is the relative residual of those
+            # solves. Until 0.1.1 `final_residual` held ‖ΔF₀‖ here, the size of
+            # the shocks (1.30 for the Krusell–Smith tutorial beside
+            # `"converged": true`), which two students read as an error.
+            hasproperty(d, :linear_solve_residual) &&
+                (out["linear_solve_residual"] = d.linear_solve_residual)
+        else
+            out["converged"]      = hasproperty(d, :converged) ? d.converged : true
+            out["n_iterations"]   = hasproperty(d, :n_iterations) ? d.n_iterations : nothing
+            out["final_residual"] = hasproperty(d, :final_residual) ? d.final_residual : nothing
+        end
+        payload = JSON3.write(out)
         return HTTP.Response(200,
             vcat(cors_headers(), [
                 "Content-Type"        => "application/json; charset=utf-8",

@@ -85,7 +85,9 @@ When the transition reduction applies, it is the Jacobian of the reduced system.
 
 ### `diagnostics`
 
-- **Perturbation:** `residual_norms`, `residual_norm_joint`, `elapsed`, `shocked_exogs`, `n_lu_solves`, and `steady_state_change`.
+- **Perturbation:** `residual_norms`, `residual_norm_joint`, `linear_solve_residual`, `elapsed`, `shocked_exogs`, `n_lu_solves`, and `steady_state_change`.
+  The accuracy of the solve is `linear_solve_residual`: the largest relative residual of the linear solves, one for each shock.
+  `residual_norms` and `residual_norm_joint` measure the size of the shocks in the equations, not the accuracy.
 - **Perfect foresight:** `converged`, `n_iterations`, and `final_residual`.
   A solve that did not converge still returns a `SolvedModel`, with `converged = false`.
   Its paths are not a solution.

@@ -10,6 +10,7 @@
 !web/frontend
 !tutorials
 !src/message_registry.toml
+!Project.toml
 **/*.helix.log
 **/*.helixss
 web/frontend/node_modules

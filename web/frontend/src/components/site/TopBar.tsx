@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { SECTIONS, GITHUB_URL, sectionFor, groupedPages, type SiteSection } from '../../site/ia'
+import { useHelixVersion } from '../../hooks/useServerMode'
 
 // The top bar (canvas 12a/32a): wordmark + version, the five sections, and
 // the one dark object in the design — the workspace button. Below 760px the
@@ -78,11 +79,18 @@ export default function TopBar() {
   )
 }
 
+// The version beside the wordmark is the one the server reports (/api/health):
+// under `Helix.serve()` the installed package's, on our servers the deploy's.
+// It was typed here by hand until 0.1.1, and three students could not cite
+// the version that made their results. Nothing is shown until it is known.
 export function Wordmark({ size = 23 }: { size?: number }) {
+  const version = useHelixVersion()
   return (
     <Link to="/" className="flex items-baseline gap-2.5 shrink-0" aria-label="Helix — home">
       <span className="font-spectral font-semibold text-ink tracking-[-0.01em]" style={{ fontSize: size }}>Helix</span>
-      <span className="font-plexmono text-[11px] uppercase tracking-[0.1em] text-oxblood">v0.1.0</span>
+      {version && (
+        <span className="font-plexmono text-[11px] uppercase tracking-[0.1em] text-oxblood">v{version}</span>
+      )}
     </Link>
   )
 }

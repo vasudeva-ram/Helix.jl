@@ -185,7 +185,7 @@ async function makeFront({ limits = {}, password = '', maxWait = 5_000, moveAfte
   const clock = { t: 1_000_000 }
   const sessions = new Sessions({ backend, catalog, limits, now: () => clock.t })
   const queue = new SolveQueue({ tryEvery: 30, maxWait })
-  const app = createApp({ sessions, backend, queue, registry: loadRegistry(path.join(ROOT, 'src/message_registry.toml')),
+  const app = createApp({ sessions, backend, queue, registry: loadRegistry(path.join(ROOT, 'src/message_registry.toml')), helixVersion: '9.8.7',
                           distDir: dist, maxRequestBytes: 64 * 1024, password, moveAfter,
                           hold, holdAfterSolve, workerPerSolve, stopGrace, stopPoll })
   const server = http.createServer(app)
@@ -224,6 +224,7 @@ test('health is the front\'s own, in hosted mode', async () => {
   const f = await makeFront()
   const r = await f.api('GET', '/api/health')
   assert.equal(r.json.mode, 'hosted')
+  assert.equal(r.json.helix_version, '9.8.7')   // the deploy's version, for the wordmark
   assert.deepEqual(r.json.capabilities,
     { function_files: false, load_own_steady_states: false, download_steady_states: true })
   assert.equal(r.json.queue, 0)

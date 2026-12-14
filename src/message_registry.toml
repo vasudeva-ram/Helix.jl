@@ -875,7 +875,7 @@ message  = "‖f‖ = {norm} after {n} iteration{pl} (tolerance {tol}). The retu
 means    = """Newton's method used all its iterations without bringing the residual below the tolerance. The returned `SolvedModel` holds the path it reached, with `converged = false`. The path can be plotted to see where it fails, but it is not a solution."""
 do       = [
   "A residual that stops falling far above the tolerance usually means that the shock is too large for the horizon. Make it smaller, or lengthen `T`.",
-  "A residual that ends close to the tolerance needs more iterations: `solve_transition(model, solved; max_iter = 200)` continues from this path.",
+  "A residual that ends close to the tolerance needs more iterations: `solve_transition(spec, solved; max_iter = 200)` solves the transition again with a higher limit. It keeps the steady states and the Jacobian of this solve, and starts again from the perturbation path.",
   "If the line search failed repeatedly, see HX-TR-BACKTRACK-EXHAUSTED.",
   "If HX-TR-KERNEL was printed, check that the direction it removed is the expected terminal one.",
 ]
@@ -891,6 +891,25 @@ see_also = ["HX-TR-BACKTRACK-EXHAUSTED", "HX-TR-KERNEL", "/reference/julia-api#s
 # ═══════════════════════════════════════════════════════════════════════════
 
 # ── G1 · Schema shape ────────────────────────────────────────────────────────
+
+["HX-PARSE-YAML-SYNTAX"]
+stage    = "parse"
+severity = "stops_solve"
+surface  = "print"
+docs     = "full"
+title    = "The file is not valid YAML"
+message  = "The model file could not be read as YAML. {at} Nothing in the file is read until this is corrected."
+means    = """A model file is written in YAML, and Helix reads the whole file as YAML before it looks at any of its keys. Here the file breaks a rule of YAML itself, so no part of it was read. The line in the message is where the reading stopped. The mistake is on that line or on a line shortly above it."""
+do       = [
+  "Look for two keys on one line. Each key of an entry goes on a line of its own.",
+  "Check the indentation of the line and of the lines above it. YAML is indented with spaces, never with tabs, and the entries of one list are indented alike.",
+  "Check for a colon that is missing after a key, and for a quotation mark or a bracket that is opened and not closed.",
+  "When the file is built from Julia, the log holds the description of the problem that the YAML reader gives.",
+]
+see_also = ["/reference/yaml#the-parts-of-the-file"]
+["HX-PARSE-YAML-SYNTAX".variants.at]
+known   = "The problem is near line {line}, column {col}."
+unknown = "The YAML reader does not say where the problem is."
 
 ["HX-PARSE-SHAPE"]
 stage    = "parse"
@@ -1383,6 +1402,24 @@ no_policies  = "a `policies:` section is required."
 policy_match = "each endogenous state needs exactly one matching policy_var with the same name; for state '{s}' got {n} matches in policy_vars = {policy_vars}."
 defined_var  = "each `definitions:` entry needs a `defined_var:` field naming the variable it introduces."
 expression   = "the `definitions:` entry for '{name}' needs an `expression:`."
+
+["HX-PARSE-AGENT-AGG-SHIFT"]
+stage    = "parse"
+severity = "stops_solve"
+surface  = "print"
+docs     = "full"
+title    = "Lag or lead of an aggregate variable in an agent's equation"
+headline = "`{ref}` in an equation of agent `{b}`"
+message  = "The equation \"{eq}\" of agent `{b}` uses `{ref}`, {kind} the aggregate variable `{s}`. In the equations of an agent on a grid, an aggregate variable can be used at the current period only."
+means    = """Helix solves the problem of an agent on a grid period by period, given the values of the aggregate variables in that period. This version of Helix does not carry the value of an aggregate variable from another period into the agent's equations. Before this message existed, a lag or a lead written there was read as the current value, and the results were wrong without a warning."""
+do       = [
+  "Give the shifted value a name of its own among the aggregate equations, for example `{aux} = {ref}` as a definition of a market or of an agent without a grid, and use `{aux}` in the agent's equation. `{aux}` is then an aggregate variable of the current period, and the solution is the one the original equation describes.",
+  "The agent's own timing is unchanged: `a(-1)` is the state at the beginning of the period, and `Va(+1)` is the expected marginal value in the next period.",
+]
+see_also = ["/reference/agent-blocks#limits"]
+["HX-PARSE-AGENT-AGG-SHIFT".variants.kind]
+lead = "a lead of"
+lag  = "a lag of"
 
 ["HX-PARSE-ESV-LEAD"]
 stage    = "parse"
@@ -1945,17 +1982,21 @@ surface  = "print"
 docs     = "full"
 title    = "Unrecognized symbol"
 headline = "Unrecognized symbol `{sym}`"
-message  = "Unrecognized symbol `{sym}` in {where}. It is not a declared variable, parameter, or known built-in. Declare it in the YAML, or define it as a function in the model's function file."
+message  = "Unrecognized symbol `{sym}` in {where}. {advice}"
 means    = """When Helix compiles the equations, every name in them must be a declared variable, a parameter, a definition, a built-in function, or a function from the function file. A misspelling ends up here, as does a variable that is used but never declared."""
 do       = [
   "Check the spelling against the declared names. Names are case-sensitive.",
   "Declare the missing variable or parameter.",
   "If it is a function, define it in the file named by `function_file:`.",
+  "Inside Σ(…), replace the multiplier of a constraint by an expression in the policies. With `λ = c^(-τ)` among the agent's equations, `Σ(e*λ)` is written `Σ(e*c^(-τ))`.",
 ]
 see_also = ["/reference/yaml#names", "/reference/user-functions#the-function-file"]
 ["HX-BUILD-UNKNOWN-SYMBOL".variants.where]
 aggregate = "an aggregate equation"
 het_aux   = "the expression inside a Σ(…) aggregate"
+["HX-BUILD-UNKNOWN-SYMBOL".variants.advice]
+aggregate = "It is not a declared variable, parameter, or known built-in. Declare it in the YAML, or define it as a function in the model's function file."
+het_aux   = "The expression inside Σ(…) may use the policies of the agent, its definitions written as `name = …`, its states, the aggregate variables of the period, and the parameters. If `{sym}` is the multiplier of a constraint, it is not available there: write it in terms of the policies."
 
 ["HX-BUILD-HET-AUX-SHIFT"]
 stage    = "build"
@@ -2147,6 +2188,57 @@ headline = "{n} KKT branch(es) had no valid column at the accepted steady state"
 message  = "{n} KKT branch(es) produced no valid exogenous column in the household solve at the accepted point and were discarded (patterns {patterns}). During the search this is routine and goes to the log only (HX-SS-BRANCH-NOCOL); at the accepted point the constraint structure deserves a look."
 see_also = ["HX-SS-BRANCH-NOCOL", "HX-SS-KKT-AT-SS"]
 
+["HX-SS-AGENT-ROOTS"]
+stage    = "steady_state"
+severity = "advisory"
+surface  = "print"
+docs     = "full"
+title    = "Households on the second root of an equation of the agent"
+headline = "{share}% of households are on the root of an equation where `{term}` is negative"
+message  = "At the {label} steady state, the term `{term}` is negative at {n} grid point(s), which hold {share}% of the households. The term is under an even power in the equation {eq}, which Helix solves numerically at each grid point. Such an equation has two real roots, one with the term positive and one with it negative, and both satisfy it. Helix cannot tell which one the model intends."
+means    = """An equation such as `λ = (c - a)^(-2)` holds for `c = a + λ^(-1/2)` and for `c = a - λ^(-1/2)`. Only one of the two is the economic solution, but that is not written in the equation. Helix solves such an equation by Newton's method at each point of the grid, and Newton's method converges to whichever root is nearer its starting value. Most models with this form have the term positive for every household, and nothing is reported. Here part of the distribution is on the other root. If the term is one that must be positive, such as consumption, the steady state is not the intended one, although the search converged. The equation is shown as the agent's block solves it, after the agent's other equations have been substituted into it, with the parameters at their values."""
+do       = [
+  "If the term must be positive, write the intended root explicitly. In place of `λ = (c - a)^(-2)`, write `c = a + λ^(-1/2)`: the equation then has one solution, and Helix computes it directly.",
+  "Look at the policies over the whole grid, and not only at the aggregates. A root that is not intended usually shows as a policy with the wrong sign at some grid points.",
+  "If the term may be negative in the model, the warning needs no action.",
+]
+see_also = ["/reference/agent-blocks#limits", "HX-SS-GRID-TOP"]
+
+["HX-SS-GRID-TOP"]
+stage    = "steady_state"
+severity = "advisory"
+surface  = "print"
+docs     = "full"
+title    = "Households at the last point of a grid"
+headline = "{share}% of households are at the last point of the grid of `{state}`"
+message  = "At the {label} steady state, {share}% of the households are at the last point of the grid of `{state}` (`{state}` = {top}). A household that would choose a higher value is held at that point, so the steady state depends on where the grid ends."
+means    = """The grid of an endogenous state must reach beyond the values that the households choose in the steady state. Then almost no household is at its last point, and moving the end of the grid does not change the result. When a visible share of the distribution is at the last point, the households there would choose more than the grid allows. The search can still converge, because the markets clear with those households held at the end of the grid, but the steady state it reports is a property of the grid and not of the model."""
+do       = [
+  "Raise `grid_max` of `{state}` and solve again. If the share falls to almost nothing, the grid was too short, and the new result is the one to use.",
+  "If the share stays, or the households follow the grid upwards, the household problem has no stationary solution at these values. Check the calibration: for example, a return on the asset that is too high for the households' discount factor makes them accumulate without limit.",
+  "Check also that the agent's equations select the solution you intend. An equation with more than one real root can put part of the grid on a root that is not the intended one (HX-SS-AGENT-ROOTS).",
+]
+see_also = ["/reference/agent-blocks#limits"]
+
+["HX-SS-INVERSE-INVALID"]
+stage    = "steady_state"
+severity = "stops_solve"
+surface  = "print"
+docs     = "full"
+title    = "The steady state fails an equation of an agent for part of the distribution"
+headline = "An equation of the agent does not hold for {share}% of households at the steady state"
+message  = "The search converged{label}, but {where} an equation of the agent's block cannot hold: {eqs}. Helix solved this equation by raising its other side to a power, which is valid only where that side is not negative. It is negative there, so no real value of the unknown satisfies the equation, and the value Helix computed is not a solution of the model as written. These grid points hold {share}% of the households, so Helix does not accept the steady state."
+means    = """An equation such as `sqrt(x) = y`, or `x^(1/2) = y`, has the solution `x = y^2` only where `y` is not negative, because a square root is never negative. Where `y` is negative the equation has no real solution, although `y^2` can still be computed. During the search Helix uses the formula as it is, since a trial point may pass through such values without harm. At the converged steady state it checks the sign at every grid point. The equation is shown as the agent's block solves it, after the agent's other equations have been substituted into it, with the parameters at their values."""
+do       = [
+  "The model has no solution for these households at the aggregate values of the steady state. Look at what the equation requires of them. A common case is a consumption or resource term that the budget constraint leaves negative at the borrowing limit, for example a limit lower than the poorest households can service.",
+  "Check the lower end of the grid and the bound of the constraint against the incomes of the lowest exogenous states.",
+  "If the equation comes from a utility function with a term that must stay positive, such as `c - τ*h^ω`, check that the calibration keeps it positive for every household.",
+]
+see_also = ["/reference/agent-blocks#limits"]
+["HX-SS-INVERSE-INVALID".variants.where]
+cells      = "at {n} grid point(s)"
+everywhere = "with the condition enforced, on the whole grid,"
+
 ["HX-SS-KKT-FALLBACK-MASS"]
 stage    = "steady_state"
 severity = "stops_solve"
@@ -2306,8 +2398,20 @@ title    = "Equations set aside from the reduction (over-pinned fixed:)"
 # after the square search, and searched with the rest when they fail
 # (SteadyState.jl, `_find_ss_phases`; HX-SS-TALL-RESOLVE). This message also
 # stands for HX-SS-OVERDET and HX-SS-SOLVER-NONSQUARE, which stay silent then.
-message  = "Over-pinned `fixed:` — {n} equation(s) {list} set aside before the reduction ({kept} equations vs {unk} unknowns). The steady state must still satisfy them: Helix checks them at the point the search finds, and if they do not hold, it searches again with every equation."
+message  = "Over-pinned `fixed:`. {eq} {list} {be} set aside before the reduction, which leaves {kept} equations for {unk} unknowns. The steady state must still satisfy {them}: Helix checks {them} at the point the search finds, and if {hold}, it searches again with every equation."
 see_also = ["HX-SS-OVERDET", "/reference/steady-state#tall-systems-more-pins-than-unknowns"]
+["HX-SS-TALL-DROP".variants.eq]
+one  = "Equation"
+many = "Equations"
+["HX-SS-TALL-DROP".variants.be]
+one  = "is"
+many = "are"
+["HX-SS-TALL-DROP".variants.them]
+one  = "it"
+many = "them"
+["HX-SS-TALL-DROP".variants.hold]
+one  = "it does not hold"
+many = "they do not hold"
 
 ["HX-SS-TALL-RESOLVE"]
 stage    = "steady_state"
@@ -2438,7 +2542,7 @@ severity = "stops_solve"
 surface  = "print"
 docs     = "compact"
 title    = "Exogenous variable has no path"
-message  = "Exogenous variable '{key}' has no path — set a `seq_function` in the YAML."
+message  = "Exogenous variable '{key}' has no path. A model read from a file always has one (a variable without `path:` stays at its steady-state value), so this model was put together in Julia: give the variable a `seq_fn`."
 
 ["HX-TR-EXOG-TERMINAL"]
 stage    = "transition"

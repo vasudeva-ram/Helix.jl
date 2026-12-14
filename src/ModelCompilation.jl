@@ -201,6 +201,10 @@ end
 
 """Record one swallowed symbolic-solve failure. Thread-safe; no-op unless debugging."""
 function _record_symbolic_failure!(site::AbstractString, what::AbstractString, e)
+    # A stop (Ctrl+C, or the server's) is not a symbolic failure. The catches
+    # that call this turn any exception into "no closed form" and go on, so a
+    # Ctrl+C during a long symbolic solve was ignored (found 2026-12-12).
+    _pass_stop(e)
     _SYMBOLIC_DEBUG[] || return nothing
     entry = (site  = String(site),
              what  = String(what),
@@ -465,16 +469,22 @@ end
 # Given an AST `side` that contains `unk` in a power-law form (coeff * unk^p
 # or unk^p), and `other_side` which does NOT contain `unk`, return the
 # inverted expression for `unk`.  Returns nothing if the pattern is not matched.
-function _try_extract_power_form(side, unk::Symbol, other_side)
+function _try_extract_power_form(side, unk::Symbol, other_side; label::AbstractString = "")
     side isa Expr && side.head == :call || return nothing
+    # `x^p = y` with p = 1/n (n a whole number other than ±1) holds only where
+    # y ≥ 0, since `x^p` is not negative: `y^n` at a negative `y` is a root the
+    # inversion invented. The formula carries the switch of `_pow_checked`.
+    inverse(base, p_val) = (inv_p = 1.0 / p_val;
+        (!isinteger(p_val) && isinteger(inv_p)) ?
+            Expr(:call, :_pow_checked, base, inv_p, :__hetstrict__, String(label)) :
+            :(($base) ^ $inv_p))
 
     # Case 1: bare unk^p
     if side.args[1] === :^ && length(side.args) == 3 &&
        side.args[2] === unk && !_sym_in_ast(unk, side.args[3])
         p_val = _eval_const(side.args[3])
         (isnothing(p_val) || p_val == 0.0) && return nothing
-        inv_p = 1.0 / p_val
-        return :(($other_side) ^ $inv_p)
+        return inverse(other_side, p_val)
     end
 
     # Case 2: product where exactly one factor is unk^p, rest are coeff
@@ -492,14 +502,90 @@ function _try_extract_power_form(side, unk::Symbol, other_side)
 
         p_val = _eval_const(uf.args[3])
         (isnothing(p_val) || p_val == 0.0) && return nothing
-        inv_p = 1.0 / p_val
-
         coeff_expr = length(coeff_fac) == 1 ? coeff_fac[1] :
                      Expr(:call, :*, coeff_fac...)
-        return :(($other_side / $coeff_expr) ^ $inv_p)
+        return inverse(:($other_side / $coeff_expr), p_val)
     end
 
     return nothing
+end
+
+# ── An equation left to Newton that has more than one real root ──────────────
+# `λ = (c - τ*h^ω)^(-2)` holds for `c = τ*h^ω + λ^(-1/2)` and for
+# `c = τ*h^ω - λ^(-1/2)`. Both satisfy the equation, so Helix has no ground to
+# prefer one; Newton converges to the one nearer its start, cell by cell
+# (students' final projects, 2026-12-10: negative consumption on part of the
+# grid, "Converged"). The two roots lie on the two sides of the point where the
+# term under the even power is zero. The same form is in every model with CRRA
+# utility, an even γ and a labor choice, where the term is consumption and is
+# positive everywhere; a warning at the build would be printed for all of them
+# (it was, on 12 of the 17 tutorial files, 2026-12-12). So the compile only
+# notes the term, in its log, which the plan cache keeps; the build hands the
+# notes to the steady state (`even_power_terms`), and the accepted steady state
+# is looked at: Helix says so when households sit where the term is negative
+# (HX-SS-AGENT-ROOTS, `_ss_even_power_notice`).
+const _TWO_ROOTS_TAG = "TWO-ROOTS "
+const _TWO_ROOTS_SEP = " ⟂ "
+
+# The bases of the even whole-number powers that hold `unk`.
+function _even_power_bases!(out::Vector{Any}, ex, unk::Symbol)
+    ex isa Expr || return out
+    if ex.head === :call && ex.args[1] === :^ && length(ex.args) == 3 &&
+            _sym_in_ast(unk, ex.args[2])
+        p = _eval_const(ex.args[3])
+        p !== nothing && isinteger(p) && p != 0 && iseven(Int(p)) && push!(out, ex.args[2])
+    end
+    foreach(a -> _even_power_bases!(out, a, unk), ex.args)
+    return out
+end
+_in_even_power(ex, unk::Symbol) = !isempty(_even_power_bases!(Any[], ex, unk))
+
+# Does `unk` appear in `ex` only inside copies of `base`? Only then does the
+# equation depend on `unk` through `base^even` alone, and only then is the
+# point with the sign of `base` reversed a second root. The two-asset
+# adjustment cost, `(a - (1+ra)*a(-1))^2 / ((1+ra)*a(-1) + χ0)` beside
+# `sign(a - (1+ra)*a(-1))`, holds the unknown outside the square as well: a
+# withdrawal (a negative base) is then a different point of the model, not a
+# second root, and no note is written (it was, on 73% of the households of the
+# two-asset model, 2026-12-12).
+function _sym_only_inside(ex, unk::Symbol, base)
+    ex == base && return true
+    ex === unk && return false
+    ex isa Expr || return true
+    return all(a -> _sym_only_inside(a, unk, base), ex.args)
+end
+
+function _note_two_roots!(eqs, unks, param_vals, normalizer, endog_state, env_var)
+    for eq in eqs
+        parts = split(eq, "="; limit = 2)
+        length(parts) == 2 || continue
+        sides = try
+            [_full_param_simplify(normalizer(Meta.parse(strip(String(p))), endog_state, env_var),
+                                  param_vals) for p in parts]
+        catch
+            continue
+        end
+        for u in unks, sd in sides, base in _even_power_bases!(Any[], sd, u)
+            all(x -> _sym_only_inside(x, u, base), sides) || continue
+            _egm_log!(_TWO_ROOTS_TAG * string(base) * _TWO_ROOTS_SEP *
+                      _checked_inverse_label([eq], u))
+        end
+    end
+    return nothing
+end
+
+# The agent block's own names, back in the model file's notation.
+_pretty_egm_names(s) = replace(String(s),
+    r"_egm_E(\w+)"        => s"\1(+1)",
+    r"_egm_(\w+?)_next"   => s"\1",
+    r"_egm_(\w+?)_prev"   => s"\1(-1)")
+
+# What the strict pass reports for a one-sided inverse: the equation as the
+# agent's block solves it (the other equations already substituted), with the
+# block's own names put back into the model file's notation, and the unknown.
+function _checked_inverse_label(eq_strs, unknown)
+    return "`" * join((_pretty_egm_names(e) for e in eq_strs), "`, `") * "`, solved for `" *
+           _pretty_egm_names(unknown) * "`"
 end
 
 # ── Plan dump (debug) ────────────────────────────────────────────────────────
@@ -567,10 +653,11 @@ function _try_power_inversion_impl(eq_str::String,
     lhs_has = _sym_in_ast(unknown_sym, lhs_sub)
     rhs_has = _sym_in_ast(unknown_sym, rhs_sub)
 
+    label = _checked_inverse_label([eq_str], unknown_sym)
     if lhs_has && !rhs_has
-        inv_expr = _try_extract_power_form(lhs_sub, unknown_sym, rhs_sub)
+        inv_expr = _try_extract_power_form(lhs_sub, unknown_sym, rhs_sub; label)
     elseif rhs_has && !lhs_has
-        inv_expr = _try_extract_power_form(rhs_sub, unknown_sym, lhs_sub)
+        inv_expr = _try_extract_power_form(rhs_sub, unknown_sym, lhs_sub; label)
     else
         return nothing
     end
@@ -872,6 +959,10 @@ function _try_symbolic_solve(eq_strs::Vector{String},
                 sol_ast  = Symbolics.toexpr(sol)
                 _has_roots_of(sol_ast) &&
                     error("symbolic_solve returned RootsOf placeholder")
+                sol_ast  = _plain_symbolics_answer(sol_ast; square = :checked,
+                               label = _checked_inverse_label(eq_strs, unknown_syms[i]))
+                sol_ast === nothing &&
+                    error("symbolic_solve returned an answer outside the real numbers")
                 sol_code = local_transform(sol_ast, x_syms, θ_fields)
                 push!(body_exprs, :($(result_syms[i]) = $(sol_code)))
             end
@@ -959,7 +1050,7 @@ function _try_substitution_chain(eq_strs::Vector{String},
             _hro(e::Expr) = (e.head == :call && !isempty(e.args) &&
                               e.args[1] === :roots_of) || any(_hro, e.args)
             _hro(_)        = false
-            hro_sym(x)     = try _hro(Symbolics.toexpr(x)) catch; false end
+            hro_sym(x)     = try _hro(Symbolics.toexpr(x)) catch e; _pass_stop(e); false end
 
             # 1D solve helper: try solve_for then symbolic_solve for a single unknown
             function sym_solve_1d(res, svar)
@@ -968,7 +1059,7 @@ function _try_substitution_chain(eq_strs::Vector{String},
                 try
                     s = Symbolics.solve_for([res], [svar]; simplify = true)
                     length(s) == 1 && !hro_sym(first(s)) && (sol = first(s))
-                catch; end
+                catch e; _pass_stop(e); end
                 _search_log!(:subst_chain, :chain_solve_for, 1, 1,
                              time() - _t1d, sol !== nothing; what = string(svar))
                 if isnothing(sol)
@@ -978,7 +1069,7 @@ function _try_substitution_chain(eq_strs::Vector{String},
                             Symbolics.symbolic_solve(res, svar)
                         end
                         !isempty(s) && !hro_sym(first(s)) && (sol = first(s))
-                    catch; end
+                    catch e; _pass_stop(e); end
                     _search_log!(:subst_chain, :chain_solve_1eq, 1, 1,
                                  time() - _t1d, sol !== nothing; what = string(svar))
                 end
@@ -1065,11 +1156,17 @@ function _try_substitution_chain(eq_strs::Vector{String},
                 # Compile composite function
                 res_syms   = [Symbol("_sol", i) for i in 1:k]
                 body_exprs = Expr[]
-                root_ast   = Symbolics.toexpr(root_sol)
+                root_ast   = _plain_symbolics_answer(Symbolics.toexpr(root_sol); square = :checked,
+                                 label = _checked_inverse_label(eq_strs, unknowns[root_idx]))
+                root_ast === nothing &&
+                    error("the chain's root is an answer outside the real numbers")
                 push!(body_exprs, :($(res_syms[root_idx]) =
                                     $(local_transform(root_ast, x_syms, θ_fields))))
                 for (vi, csol) in chain_final
-                    cast = Symbolics.toexpr(csol)
+                    cast = _plain_symbolics_answer(Symbolics.toexpr(csol); square = :checked,
+                               label = _checked_inverse_label(eq_strs, unknowns[vi]))
+                    cast === nothing &&
+                        error("a step of the chain is an answer outside the real numbers")
                     push!(body_exprs, :($(res_syms[vi]) =
                                         $(local_transform(cast, x_syms, θ_fields))))
                 end
@@ -1080,7 +1177,8 @@ function _try_substitution_chain(eq_strs::Vector{String},
                 end)
                 break
             end
-        catch
+        catch e
+            _pass_stop(e)   # a stop asked during the symbolic work is passed on, not read as "no closed form"
             fn_expr = nothing
         end
         _search_log!(:subst_chain, :chain_body, length(eq_strs), length(unknowns),
@@ -1096,7 +1194,8 @@ function _try_substitution_chain(eq_strs::Vector{String},
     try
         @RuntimeGeneratedFunction(raw)
         return raw
-    catch
+    catch e
+        _pass_stop(e)
         return nothing
     end
 end
@@ -1186,7 +1285,7 @@ function transform_expr(expr, var_indices::Dict{Symbol,Int}, param_names::Set{Sy
         elseif expr in _BUILTIN_SYMS
             return expr   # Julia constant or operator (e.g. π, Inf, true)
         else
-            helix_error(:HX_BUILD_UNKNOWN_SYMBOL; where = :aggregate, sym = expr)
+            helix_error(:HX_BUILD_UNKNOWN_SYMBOL; where = :aggregate, advice = :aggregate, sym = expr)
         end
 
     # Expressions: function calls, operators, etc.
@@ -1517,7 +1616,7 @@ function _transform_het_aux_ast(expr,
             return :(aggs.$expr)
         end
         expr ∈ _BUILTIN_SYMS && return expr
-        helix_error(:HX_BUILD_UNKNOWN_SYMBOL; where = :het_aux, sym = expr)
+        helix_error(:HX_BUILD_UNKNOWN_SYMBOL; where = :het_aux, advice = :het_aux, sym = expr)
     elseif expr isa Number
         return expr
     elseif expr isa Expr && expr.head == :call
@@ -2360,6 +2459,8 @@ function _transform_egm_expr(expr, x_syms::Dict{Symbol,Int}, θ_fields::Dict{Sym
         # Marker for the injected RuntimeScope, threaded into θ as `__scope__`
         # (emitted by `_diff_expr`'s opaque-user-fn branch via `_uf_partial`).
         expr === :__hetscope__ && return :(θ.__scope__)
+        # The switch of the one-sided inverses (`_pow_checked`, EquationAnalysis.jl).
+        expr === :__hetstrict__ && return :(θ.__strict__)
         haskey(x_syms, expr)   && return :(x[$(x_syms[expr])])
         if haskey(θ_fields, expr)
             field = θ_fields[expr]
@@ -2408,8 +2509,10 @@ function _transform_egm_expr(expr, x_syms::Dict{Symbol,Int}, θ_fields::Dict{Sym
         # Element-wise broadcasting for math functions whose arguments may be
         # grid matrices.  f.(x) is Expr(:., f, Expr(:tuple, args...)) in Julia AST.
         elseif !isnothing(f_sym) && f_sym in (:sqrt, :cbrt, :exp, :log, :log2, :log10,
-                                               :abs, :sign, :sin, :cos, :tan,
-                                               :asin, :acos, :atan)
+                                               :log1p, :expm1, :abs, :sign, :min, :max,
+                                               :sin, :cos, :tan, :asin, :acos, :atan,
+                                               :sinh, :cosh, :tanh, :asinh, :acosh, :atanh,
+                                               :_pow_checked)
             return Expr(:., f_sym, Expr(:tuple, new_args...))
         else
             return Expr(:call, f, new_args...)
@@ -2850,6 +2953,8 @@ function _detect_strategy(eq_strs::Vector{String},
             if !isnothing(eval_expr)
                 (resid_expr = nothing, jac_expr = nothing, eval_expr = eval_expr)
             else
+                _note_two_roots!([eq_active[eq_idx]], [unknowns[unk_idx]], param_vals,
+                                 normalizer, endog_state, env_var)
                 fn = scalar_fn_compiler(eq_active[eq_idx], unknowns[unk_idx],
                                         x_syms, θ_fields, endog_state, env_var)
                 (resid_expr = fn.resid_expr, jac_expr = fn.jac_expr, eval_expr = nothing)
@@ -2883,6 +2988,8 @@ function _detect_strategy(eq_strs::Vector{String},
                         eqs, unks, x_syms, θ_fields, endog_state, env_var;
                         normalizer = normalizer, param_vals = param_vals)
                 end
+                isnothing(fn) && _note_two_roots!(eqs, unks, param_vals, normalizer,
+                                                  endog_state, env_var)
                 fn
             else
                 # Coupled block: joint Symbolics → substitution chain → Newton fallback
@@ -2894,6 +3001,8 @@ function _detect_strategy(eq_strs::Vector{String},
                         eqs, unks, x_syms, θ_fields, endog_state, env_var;
                         normalizer = normalizer, param_vals = param_vals)
                 end
+                isnothing(fn) && _note_two_roots!(eqs, unks, param_vals, normalizer,
+                                                  endog_state, env_var)
                 fn
             end
         end

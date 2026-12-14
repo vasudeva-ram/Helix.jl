@@ -77,14 +77,18 @@ above `_PERT_QR_RTOL` solves nothing, and stops the solve with
 HX-TR-PERT-SINGULAR.
 """
 function _checked_backsolve(lu_fact, J::SparseMatrixCSC, ΔF0::Vector{Float64},
-                            qr_ref::Ref{Any}, z::Symbol)
+                            qr_ref::Ref{Any}, z::Symbol;
+                            relres::Union{Nothing, Base.RefValue{Float64}} = nothing)
+    # `relres` keeps the largest relative residual of the steps returned, for
+    # the diagnostics (`linear_solve_residual`).
+    keep(r) = (relres !== nothing && isfinite(r) && (relres[] = max(relres[], r)); nothing)
     nF  = norm(ΔF0)
     rel = Inf
     if lu_fact !== nothing
         try
             dx  = -(lu_fact \ ΔF0)
             rel = _lu_backsolve_relres(lu_fact, J, ΔF0)
-            (isfinite(rel) && rel <= _PERT_BACKSOLVE_RTOL) && return dx
+            (isfinite(rel) && rel <= _PERT_BACKSOLVE_RTOL) && (keep(rel); return dx)
         catch e
             e isa LinearAlgebra.SingularException || rethrow()
         end
@@ -102,6 +106,7 @@ function _checked_backsolve(lu_fact, J::SparseMatrixCSC, ΔF0::Vector{Float64},
     else
         helix_warn(:HX_TR_PERT_SINGULAR_QR; shock = z, relres_qr = _fmt_norm(rel_qr))
     end
+    keep(rel_qr)
     return dx_qr
 end
 
@@ -208,8 +213,11 @@ A `SolvedModel` where:
 - `distributions` — the genuine distribution path from the joint forward
   iteration (so distribution figures work under perturbation; only
   policy-weighted profiles are unavailable).
-- `diagnostics` — `(residual_norms, residual_norm_joint, elapsed,
-  shocked_exogs, n_lu_solves, steady_state_change)`.
+- `diagnostics` — `(residual_norms, residual_norm_joint, linear_solve_residual,
+  elapsed, shocked_exogs, n_lu_solves, steady_state_change)`.
+  `linear_solve_residual` is the accuracy of the solve: the largest relative
+  residual `‖J·dx + ΔF₀‖ / ‖ΔF₀‖` of the linear solves. The two `residual_norm`
+  entries are `‖ΔF₀‖`, the size of the shocks in the equations.
 
 If only one exog is shocked and the two steady states are one, `sequences` and
 `irfs[only_shocked_key]` are computed from the same level pass.
@@ -259,6 +267,7 @@ function solve_perturbation(ss,
 
     lu_fact = _pert_factorize(J)   # `nothing` when J is singular: the QR decides
     qr_ref  = Ref{Any}(nothing)   # sparse QR, built only if a back-solve fails to verify
+    worst_relres = Ref(0.0)       # largest relative residual of the linear solves
     _restore_ss_warmstart!(mod)   # ΔF₀ from the find_ss household state (see _restore_ss_warmstart!)
 
     # SS search vector: levels of search variables, replicated across T-1 periods
@@ -300,7 +309,7 @@ function solve_perturbation(ss,
         _restore_ss_warmstart!(mod)
         ΔF0_i = _shock_jvp(residual_fn, X_search_ss, exog_paths_ss, dZ_i)   # F_Z·dZ
 
-        dx_i = _checked_backsolve(lu_fact, J, ΔF0_i, qr_ref, z_i)  # search-space deviation
+        dx_i = _checked_backsolve(lu_fact, J, ΔF0_i, qr_ref, z_i; relres = worst_relres)  # search-space deviation
 
         # The sequentialized variables: M_U·dU + M_Z·dZ.
         dx_endog_i = has_tr ?
@@ -324,7 +333,7 @@ function solve_perturbation(ss,
     if !same_ss
         _restore_ss_warmstart!(mod)
         ΔF0_ss = Vector{Float64}(residual_fn(X_search_ss, exog_paths_ss))
-        dx_ss  = _checked_backsolve(lu_fact, J, ΔF0_ss, qr_ref, :steady_state)
+        dx_ss  = _checked_backsolve(lu_fact, J, ΔF0_ss, qr_ref, :steady_state; relres = worst_relres)
         if has_tr
             no_shock    = NamedTuple{exog_keys_v}(Tuple(zeros(T1) for _ in exog_keys_v))
             dx_endog_ss = (expand_x_full(X_search_ss, exog_paths_ss, mod, tr, ss_initial, ss_ending) .- X_endog_ss) .+
@@ -385,6 +394,11 @@ function solve_perturbation(ss,
         residual_norms      = NamedTuple{shocked_keys}(
             Tuple(per_shock_resnorms[k] for k in shocked_keys)),
         residual_norm_joint = joint_resnorm,
+        # The accuracy of the solve: the largest ‖J·dx + ΔF₀‖ / ‖ΔF₀‖ over the
+        # linear solves (one for each shock, and one for the change of steady
+        # state). `residual_norms` and `residual_norm_joint` are ‖ΔF₀‖, the
+        # size of the shocks in the equations, and say nothing of accuracy.
+        linear_solve_residual = worst_relres[],
         elapsed             = elapsed,
         shocked_exogs       = shocked_keys,
         n_lu_solves         = length(shocked_keys) + (same_ss ? 0 : 1),

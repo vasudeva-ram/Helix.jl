@@ -458,11 +458,16 @@ run_test(tags...) = isempty(intersect(EXCLUDED_TAGS, tags))
     # ranges of the built-ins.
     include("chunk2_refusals.jl")
     include("check_model.jl")
+    # Step A2, part 2 (2026-12-12): the messages reworded for the students' faults.
+    include("a2_messages.jl")
 
     # LAUNCH.md v4 chunk 1 (2026-11-30): the one flow of a search (the monitor,
     # the chain "the chosen method, then LM, then stop"), ENGINE's row crossing.
     include("chunk1_search_flow.jl")
     include("chunk1_reciprocal_isolation.jl")
+    include("a2_symbolics_functions.jl")
+    include("a2_agent_aggregate_shift.jl")
+    include("a2_steady_state_checks.jl")
 
     # Multi-het-block schema (WS-B Phase A): plural-only heterogeneous_blocks
     # list, block classification (gridded/gridless), v1.0 guards,

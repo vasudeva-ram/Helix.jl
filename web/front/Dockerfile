@@ -41,6 +41,8 @@ COPY web/front/lib/ lib/
 # and the tutorials' model files (catalog.mjs knows them by name).
 COPY src/message_registry.toml /helix/src/message_registry.toml
 COPY tutorials/ /helix/tutorials/
+# The version of Helix, for /api/health (server.mjs).
+COPY Project.toml /helix/Project.toml
 COPY --from=site /helix/web/frontend/dist /helix/web/frontend/dist
 USER node
 EXPOSE 8080

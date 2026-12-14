@@ -1181,8 +1181,8 @@ Fields:
 - `model::SequenceModel`: the underlying model (grid, parameters, equations).
 - `diagnostics::NamedTuple`: solver-specific metadata.
     - Perfect foresight: `(converged, n_iterations, final_residual)`.
-    - Perturbation: `(residual_norms, residual_norm_joint, elapsed,
-      shocked_exogs, n_lu_solves, steady_state_change)`.
+    - Perturbation: `(residual_norms, residual_norm_joint, linear_solve_residual,
+      elapsed, shocked_exogs, n_lu_solves, steady_state_change)`.
 - `method::Symbol`: the method that solved the model, `:perturbation` or
   `:perfect_foresight`. Set by the solve; `save_results` records it. Until
   2026-12-07 the method was inferred from the shape of `irfs`, and a

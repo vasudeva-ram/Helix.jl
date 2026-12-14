@@ -63,18 +63,84 @@ Base.showerror(io::IO, ::SolveCancelled) = print(io, "SolveCancelled: the solve 
 
 const SOLVE_CANCEL = ScopedValue{Union{Nothing, Base.RefValue{Bool}}}(nothing)
 
-"Throw `SolveCancelled` if the current solve has been asked to stop; otherwise a no-op."
+# Ctrl+C that landed in another task. Julia throws the InterruptException into
+# whichever task runs on the main thread when the signal arrives. While the
+# solve's own task waits (for the lock of the transition reduction, which a
+# background worker builds during the steady-state search), that is the worker
+# or the ticker of the live line; their `catch` took the exception and the
+# solve went on to its end (found 2026-12-12 on a student's model). Such a task
+# now notes the interrupt here, and the solve's task throws it at its next stop
+# point. `_stop_on_interrupt` clears the note when a call begins.
+const _USER_INTERRUPT = Threads.Atomic{Bool}(false)
+
+"In a background task's `catch`: note a Ctrl+C for the solve's own task. True if `e` was one."
+function _note_interrupt!(e)
+    _is_interrupt(e) || return false
+    _USER_INTERRUPT[] = true
+    return true
+end
+
+"Throw `SolveCancelled` if the current solve has been asked to stop, or `InterruptException` if a Ctrl+C was noted by a background task; otherwise a no-op."
 @inline function _cancel_check!()
     c = SOLVE_CANCEL[]
     (c !== nothing && c[]) && throw(SolveCancelled())
+    if _USER_INTERRUPT[]
+        _USER_INTERRUPT[] = false
+        throw(InterruptException())
+    end
     return nothing
 end
 
-"Is `e` a `SolveCancelled`, possibly wrapped by a task or composite exception?"
-_is_cancelled(e) = e isa SolveCancelled ||
+# Ctrl+C in the REPL counts as a stop too (2026-12-12). Until then an
+# `InterruptException` that arrived inside a residual evaluation was taken for
+# a bad trial point: the point got the 1e6 penalty, Newton reported a singular
+# Jacobian, the search went on with Levenberg–Marquardt and the solve returned
+# "not converged" in place of stopping.
+"Is `e` a `SolveCancelled` or an `InterruptException`, possibly wrapped by a task or composite exception?"
+_is_cancelled(e) = e isa SolveCancelled || e isa InterruptException ||
     (e isa TaskFailedException && _is_cancelled(e.task.result)) ||
     (e isa CompositeException && any(_is_cancelled, e.exceptions)) ||
     (e isa LoadError && _is_cancelled(e.error))
+
+# Ctrl+C at the entry functions (`build_model`, `solve_model`, and the three
+# steps `get_steady_state`, `get_jacobian`, `solve_transition`): the call ends
+# with the one line of HX-RUN-STOPPED and returns `nothing`, in place of
+# Julia's `InterruptException` with its stack trace (Vasudeva, 2026-12-12). A
+# stop asked by the server (`SolveCancelled`) is not caught here: the runner
+# of the job takes it.
+# For a `catch` that turns any exception into a fallback: a stop goes through.
+# The stop may not be the exception caught. SymbolicUtils catches every error
+# inside a rewrite rule and throws its own `RuleRewriteError` in its place, so
+# a Ctrl+C during `Symbolics.symbolic_solve` arrived here as a failed rule and
+# was read as "no closed form" (found 2026-12-12 on a student's model, with a
+# stack taken while Ctrl+C was ignored). The exception it replaced is still in
+# the task's chain of exceptions, which is searched too. Call it only from
+# inside a `catch`.
+function _pass_stop(e)
+    _is_cancelled(e) && throw(e)
+    for c in current_exceptions(; backtrace = false)
+        _is_cancelled(c.exception) && throw(c.exception)
+    end
+    return nothing
+end
+
+_is_interrupt(e) = e isa InterruptException ||
+    (e isa TaskFailedException && _is_interrupt(e.task.result)) ||
+    (e isa CompositeException && any(_is_interrupt, e.exceptions)) ||
+    (e isa LoadError && _is_interrupt(e.error))
+
+function _stop_on_interrupt(f)
+    _USER_INTERRUPT[] = false
+    try
+        return f()
+    catch e
+        _is_interrupt(e) || rethrow()
+        _USER_INTERRUPT[] = false
+        _flow_quiet() || println()      # off the line the search was writing
+        helix_print(:HX_RUN_STOPPED)
+        return nothing
+    end
+end
 
 # ── Hosted solves (2026-10-02) ───────────────────────────────────────────────
 # A server that solves model files sent to it from outside (the hosted site)
@@ -468,15 +534,20 @@ end
 # The ticker: redraws the TTY live line every second; exits when the phase
 # closes (generation bump). It prints no rows and emits no events.
 function _hb_ticker(hb::SearchHeartbeat, mygen::Int)
-    while true
-        sleep(_HEARTBEAT_SECONDS)
-        done = lock(hb.lock) do
-            hb.gen == mygen || return true
-            _hb_draw!(hb)
-            false
+    try
+        while true
+            sleep(_HEARTBEAT_SECONDS)
+            done = lock(hb.lock) do
+                hb.gen == mygen || return true
+                _hb_draw!(hb)
+                false
+            end
+            done && return nothing
         end
-        done && return nothing
+    catch e
+        _note_interrupt!(e) || rethrow()   # a Ctrl+C that landed here is the solve's
     end
+    return nothing
 end
 
 # A check row when one is due (`:check` mode); with hb.lock held.
@@ -1197,15 +1268,20 @@ function _tr_hb_draw!(hb::TransitionHeartbeat)
 end
 
 function _tr_hb_ticker(hb::TransitionHeartbeat, mygen::Int)
-    while true
-        sleep(_HEARTBEAT_SECONDS)
-        done = lock(hb.lock) do
-            hb.gen == mygen || return true
-            hb.iter > 0 && _tr_hb_draw!(hb)
-            false
+    try
+        while true
+            sleep(_HEARTBEAT_SECONDS)
+            done = lock(hb.lock) do
+                hb.gen == mygen || return true
+                hb.iter > 0 && _tr_hb_draw!(hb)
+                false
+            end
+            done && return nothing
         end
-        done && return nothing
+    catch e
+        _note_interrupt!(e) || rethrow()   # a Ctrl+C that landed here is the solve's
     end
+    return nothing
 end
 
 "New outer iteration `i`, starting at ‖f‖ = `nrm`: start its live line and clock."

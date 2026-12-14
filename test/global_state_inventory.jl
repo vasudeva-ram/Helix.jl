@@ -86,6 +86,8 @@ const _GLOBAL_STATE = Dict{Symbol,NamedTuple}(
     :_EXPR_SKIP_KEYS      => _gs(:constant, "model-file subtrees never evaluated"),
     :_BUILD_PHASE_LABEL   => _gs(:constant, "ReductionExperiments phase labels"),
     :_BUILTIN_SYMS        => _gs(:constant, "symbols never treated as model names"),
+    :_SYMBOLICS_PLAIN_NAME => _gs(:constant, "the plain names of the functions Symbolics writes in an answer"),
+    :_SYMBOLICS_KEPT_FNS   => _gs(:constant, "functions of Symbolics an answer may keep"),
     :_QR_DOMAIN_FNS       => _gs(:constant, "domain-sensitive functions (reducer)"),
     :_QR_TRANSC_FNS       => _gs(:constant, "transcendental functions (reducer)"),
     :_SHIFT_OP_HEADS      => _gs(:constant, "lag/lead operator heads (parser)"),
@@ -161,6 +163,7 @@ const _GLOBAL_STATE = Dict{Symbol,NamedTuple}(
     :_CHECK_SINK      => _gs(:scoped, "a check of the model file is listening for the message"),
     :SOLVE_CANCEL     => _gs(:scoped, "a run's stop flag"),
     :_EGM_LOG_SINK    => _gs(:scoped, "per-branch EGM strategy-log buffer"),
+    :_HET_STRICT      => _gs(:scoped, "the log of the one-sided inverses, set for the one pass at the accepted steady state"),
     :_SEARCH_CTX      => _gs(:scoped, "P0 trace labels (branch, stage)"),
     :_STAGE_REF_ENV   => _gs(:scoped, "stage reference environment (EGM compile)"),
     :_SEARCH_STATE    => _gs(:scoped, "a steady-state search's ε_vfi request and KKT notices"),
@@ -200,6 +203,7 @@ const _GLOBAL_STATE = Dict{Symbol,NamedTuple}(
     :_TR_HB_ACTIVE       => _gs(:per_run, "active transition heartbeat (3b)"),
     :_STAGE_EVENTS       => _gs(:per_run, "stage times of the current run (3b)"),
     :_JAC_COMPILE_SECONDS => _gs(:per_run, "Jacobian compile seconds shown (3b)"),
+    :_USER_INTERRUPT     => _gs(:per_run, "a Ctrl+C that landed in a background task; cleared when an entry call begins (3b)"),
     :_OPEN_PRELINE       => _gs(:per_run, "open pre-line on the screen (3b)"),
     :_ENTRY_PRELINE_T0   => _gs(:per_run, "entry pre-line start time (3b)"),
     :_FD_PRELINE_T0      => _gs(:per_run, "FD pre-line start time (3b)"),
@@ -235,7 +239,7 @@ const _GLOBAL_STATE = Dict{Symbol,NamedTuple}(
 const _PENDING_MIGRATION = Set{Symbol}([
     :_FEED_MAXLOG_COUNTS, :_FLOW_LOG_PATH, :_FLOW_LOG_LAST, :_LOG_PENDING_BUILD,
     :_LOG_SUSPENDED, :_SS_HB_ACTIVE, :_TR_HB_ACTIVE, :_STAGE_EVENTS,
-    :_JAC_COMPILE_SECONDS, :_OPEN_PRELINE, :_ENTRY_PRELINE_T0, :_FD_PRELINE_T0,
+    :_JAC_COMPILE_SECONDS, :_USER_INTERRUPT, :_OPEN_PRELINE, :_ENTRY_PRELINE_T0, :_FD_PRELINE_T0,
     :_LAST_MODEL_SETUP_SECONDS, :_LAST_HET_BRANCHES, :_egm_strategy_log,
     :_STAGE_COMPILE_T0, :_SETUP_TIMES, :_RUN_TIMES,
     # :shared without a lock (writes are not yet guarded):

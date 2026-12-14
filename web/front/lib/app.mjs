@@ -128,7 +128,7 @@ function clientAddress(req) {
   return (typeof fwd === 'string' && fwd.split(',')[0].trim()) || req.socket.remoteAddress || ''
 }
 
-export function createApp({ sessions, backend, queue, registry, distDir, maxRequestBytes = 256 * 1024, password = '',
+export function createApp({ sessions, backend, queue, registry, distDir, helixVersion = null, maxRequestBytes = 256 * 1024, password = '',
                             logHeaders = false, moveAfter = 30_000, log = () => {},
                             workerPerSolve = true, hold = 5 * 60_000, holdAfterSolve = 0,
                             stopGrace = 30_000, stopPoll = 1_000 }) {
@@ -510,6 +510,9 @@ export function createApp({ sessions, backend, queue, registry, distDir, maxRequ
       // downloads of a loadable one allowed.
       return sendJson(res, 200, {
         status: 'ok', mode: 'hosted', solver: 'ready', backend: backend.name, front: sessions.status(),
+        // The version of Helix of this deploy (Project.toml), shown beside the
+        // wordmark as on a user's own computer; null when the file is not there.
+        helix_version: helixVersion,
         queue: queue.length, hosts: backend.summary?.() ?? null,
         capabilities: { function_files: false, load_own_steady_states: false, download_steady_states: true },
       })

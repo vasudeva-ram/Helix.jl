@@ -32,6 +32,7 @@
 //                             default 1 (a worker per solve)
 
 import http from 'node:http'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadRegistry } from './lib/registry.mjs'
@@ -50,6 +51,16 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
 
 const backend = hostAgents({ url: env.HELIX_AGENT_URL ?? 'http://127.0.0.1:2050', secret: env.HELIX_HOST_SECRET ?? '', log })
 await backend.refresh(true)      // the agents, and the sessions they hold (a restart)
+
+// The version of Helix that this deploy runs, from the package's Project.toml
+// (the image of the workers is built from the same commit). /api/health gives
+// it to the site, which shows it beside the wordmark.
+function helixVersion() {
+  try {
+    const m = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(path.join(ROOT, 'Project.toml'), 'utf8'))
+    return m ? m[1] : null
+  } catch { return null }
+}
 
 const catalog = loadCatalog({ root: ROOT, tutorialsFile: path.join(HERE, 'tutorials.json') })
 
@@ -76,6 +87,7 @@ const app = createApp({
   sessions, backend, queue, log,
   registry: loadRegistry(path.join(ROOT, 'src', 'message_registry.toml')),
   distDir: path.join(ROOT, 'web', 'frontend', 'dist'),
+  helixVersion: helixVersion(),
   maxRequestBytes: int('HELIX_MAX_REQUEST_BYTES', 256 * 1024),
   password: env.HELIX_FRONT_PASSWORD ?? '',
   logHeaders: Boolean(env.HELIX_FRONT_LOG_HEADERS),

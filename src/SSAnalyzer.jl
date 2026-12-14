@@ -546,7 +546,8 @@ function _ast_to_sym(ast, sv::Dict{Symbol, Any},
             return reduce(fn, args)                 # fold variadic +/* pairwise
         end
         return fn(args...)
-    catch
+    catch e
+        _pass_stop(e)
         return nothing
     end
 end
@@ -697,6 +698,10 @@ function _try_extract_rhs_sym_impl(lhs::AbstractString, rhs::AbstractString, var
     (sols === nothing || isempty(sols) || length(sols) != 1) && return nothing
 
     sol_expr = try Symbolics.toexpr(only(sols)) catch; return nothing end
+    # Symbolics' own functions (`slog`, `square`, …) as plain ones; an answer
+    # outside the real numbers is not an isolation (EquationAnalysis.jl).
+    sol_expr = _plain_symbolics_answer(sol_expr)
+    sol_expr === nothing && return nothing
     sol_str  = string(sol_expr)
 
     # Not a closed form (2026-12-01): `symbolic_solve` can return one "solution"
@@ -859,7 +864,8 @@ function _is_residual_trivial(residual)::Bool
     # rejects in microseconds.
     free_vars = try
         collect(Symbolics.get_variables(residual))
-    catch
+    catch e
+        _pass_stop(e)
         Any[]
     end
     if !isempty(free_vars)
@@ -868,7 +874,8 @@ function _is_residual_trivial(residual)::Bool
             subs = Dict(v => 0.5 + 0.5 * rand() for v in free_vars)
             val = try
                 Symbolics.value(Symbolics.substitute(residual, subs))
-            catch
+            catch e
+                _pass_stop(e)
                 probe_ok = false; break
             end
             if !(val isa Number)
@@ -886,13 +893,15 @@ function _is_residual_trivial(residual)::Bool
     # which is conservative/correct), never a false positive.
     simplified = try
         Symbolics.simplify(residual)
-    catch
+    catch e
+        _pass_stop(e)
         return false
     end
     simplified isa Number && return iszero(simplified)
     return try
         Symbolics.isequal(simplified, 0)
-    catch
+    catch e
+        _pass_stop(e)
         false
     end
 end
@@ -915,6 +924,8 @@ end
 # Convert a Symbolics RHS expression (from MTK observed) back to our string notation.
 function _sym_to_str(sym_expr, back_map::Dict{Symbol, Tuple{Symbol, Int}}) :: Union{String, Nothing}
     julia_expr = try Symbolics.toexpr(sym_expr) catch; return nothing end
+    julia_expr = _plain_symbolics_answer(julia_expr)
+    julia_expr === nothing && return nothing
     raw_str    = string(julia_expr)
     # Translate user-function proxies back to the user's name. MTK serializes the
     # registered operation as `<Mod>.var"#ufproxy_f"()` (a callable wrapper) applied
@@ -1140,6 +1151,33 @@ end
 
 _mtk_zero_incidence_to_log(f) =
     Logging.with_logger(f, _MTKZeroIncidenceLogger(Logging.current_logger()))
+
+
+# "3", "3 and 12", "3, 12 and 24".
+function _and_list(xs)
+    strs = string.(xs)
+    length(strs) <= 1 && return join(strs)
+    return join(strs[1:end-1], ", ") * " and " * strs[end]
+end
+
+# What HX-SS-REDUCE-FALLBACK says of the error that stopped the reduction. For a
+# system that ModelingToolkit finds unbalanced, only its two counts: its error
+# also lists "potential extra" variables or equations, a guess by its own
+# account ("a best-effort heuristic"), and a user who met `C` there looked for
+# the fault in `C` when the missing pin was inflation. Every other error is
+# printed as it is.
+function _reduce_fallback_reason(err)
+    if err isa ModelingToolkit.ExtraVariablesSystemException ||
+       err isa ModelingToolkit.ExtraEquationsSystemException
+        m = match(r"There are (\d+) highest order derivative variables and (\d+) equations", err.msg)
+        m === nothing ||
+            return "ModelingToolkit counts $(m[1]) unknowns and $(m[2]) equations"
+        return err isa ModelingToolkit.ExtraVariablesSystemException ?
+            "ModelingToolkit counts more unknowns than equations" :
+            "ModelingToolkit counts more equations than unknowns"
+    end
+    return sprint(showerror, err)
+end
 
 
 # MTK is not safe to enter concurrently. `_mtk_compile_stage` calls this once per
@@ -1539,8 +1577,9 @@ function _mtk_structural_analysis_impl(
             keep             = [r for r in 1:n_e if r ∉ dropset]
             mtk_eqs          = mtk_eqs[keep]
             mtk_eq_origin    = mtk_eq_origin[keep]
-            helix_info(:HX_SS_TALL_DROP; n = length(dropped_is),
-                       list = dropped_is, kept = length(mtk_eqs), unk = n_u)
+            num = length(dropped_is) == 1 ? :one : :many
+            helix_info(:HX_SS_TALL_DROP; eq = num, be = num, them = num, hold = num,
+                       list = _and_list(dropped_is), kept = length(mtk_eqs), unk = n_u)
         end
     end
 
@@ -1566,7 +1605,8 @@ function _mtk_structural_analysis_impl(
             ModelingToolkit.structural_simplify(sys)
         end
     catch err
-        helix_warn(:HX_SS_REDUCE_FALLBACK; err = sprint(showerror, err))
+        _pass_stop(err)
+        helix_warn(:HX_SS_REDUCE_FALLBACK; err = _reduce_fallback_reason(err))
         genuine_vars       = [k for k in mtk_unknowns if k ∉ sigma_var_set]
         genuine_eq_indices = sort(vcat(sigma_idxs, convertible_idxs))
         return (genuine_vars       = genuine_vars,
@@ -1734,7 +1774,8 @@ function _mtk_structural_analysis_impl(
                 residual = eq.lhs - eq.rhs
                 subbed = try
                     Symbolics.substitute(residual, resolved_subs)
-                catch
+                catch e
+                    _pass_stop(e)
                     continue   # keep as residual if substitution fails
                 end
                 if _is_residual_trivial(subbed)

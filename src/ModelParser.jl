@@ -147,6 +147,43 @@ function _julia_chars(d::AbstractDict)
 end
 _julia_chars(x) = x
 
+# ── Reading the file as YAML ─────────────────────────────────────────────────
+# A file that breaks a rule of YAML itself (two keys on one line, a tab, a
+# quotation mark left open) stopped with YAML.jl's own error, in the reader's
+# terms ("expected <block end>, but found YAML.ScalarToken"). It is now a
+# message of Helix that gives the line (HX-PARSE-YAML-SYNTAX); the reader's
+# description goes to the log. YAML.jl counts lines from 1 and columns from 0.
+function _yaml_syntax_error(e)
+    mark = something(e.problem_mark, e.context_mark, Some(nothing))
+    _log_line("YAML reader: " * sprint(show, e))
+    mark === nothing && helix_error(:HX_PARSE_YAML_SYNTAX; at = :unknown)
+    helix_error(:HX_PARSE_YAML_SYNTAX; at = :known,
+                line = Int(mark.line), col = Int(mark.column) + 1)
+end
+
+_is_yaml_syntax_error(e) = e isa YAML.ParserError || e isa YAML.ScannerError
+
+"`YAML.load_file`, with a syntax error reported as HX-PARSE-YAML-SYNTAX."
+function _yaml_load_file(path::AbstractString)
+    try
+        return YAML.load_file(path)
+    catch e
+        _is_yaml_syntax_error(e) || rethrow()
+        _yaml_syntax_error(e)
+    end
+end
+
+"`YAML.load` of a text, with a syntax error reported as HX-PARSE-YAML-SYNTAX."
+function _yaml_load(text::AbstractString)
+    try
+        return YAML.load(text)
+    catch e
+        _is_yaml_syntax_error(e) || rethrow()
+        _yaml_syntax_error(e)
+    end
+end
+
+
 """
     build_model_from_yaml(file_path::String; skip_compilation = false,
                           internal_layout = false) -> ModelSpec
@@ -227,7 +264,7 @@ function build_model_from_yaml(file_path::String; skip_compilation::Bool = false
     # (src/AgentsSchema.jl).
     # Look-alike characters are mapped to Julia's first (`_julia_chars`), so the
     # record and the model use the same names.
-    raw  = _julia_chars(YAML.load_file(file_path))
+    raw  = _julia_chars(_yaml_load_file(file_path))
     # A model file has `agents:` (Vasudeva, 2026-12-02: the earlier layout,
     # which is the parser's internal form, is closed to users). A file written
     # in the internal form is read only for Helix's own use: the embedded
@@ -978,6 +1015,9 @@ function _build_model_from_yaml(yaml, dir::AbstractString, ns::ModelNamespace;
     # ── EGM function: compiled from the YAML symbolic blocks ──────────────────
     # RA models skip this entirely — no household block, no value function.
     hh_agg_inputs = Symbol[]   # populated in the HA branch below
+    # The terms under an even power in the equations the agent's block solves
+    # by Newton (term, equation), noted by the compile (`_note_two_roots!`).
+    even_power_terms = Tuple{String,String}[]
     inner_value_fn, reset_egm_warmstart!, snapshot_egm_warmstart,
         restore_egm_warmstart!, env_var_keys, initial_value_fn = if is_rank_model
         nothing, () -> nothing, () -> nothing, (_s) -> nothing, (), nothing
@@ -1025,6 +1065,16 @@ function _build_model_from_yaml(yaml, dir::AbstractString, ns::ModelNamespace;
                 # the log keeps the only race detector's output.
                 for line in _egm_strategy_log[]
                     _log_line("[egm-strategy] " * line)
+                end
+                # The terms under an even power in the equations left to Newton
+                # (`_note_two_roots!`, ModelCompilation.jl), for the look at the
+                # accepted steady state.
+                for l in _egm_strategy_log[]
+                    occursin(_TWO_ROOTS_TAG, l) || continue
+                    note = split(String(last(split(l, _TWO_ROOTS_TAG; limit = 2))), _TWO_ROOTS_SEP; limit = 2)
+                    length(note) == 2 || continue
+                    t = (String(note[1]), String(note[2]))
+                    t in even_power_terms || push!(even_power_terms, t)
                 end
                 _egm_strategy_log[] = String[]
                 (compiled_egm.value_fn, compiled_egm.reset_warmstart!,
@@ -1217,6 +1267,7 @@ function _build_model_from_yaml(yaml, dir::AbstractString, ns::ModelNamespace;
         # consumer that evaluates the model off the steady state (get_jacobian,
         # solve_perturbation, NewtonRaphsonHANK). See `_restore_ss_warmstart!`.
         ss_warmstart            = Ref{Any}(nothing),
+        even_power_terms        = even_power_terms,
         env_var_keys         = env_var_keys,
         # Cold-start marginal values for the SS search (branching-path household
         # blocks: "keep holdings, consume income"); `nothing` → V ≡ 1.
@@ -3571,10 +3622,61 @@ function parse_heterogeneous_block(het_block_yaml::Dict, heterogeneity::NamedTup
     _reject_endog_state_leads(focs, eq_constraints, comp_constraints,
                                 String[c for (_, c) in env_conds], endog_state_syms)
 
+    # A lag or lead of a variable from outside the agent (an aggregate) was read
+    # as the current period, without a message (students' final projects,
+    # 2026-12-09). Refused until the agent's block carries the shift (Vasudeva,
+    # 2026-12-11).
+    _reject_aggregate_shifts(
+        vcat(focs, String[s for (s, _) in eq_constraints],
+             String[s for (s, _, _) in comp_constraints],
+             String[c for (_, c) in env_conds], String[e for (_, e) in definitions]),
+        Set{Symbol}(vcat(endog_state_syms, exog_state_syms, policy_vars,
+                         Symbol[v for (v, _) in env_conds],
+                         Symbol[m for (_, m) in eq_constraints],
+                         Symbol[m for (_, m, _) in comp_constraints],
+                         Symbol[v for (v, _) in definitions])),
+        String(get(het_block_yaml, "agent_name", "Household")))
+
     return ParsedHetBlock(env_var, endog_state, exog_state_syms,
                           policy_vars, endog_policy_var,
                           eq_constraints, comp_constraints, focs, env_cond,
                           endog_states, endog_policy_vars, env_conds, definitions)
+end
+
+
+"""
+    _reject_aggregate_shifts(eq_strs, own, agent) -> Nothing
+
+Walks the equations of an agent on a grid and stops (HX-PARSE-AGENT-AGG-SHIFT)
+at the first lag or lead `X(±k)` of a name that is not the agent's own (`own`:
+its states, policies, multipliers, envelope variables and defined variables).
+Such a name is an aggregate variable, which the agent's block reads at the
+current period only; the shift was dropped without a message before. The
+agent's own names have their own rules (`a(-1)`, `Va(+1)`, HX-PARSE-ESV-LEAD).
+"""
+function _reject_aggregate_shifts(eq_strs::Vector{String}, own::Set{Symbol},
+                                    agent::AbstractString)
+    function walk(expr, eq_str)
+        expr isa Expr || return
+        if expr.head == :call && length(expr.args) == 2 &&
+                expr.args[1] isa Symbol && expr.args[2] isa Integer &&
+                expr.args[2] != 0 && !(expr.args[1] in own)
+            k = expr.args[2]; s = expr.args[1]
+            helix_error(:HX_PARSE_AGENT_AGG_SHIFT; eq = eq_str, b = agent, s,
+                        ref  = k > 0 ? "$(s)(+$(k))" : "$(s)($(k))",
+                        kind = k > 0 ? :lead : :lag,
+                        aux  = string(s, k > 0 ? "F" : "L"))
+        end
+        foreach(a -> walk(a, eq_str), expr.args)
+    end
+    for eq_str in eq_strs
+        isempty(eq_str) && continue
+        for part in split(eq_str, r"<=|>=|="; limit = 2)
+            ast = try Meta.parse(strip(String(part))) catch; continue end
+            walk(ast, eq_str)
+        end
+    end
+    return nothing
 end
 
 
