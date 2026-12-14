@@ -56,7 +56,7 @@ COPY src/message_registry.toml src/message_registry.toml
 RUN cd web/frontend && npm run build
 
 # ── Julia and the packages (Project.toml, Manifest.toml) ─────────────────────
-FROM julia:1.12.6-bookworm AS packages
+FROM julia:1.12.7-bookworm AS packages
 
 # curl for the health check; an unprivileged user that owns the install. The
 # server writes only to its depot, Helix's household-plan cache
