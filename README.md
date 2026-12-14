@@ -66,6 +66,10 @@ Helix.serve()
 ```
 
 This opens the website in the browser, served by the installed copy of Helix.
+The installed copy of Helix carries the same tutorials, the same reference
+for the model file and the same installation page as
+https://www.helixmacro.org. The documentation can therefore be read on your
+own computer, also when the website cannot be reached.
 
 ## The tutorials
 
