@@ -73,7 +73,7 @@
 
     @testset "2D toy solves to the analytic per-joint-type SS" begin
         spec = build_model(joinpath(@__DIR__, "GridlessFirmToy2D.yaml"))
-        ssi  = get_steady_state(spec).ss_initial
+        ssi  = get_steady_state(spec).initial
         α, δ, R = 0.3, 0.1, 1.05
         A  = Dict("lo" => 1.0, "hi" => 1.2)
         χ  = Dict("a" => 1.0, "b" => 1.1)

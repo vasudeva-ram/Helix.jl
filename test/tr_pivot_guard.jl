@@ -53,7 +53,7 @@ import Helix: build_model_from_yaml, build_transition_reduction, get_steady_stat
         @test maximum(abs, nonzeros(J)) < 1e3
         # the guard leaves nothing degenerate at the solved steady state
         tr2 = build_transition_reduction(spec)
-        vals = Dict{Symbol,Float64}(k => Float64(v) for (k, v) in pairs(ss.ss_ending.vars) if v isa Real)
+        vals = Dict{Symbol,Float64}(k => Float64(v) for (k, v) in pairs(ss.ending.vars) if v isa Real)
         for (k, v) in pairs(ss.model.params)
             v isa Real && !haskey(vals, k) && (vals[k] = Float64(v))
         end

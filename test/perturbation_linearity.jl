@@ -39,8 +39,8 @@ function _pl_irfs(path::String)
     sm = redirect_stdout(devnull) do
         Helix.solve_model(build_model_from_yaml(path))
     end
-    z = only(keys(sm.irfs))
-    return sm.irfs[z]
+    z = only(keys(sm.irfs_by_shock))
+    return sm.irfs_by_shock[z]
 end
 
 # `edits` apply to all three runs: RBC solves its steady state to 1e-12, since

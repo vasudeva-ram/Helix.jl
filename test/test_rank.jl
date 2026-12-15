@@ -30,7 +30,7 @@ end
 @testset "RANK — SS solves to Y=π=0, i=r_n" begin
     spec = build_model(NK_RANK_YAML)
     ssr  = get_steady_state(spec)
-    ssi  = ssr.ss_initial
+    ssi  = ssr.initial
     r_n  = 1 / spec.known_params.β - 1
     @test isapprox(ssi.vars.Y, 0.0; atol = 1e-8)
     @test isapprox(ssi.vars.π, 0.0; atol = 1e-8)

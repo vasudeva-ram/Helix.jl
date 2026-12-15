@@ -10,7 +10,8 @@ standfirst: What a solve returns, how to read it, and how to save it and load it
 | Field | What it holds |
 |---|---|
 | `sequences` | the path of every aggregate variable, in levels, for periods 1 to $T-1$ |
-| `irfs` | the same paths, as deviations from a steady state (see below) |
+| `irfs` | the same paths, as deviations from the initial steady state |
+| `irfs_by_shock` | after a perturbation solve, the response to each shock (see below) |
 | `steady_states` | the initial and ending steady states |
 | `policies` | the household policies, period by period |
 | `distributions` | the distribution of households, period by period |
@@ -42,26 +43,49 @@ For example, `\pi` followed by Tab gives `π`.
 
 ### `irfs`
 
-The paths as deviations from a steady state.
-Their shape depends on the solution method:
+The impulse responses: the path of every variable, as its deviation from the **initial** steady state.
+For example, `solved.irfs.Y` is the same as `solved.sequences.Y .- solved.steady_states.initial.vars.Y`.
+The shape is the same under both solution methods.
+After a perturbation solve with several shocks, `irfs` holds the joint response to all of them.
+When the ending steady state differs from the initial one, a response does not return to zero: it ends at the difference between the two steady states.
 
-- **Perturbation:** one set of deviations for each shocked exogenous variable, measured from the **ending** steady state.
-  For example, `solved.irfs.ε_m.Y` is the response of output to the shock `ε_m` alone.
-- **Perfect foresight:** one path of deviations for each variable, measured from the **initial** steady state.
-  For example, `solved.irfs.Y`.
+### `irfs_by_shock`
 
-Here, a shock is an exogenous variable whose path moves away from its ending steady-state value.
-In a permanent change where the exogenous paths jump to their new values at once, there are no such shocks.
-Under perturbation, `irfs` is then empty.
-`sequences` always holds the full path.
+After a perturbation solve, the response to each shock on its own.
+A shock is an exogenous variable whose path differs from its initial steady-state value in some period.
+It does not matter whether the variable returns to that value or settles at a new one.
+For example, `solved.irfs_by_shock.ε_m.Y` is the response of output to the shock `ε_m`.
+Each response has the same shape as `irfs`, and it is also a deviation from the initial steady state.
+
+- With one shock, its response is the same as `irfs`.
+- With several shocks and one steady state, the responses add up to `irfs`.
+- With several shocks and two different steady states, the responses do not add up to `irfs`.
+  The response to a shock is then the path on which that variable follows its own path, while every other exogenous variable is at its ending value from the first period.
+  Each response therefore contains the whole move from the initial steady state to the ending one.
+
+After a perfect-foresight solve, `irfs_by_shock` is empty, because a nonlinear path is not a sum of responses.
 
 ### `steady_states`
 
 `steady_states.initial` and `steady_states.ending`.
-Each has `vars`, the values of the variables, and `state`.
-`state` is the steady state in full: the policies of the heterogeneous agent, its transition matrix `Λ` and its distribution `D`.
+Each is a steady state, with these fields:
+
+| Field | What it holds |
+|---|---|
+| `vars` | the value of every variable |
+| `policies` | the policies of the heterogeneous agent, each a matrix over its grid |
+| `D` | the distribution of the agents over the grid |
+| `Λ` | the transition matrix of the distribution |
+| `marg_value` | the marginal values of the agent: one matrix for each envelope variable |
+
+```julia
+solved.steady_states.ending.vars.Y          # output in the ending steady state
+solved.steady_states.initial.D              # the initial distribution
+```
+
+For a model without a heterogeneous agent, `policies` and `D` are empty.
 A solution that was loaded with `load_results` has `vars` only.
-For a transitory experiment, the two are the same.
+For a transitory experiment, the two steady states are the same.
 
 ### `policies`
 
@@ -94,11 +118,12 @@ When the transition reduction applies, it is the Jacobian of the reduced system.
 
 ## The steady-state result
 
-`get_steady_state(model)` returns a `SteadyStateResult`, with the fields `ss_initial` and `ss_ending` (the two steady states), `model`, `spec`, and `diagnostics`:
+`get_steady_state(model)` returns a `SteadyStateResult`, with the fields `initial` and `ending` (the two steady states), `model`, `spec`, and `diagnostics`.
+The two steady states are the same objects as `steady_states.initial` and `steady_states.ending` of a `SolvedModel`:
 
 ```julia
 ss = get_steady_state(model);
-ss.ss_initial.vars.Y                  # output in the initial steady state
+ss.initial.vars.Y                     # output in the initial steady state
 ss.model.params.β                     # a parameter, including calibrated ones
 ss.diagnostics.initial.converged      # whether the search converged
 ss.diagnostics.initial.resid_norm     # the size of the remaining error
@@ -124,7 +149,7 @@ This writes the folder `results/baseline.helix/`, which holds two files:
 
 In the `.npz` file, each array is named after its field and its variable, joined by `__`.
 An example is `sequences__Y`.
-After a perturbation solve, `irfs__epsilon_m__Y` is the response of `Y` to the shock `ε_m`.
+Other examples are `irfs__Y`, and, after a perturbation solve, `irfs_by_shock__epsilon_m__Y`, the response of `Y` to the shock `ε_m`.
 A name that is not plain ASCII is written in ASCII letters instead.
 A name that itself contains `__`, such as `c__R`, is written with `-` in place of `__`.
 For example, `λ` becomes `lambda`, and `ε_m` becomes `epsilon_m`.

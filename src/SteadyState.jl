@@ -20,7 +20,7 @@ Fields:
    `:heterogeneous_policy` variable (e.g., `(KD = Matrix{Float64},)`)
 - `Λ`: column-stochastic joint transition matrix (endogenous × exogenous Kronecker)
 - `D`: stationary distribution vector (length `n_endog_states * n_exog_states`)
-- `value`: the converged marginal values, one matrix per envelope variable
+- `marg_value`: the converged marginal values, one matrix per envelope variable
    (`nothing` for a representative-agent model)
 
 For a representative-agent model `policies` is empty, `Λ` is the 1×1 identity
@@ -31,7 +31,7 @@ struct SteadyState{VT}
     policies::NamedTuple
     Λ::SparseMatrixCSC{Float64,Int64}
     D::Vector{Float64}
-    value::VT    # NamedTuple keyed by env_var name(s), one
+    marg_value::VT  # NamedTuple keyed by env_var name(s), one
                  # `(n_a × n_e)` matrix per envelope. Singular for N=1
                  # (e.g. `(Va = mat,)`), length-N for N≥2. `nothing` for RA.
 end

@@ -555,6 +555,7 @@ run_test(tags...) = isempty(intersect(EXCLUDED_TAGS, tags))
     # The release's two artifacts: made by web/make_artifacts.jl, installed
     # from a file:// address, found by Helix (chunk 5).
     include("release_artifacts.jl")
+    include("solved_model_interface.jl")   # initial/ending are SteadyState objects; the displays; two steady states under perturbation
     include("ordered_backward.jl")
 
     # KKT branches with a pinned endogenous state: E[V'] read at the bound, the
@@ -1048,8 +1049,8 @@ run_test(tags...) = isempty(intersect(EXCLUDED_TAGS, tags))
                      "KrusellSmith_compiled.yaml"))
         ss   = get_steady_state(spec)
         ks_model   = ss.model
-        ss_initial = ss.ss_initial
-        ss_ending  = ss.ss_ending
+        ss_initial = ss.initial
+        ss_ending  = ss.ending
 
         @testset "SteadyState — KS steady state" begin
             @unpack α, δ = ks_model.params

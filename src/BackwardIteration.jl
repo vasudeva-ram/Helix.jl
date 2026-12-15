@@ -47,7 +47,7 @@ name to a `Vector{Matrix}` of length T-1, e.g. `(KD = [mat_1, …, mat_{T-1}],)`
 
 When `xVec_endog` carries ForwardDiff dual numbers, the marginal value carried
 across iterations is promoted to per-env-var matrices of `Dual` from the first
-backward step. The terminal `ss_end.value` and the recentering offset (when
+backward step. The terminal `ss_end.marg_value` and the recentering offset (when
 `recenter=true`) are pure Float64, so partials flow only through the endogenous
 sequence and the shock-driven exogenous path.
 """
@@ -73,10 +73,10 @@ function BackwardIteration(xVec_endog,
 
     het_ss_vals = [ss_end.vars[k] for k in xmat_het_keys]
 
-    # Per-env-var marginal value. `ss_end.value` is a
+    # Per-env-var marginal value. `ss_end.marg_value` is a
     # NamedTuple keyed by env_var name(s) — singular for N=1, length-N for
     # N≥2. Recentering math is element-wise per env_var.
-    env_var_keys = keys(ss_end.value)
+    env_var_keys = keys(ss_end.marg_value)
 
     function get_xvals_at_t(t::Int)
         xVals = Vector{TF}(undef, n_v)
@@ -117,19 +117,19 @@ function BackwardIteration(xVec_endog,
         # and corrupts the AD-derived SS Jacobian. See Auclert et al. (2021)
         # Econometrica Appendix C.1 eq 54.
         xvals_ss    = Float64[ss_end.vars[k] for k in all_keys]
-        ss_residual = model.compiled_functions.value_fn(ss_end.value, xvals_ss, model)
+        ss_residual = model.compiled_functions.value_fn(ss_end.marg_value, xvals_ss, model)
         _validate(ss_residual)
         ss_value_resid = NamedTuple{env_var_keys}(
             Tuple(ss_residual[k] for k in env_var_keys))
 
         # dv_T = v_T - v_ss = 0 by construction (per env_var).
         dv = NamedTuple{env_var_keys}(
-            Tuple(zeros(TF, size(ss_end.value[k])) for k in env_var_keys))
+            Tuple(zeros(TF, size(ss_end.marg_value[k])) for k in env_var_keys))
 
         for i in 1:T-1
             t           = T - i
             value_input = NamedTuple{env_var_keys}(
-                Tuple(ss_end.value[k] .+ dv[k] for k in env_var_keys))
+                Tuple(ss_end.marg_value[k] .+ dv[k] for k in env_var_keys))
             result      = model.compiled_functions.value_fn(value_input, get_xvals_at_t(t), model)
 
             dv = NamedTuple{env_var_keys}(
@@ -141,7 +141,7 @@ function BackwardIteration(xVec_endog,
         end
     else
         value = NamedTuple{env_var_keys}(
-            Tuple(Matrix{TF}(ss_end.value[k]) for k in env_var_keys))
+            Tuple(Matrix{TF}(ss_end.marg_value[k]) for k in env_var_keys))
 
         for i in 1:T-1
             t      = T - i

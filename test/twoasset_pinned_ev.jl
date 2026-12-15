@@ -139,7 +139,7 @@ run_test(:slow) && @testset "Two-asset calibration from its own guesses (slow)" 
     path  = joinpath(@__DIR__, "..", "tutorials", "two-asset-hank",
                      "TwoAssetHANK-Tutorial-Calibration.yaml")
     ss    = Helix.get_steady_state(Helix.build_model_from_yaml(path))
-    v, p  = ss.ss_ending.vars, ss.model.params
+    v, p  = ss.ending.vars, ss.model.params
     @test ss.diagnostics.initial.converged
     @test v[:A] + v[:B] ≈ 14.0 atol = 1e-7
     @test v[:B] ≈ 1.04 atol = 1e-7

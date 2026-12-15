@@ -75,7 +75,7 @@ end
     @test spec.space.entry.reads_vars
     ss   = get_steady_state(spec; ss_reduction = false)
     @test ss.diagnostics.initial.converged
-    mod, ssi, sse = ss.model, ss.ss_initial, ss.ss_ending
+    mod, ssi, sse = ss.model, ss.initial, ss.ending
     f_ss = ssi.vars[:f]
     n_a  = spec.heterogeneity.a.n
     # Every age holds the stationary employment shares at the steady-state f.
@@ -124,8 +124,8 @@ end
     @test !spec_n.space.entry.reads_vars
     ss_n = get_steady_state(spec_n; ss_reduction = false)
     @test ss_n.diagnostics.initial.converged
-    Dn = reshape(ss_n.ss_initial.D, n_a, 3, 2)
-    fn = ss_n.ss_initial.vars[:f]
+    Dn = reshape(ss_n.initial.D, n_a, 3, 2)
+    fn = ss_n.initial.vars[:f]
     m(jj) = (x = vec(sum(Dn[:, jj, :], dims = 1)); x ./ sum(x))
     @test m(1) ≈ [1.0, 0.0] atol = 1e-12
     @test m(2) ≈ [1 - fn, fn] atol = 1e-10
@@ -135,13 +135,13 @@ end
     spec = build_model_from_yaml(_cs_variant(ending = true))
     ss   = get_steady_state(spec; ss_reduction = false)
     @test ss.diagnostics.initial.converged && ss.diagnostics.ending.converged
-    f0, f1 = ss.ss_initial.vars[:f], ss.ss_ending.vars[:f]
+    f0, f1 = ss.initial.vars[:f], ss.ending.vars[:f]
     @info "composable_olg_search (c): the job-finding rate in the two steady states" f0 f1
     @test abs(f1 - f0) > 1e-4
     n_a = spec.heterogeneity.a.n
     share_emp(D) = (x = vec(sum(reshape(D, n_a, 3, 2), dims = (1, 2))); x[2] / sum(x))
-    @test share_emp(ss.ss_initial.D) ≈ _cs_π(f0, 0.1)[2] atol = 1e-10
-    @test share_emp(ss.ss_ending.D)  ≈ _cs_π(f1, 0.1)[2] atol = 1e-10
+    @test share_emp(ss.initial.D) ≈ _cs_π(f0, 0.1)[2] atol = 1e-10
+    @test share_emp(ss.ending.D)  ≈ _cs_π(f1, 0.1)[2] atol = 1e-10
     e = ss.model.space.entry
     @test !e.reads_vars
     @test sum(e.source_weights[i] for i in eachindex(e.source_indices)

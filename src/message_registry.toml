@@ -2690,14 +2690,6 @@ gini          = " For steady-state distributional figures under either method, s
 
 # ── G4 · Steady-state explorer guards ────────────────────────────────────────
 
-["HX-RES-SLIM-SOLVED"]
-stage    = "results"
-severity = "stops_solve"
-surface  = "print"
-docs     = "compact"
-title    = "SolvedModel lacks full steady-state objects"
-message  = "This SolvedModel does not carry full steady-state objects (saved or constructed before they were added). Pass the SteadyStateResult from get_steady_state instead."
-
 ["HX-RES-SPLIT-SAME"]
 stage    = "results"
 severity = "stops_solve"

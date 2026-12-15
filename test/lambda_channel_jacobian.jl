@@ -34,7 +34,7 @@
     spec = build_model_from_yaml(path)
     ss   = get_steady_state(spec)
     @test ss.diagnostics.initial.converged
-    mod, ssi, sse = ss.model, ss.ss_initial, ss.ss_ending
+    mod, ssi, sse = ss.model, ss.initial, ss.ending
     T1    = mod.compspec.T - 1
     endog = collect(Helix.vars_of_type(mod, :endogenous))
     exogk = collect(Helix.vars_of_type(mod, :exogenous))
@@ -71,7 +71,7 @@
     # (4) static transitions: no Λ term
     ks = build_model_from_yaml(joinpath(@__DIR__, "OneAsset_Test.yaml"))
     kss = get_steady_state(ks)
-    kse = kss.ss_ending
+    kse = kss.ending
     kx  = repeat(Float64[kse.vars[k] for k in Helix.vars_of_type(kss.model, :endogenous)],
                  kss.model.compspec.T - 1)
     @test Helix.getLambdaJacobian(kse, kx, kss.model) === nothing

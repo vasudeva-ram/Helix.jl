@@ -39,8 +39,8 @@ end
 
 # The method on the solved object (2026-12-07). `save_results` inferred the
 # method from the shape of `irfs`, and a perturbation solve whose exogenous
-# path jumps at once to its new value has an empty `irfs`: it was recorded as
-# perfect foresight. The same solves read a path written out as a vector
+# path jumps at once to its new value then had an empty `irfs`: it was recorded
+# as perfect foresight. The same solves read a path written out as a vector
 # (Vasudeva, 2026-12-05), from the file to the solved paths.
 @testset "Results — the method of a solve, and a path written out" begin
     rbc  = joinpath(@__DIR__, "..", "tutorials", "rbc", "RBC-Tutorial.yaml")
@@ -60,9 +60,13 @@ end
                             save_results(solved, out);
                             load_results(out).meta["method"])
 
-    # a permanent change at once: no exogenous variable moves away from its end
+    # a permanent change at once: `Z` is a shock (it leaves its initial value),
+    # and its response is the whole path from the initial steady state
     solved = solve_variant("    path: 1.01\n")
-    @test isempty(solved.irfs)
+    @test keys(solved.irfs_by_shock) == (:Z,)
+    @test solved.diagnostics.shocked_exogs == (:Z,)     # and the Monitor counts it
+    @test solved.irfs_by_shock.Z.K == solved.irfs.K
+    @test solved.irfs.K == solved.sequences.K .- solved.steady_states.initial.vars.K
     @test solved.method === :perturbation
     @test method_saved(solved) == "perturbation"
 

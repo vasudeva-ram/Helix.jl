@@ -378,7 +378,7 @@ at t = T-1 alone; earlier periods see it only through what that step leaves
 behind — the continuation value it returns and, since `value_fn` is impure,
 the EGM warm start it writes. The probe replays that step exactly as
 `BackwardIteration` runs it (the recentering evaluation at the SS, then
-period T-1 on `ss.value .+ 0` in the pass's element type) and asks the
+period T-1 on `ss.marg_value .+ 0` in the pass's element type) and asks the
 question each mode's full pass asks:
   * `:fd_secant` — ±h evaluations per column from the same restored warm
     start; a column is active iff the outputs OR the warm start left behind
@@ -431,7 +431,7 @@ function _jbi_active_columns(ss::SteadyState, xVec_endog::Vector{Float64},
     end
     endog_rows = Int[findfirst(==(k), all_keys) for k in endog_keys]
     xvals_ss   = Float64[ss.vars[k] for k in all_keys]
-    env_keys   = keys(ss.value)
+    env_keys   = keys(ss.marg_value)
 
     vf       = model.compiled_functions.value_fn
     snapshot = model.compiled_functions.snapshot_egm_warmstart
@@ -441,11 +441,11 @@ function _jbi_active_columns(ss::SteadyState, xVec_endog::Vector{Float64},
 
     # BackwardIteration's first step (recenter = true): the recentering call at
     # the SS — which also writes the warm start — then period T-1 with the
-    # terminal value `ss.value .+ dv`, dv = 0 in the pass's element type.
+    # terminal value `ss.marg_value .+ dv`, dv = 0 in the pass's element type.
     function step_T1(x::AbstractVector{TT}) where TT
-        vf(ss.value, xvals_ss, model)
+        vf(ss.marg_value, xvals_ss, model)
         v_T = NamedTuple{env_keys}(
-            Tuple(ss.value[k] .+ zeros(TT, size(ss.value[k])) for k in env_keys))
+            Tuple(ss.marg_value[k] .+ zeros(TT, size(ss.marg_value[k])) for k in env_keys))
         return _flat(vf(v_T, x, model))
     end
     function probe(dx::AbstractVector{TT}) where TT

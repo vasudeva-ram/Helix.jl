@@ -119,7 +119,7 @@ end
     @test path == loc * ".helixss"
     @test isfile(path)                           # one file (a zip archive)
     @test isempty(_store_arrays(path))           # RANK: scalars only
-    ss1 = res1.ss_initial
+    ss1 = res1.initial
 
     # Exact round trip, both labels present.
     for sel in (:initial, :ending)
@@ -228,7 +228,7 @@ end
     @test r7.diagnostics.initial.converged
     @test :use_check ∈ tags7
     @test isempty(intersect(tags7, _WS_SEARCH_TAGS))
-    @test all(r7.ss_initial.vars[k] == ss1.vars[k] for k in keys(ss1.vars))
+    @test all(r7.initial.vars[k] == ss1.vars[k] for k in keys(ss1.vars))
 end
 
 @testset "SS use — YAML use: in both blocks, STEADY() params (NK calibration)" begin
@@ -265,7 +265,7 @@ end
     @test r2.diagnostics.initial.converged && r2.diagnostics.ending.converged
     @test :use_check ∈ tags
     @test isempty(intersect(tags, _WS_SEARCH_TAGS))
-    @test all(r2.ss_initial.vars[k] == res.ss_initial.vars[k] for k in keys(res.ss_initial.vars))
+    @test all(r2.initial.vars[k] == res.initial.vars[k] for k in keys(res.initial.vars))
     for p in keys(res.model.params)
         @test r2.model.params[p] == res.model.params[p]      # STEADY() values from the store
     end
@@ -282,11 +282,11 @@ end
     path = save_steady_state(res1, loc)
     @test isfile(path)
     @test !isempty(_store_arrays(path))          # envelope matrices + warm start
-    ss1 = res1.ss_initial
+    ss1 = res1.initial
     pl  = Helix._load_use_ss(loc, :initial, nothing)
     @test pl.value !== nothing
-    @test Set(keys(pl.value)) == Set(keys(ss1.value))
-    @test all(pl.value[k] == ss1.value[k] for k in keys(ss1.value))
+    @test Set(keys(pl.value)) == Set(keys(ss1.marg_value))
+    @test all(pl.value[k] == ss1.marg_value[k] for k in keys(ss1.marg_value))
 
     # 2. Accepted without probe or solver; the seeded value function makes
     #    the single verification eval warm. Non-het variables come back
@@ -303,7 +303,7 @@ end
     @test all(ss2.vars[k] == ss1.vars[k] for k in keys(ss1.vars) if k ∉ het_keys)
     @test all(isapprox(ss2.vars[k], ss1.vars[k]; rtol = 1e-8, atol = 1e-8)
               for k in het_keys)
-    @test all(isapprox(ss2.value[k], ss1.value[k]; rtol = 1e-6) for k in keys(ss1.value))
+    @test all(isapprox(ss2.marg_value[k], ss1.marg_value[k]; rtol = 1e-6) for k in keys(ss1.marg_value))
     @test ss2.D ≈ ss1.D
 
     # 3. Grid guard: wrong-shaped envelope matrices are ignored (advisory
@@ -416,7 +416,7 @@ end
     # parameters are not taken from the store.
     sp = _use_spec(res.spec.ss_initial, loc * ".helixss", :initial)
     uv = Helix._use_build_values(sp, vars, steady, res.spec.known_params)
-    @test all(uv[k] == res.ss_initial.vars[k] for k in keys(res.ss_initial.vars))
+    @test all(uv[k] == res.initial.vars[k] for k in keys(res.initial.vars))
     @test all(haskey(uv, Symbol(p)) for p in steady)
     @test !any(haskey(uv, k) for k in keys(res.spec.known_params))
 
@@ -429,7 +429,7 @@ end
     # The point becomes the block's guesses (variables only, unbounded); the
     # build's reference values read them from there.
     g = Helix._with_provided_guesses(sp, uv, Set(Helix.var_names(res.spec)))
-    @test all(g.guesses[k] == res.ss_initial.vars[k] for k in keys(res.ss_initial.vars))
+    @test all(g.guesses[k] == res.initial.vars[k] for k in keys(res.initial.vars))
     @test !any(haskey(g.guesses, Symbol(p)) for p in steady)
     @test all(isinf, values(g.lower_bounds)) && keys(g.lower_bounds) == keys(g.guesses)
     @test g.use == sp.use
@@ -441,7 +441,7 @@ end
         out  = joinpath(mktempdir(), "NK_cal_saved.yaml")
         write(out, txt[1:first(i)] * "  steady_states:\n    initial:\n      use: saved\n" * txt[first(j):end])
         spec = build_model_from_yaml(out)
-        @test spec.ss_initial.guesses[:Y] == res.ss_initial.vars[:Y]
+        @test spec.ss_initial.guesses[:Y] == res.initial.vars[:Y]
         @test all(spec.unknown_params[Symbol(p)].guess == res.model.params[Symbol(p)] for p in steady)
     end
 end

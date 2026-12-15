@@ -1151,16 +1151,24 @@ Fields:
     - Perfect foresight: the solved transition path.
     - Perturbation: the *joint* response to all shocked exogs simultaneously
       (sum of per-shock IRFs by linearity).
-- `irfs::NamedTuple`: impulse responses. Shape depends on `method`:
-    - Perfect foresight: a *flat* NamedTuple keyed by variable `Symbol`. Each
-      entry is `sequences[k] .- ss_full_initial[k]` — deviation from the
-      initial SS for every variable that has an SS value. Same length as
-      `sequences`.
-    - Perturbation: a *nested* NamedTuple keyed by *shocked* exog `Symbol`;
-      each entry is a flat NamedTuple of per-variable IRFs with the same shape
-      as `sequences`.
-    - Edge case: empty `NamedTuple()` if no variable in `sequences` has an SS
-      value (rare).
+- `irfs::NamedTuple`: the impulse responses, under both methods a *flat*
+  NamedTuple keyed by variable `Symbol`: `sequences[k] .- initial[k]`, the
+  deviation of the path from the INITIAL steady state, for every variable
+  that has a steady-state value. Under perturbation it is the joint response
+  to all the shocks. (Until 2026-12-15 a perturbation solve held here the
+  responses nested by shock, which are now `irfs_by_shock`.)
+- `irfs_by_shock::NamedTuple`: under perturbation, one entry for each shock,
+  keyed by the exogenous variable; each entry has the shape of `irfs` and is
+  the response to that shock, as a deviation from the initial steady state.
+  A shock is an exogenous variable whose path differs from its initial
+  steady-state value in some period. With one shock the entry equals `irfs`.
+  With several shocks and one steady state the entries sum to `irfs`. With
+  several shocks and two different steady states, an entry is the path on
+  which that variable follows its own path and every other exogenous variable
+  is at its ending value from period 1; each entry then contains the whole
+  move between the steady states, and the entries do not sum to `irfs`
+  (Vasudeva, 2026-12-15). Empty under perfect foresight, where the path is
+  not a sum of responses.
 - `policies::NamedTuple`: one `Vector{Matrix{Float64}}` of length `T-1` per
   heterogeneous variable, keyed by variable name. Each matrix is the policy grid
   (e.g. wealth next period) at that transition period. Empty for perturbation.
@@ -1172,11 +1180,11 @@ Fields:
   `n_total(model.heterogeneity)` (e.g. 1400 for KS with 200 wealth points × 7
   productivity states). Each vector sums to 1.0. Populated under both solution
   methods.
-- `steady_states::NamedTuple`:
-  `(initial=(vars=…, state=…), ending=(vars=…, state=…))`.
-  `vars` is the full NamedTuple of variable values at that SS; `state` is the full [`SteadyState`]
-  (policies, transition matrix `Λ`, stationary distribution `D`) — what the
-  steady-state explorer plots consume.
+- `steady_states::NamedTuple`: `(initial = …, ending = …)`, each the
+  [`SteadyState`] itself (`vars`, `policies`, transition matrix `Λ`,
+  stationary distribution `D`, `marg_value`), under the same two names as on
+  a [`SteadyStateResult`]. Until 2026-12-14 each was a NamedTuple
+  `(vars = …, state = …)` around the `SteadyState`.
 - `jacobian::SparseMatrixCSC{Float64,Int}`: steady-state Jacobian (ending SS).
 - `model::SequenceModel`: the underlying model (grid, parameters, equations).
 - `diagnostics::NamedTuple`: solver-specific metadata.
@@ -1185,13 +1193,12 @@ Fields:
       elapsed, shocked_exogs, n_lu_solves, steady_state_change)`.
 - `method::Symbol`: the method that solved the model, `:perturbation` or
   `:perfect_foresight`. Set by the solve; `save_results` records it. Until
-  2026-12-07 the method was inferred from the shape of `irfs`, and a
-  perturbation solve whose exogenous paths jump at once to their new values,
-  which has an empty `irfs`, was recorded as perfect foresight.
+  2026-12-07 the method was inferred from the shape of `irfs`.
 """
 struct SolvedModel
     sequences      :: NamedTuple
     irfs           :: NamedTuple
+    irfs_by_shock  :: NamedTuple
     policies       :: NamedTuple
     distributions  :: Vector{Vector{Float64}}
     steady_states  :: NamedTuple

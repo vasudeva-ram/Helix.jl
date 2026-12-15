@@ -93,6 +93,7 @@ include("NewtonRaphson.jl")
 include("PerturbationSolver.jl")
 include("PostProcess.jl")       # the SVD diagnostics
 include("HelixMain.jl")
+include("Display.jl")          # what the REPL prints for a steady state, a steady-state result, a solved model
 include("CheckModel.jl")       # check_model: the parser as the check before a solve
 include("Visualization.jl")
 include("Results.jl")

@@ -68,7 +68,7 @@ function main()
 
     spec = build_model_from_yaml(MODEL_PATH)
     ss   = get_steady_state(spec)
-    model, ss_initial, ss_ending = ss.model, ss.ss_initial, ss.ss_ending
+    model, ss_initial, ss_ending = ss.model, ss.initial, ss.ending
     T1   = model.compspec.T - 1
 
     tr  = build_transition_reduction(spec)

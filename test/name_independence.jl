@@ -141,7 +141,7 @@ end
         write(path, _name_indep_yaml(renames))
         ss = get_steady_state(build_model(path))
         @test ss.diagnostics.initial.converged
-        results[tag] = ss.ss_initial.vars
+        results[tag] = ss.initial.vars
     end
     for tag in ("greek", "zz"), k in keys(results["ascii"])
         @test getfield(results[tag], k) === getfield(results["ascii"], k)

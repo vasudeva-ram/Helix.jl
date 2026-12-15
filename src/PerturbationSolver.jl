@@ -157,6 +157,14 @@ function _same_steady_state(mod, ss_initial, ss_ending; rtol::Float64 = 1e-10)
     return true
 end
 
+# A path in levels as its deviation from the initial steady state: the `irfs`
+# of a `SolvedModel`, under both methods. A variable without a steady-state
+# value has no entry.
+function _deviation_from_initial(levels::NamedTuple, ss_initial)
+    ks = Tuple(k for k in keys(levels) if haskey(ss_initial.vars, k))
+    return NamedTuple{ks}(Tuple(levels[k] .- Float64(ss_initial.vars[k]) for k in ks))
+end
+
 # The exogenous paths at `paths_ss + s·dZ`; under a JVP `s` is a Dual, and so
 # are the paths.
 _paths_along(paths_ss::NamedTuple, dZ::NamedTuple, s) =
@@ -180,6 +188,19 @@ function _recovery_jvp(X_ss::Vector{Float64}, dU::Vector{Float64},
     return Vector{Float64}(ForwardDiff.derivative(g, 0.0))
 end
 
+# The initial steady state moved towards the ending one: at `s = 0` it is the
+# ending state, at `s = 1` the initial state. It carries what the transition
+# reads from an initial state: the variables (the lags that reach back before
+# period 1) and the distribution. Under a JVP `s` is a Dual, and so are both.
+function _initial_along(ss_initial, ss_ending, s)
+    ks   = keys(ss_ending.vars)
+    vars = NamedTuple{ks}(Tuple(
+        Float64(ss_ending.vars[k]) + s * (Float64(ss_initial.vars[k]) - Float64(ss_ending.vars[k]))
+        for k in ks))
+    D = ss_ending.D .+ s .* (ss_initial.D .- ss_ending.D)
+    return (; vars, D)
+end
+
 """
     solve_perturbation(ss::SteadyStateResult, J::SparseMatrixCSC;
                        as_starting_path = false) -> SolvedModel
@@ -196,8 +217,11 @@ For each exog whose `generate_exog_paths` output deviates from its SS value
 residual in the direction of that path, `ΔF₀_i = F_Z·dZ_i`, and back-solves
 `−lu(J̅) \\ ΔF₀_i` (with a sparse QR fallback when the back-solve does not
 verify). When the initial and ending steady states differ, one more back-solve
-on the residual of the flat ending-state path gives the first-order transition
-between them. The joint IRF is the sum of all these components (linearity).
+gives the first-order transition between them: the initial state is a
+displacement from the ending one, and the residual is differentiated in its
+direction. Every derivative is taken at the ending steady state, where the
+flat path solves the model (see the comment in the body). The joint path is
+the sum of all these components (linearity).
 
 # Returns
 
@@ -207,8 +231,12 @@ A `SolvedModel` where:
   over `T-1` periods; heterogeneous aggregates come from one nonlinear
   backward+forward pass on the perturbed path (first-order accurate, plus
   O(shock²) from the EGM step).
-- `irfs` — `NamedTuple` keyed by shocked-exog symbol, each value a flat
-  `NamedTuple` of variable IRFs (deviations: level minus ending-SS value).
+- `irfs` — the joint path as its deviation from the initial steady state, a
+  flat `NamedTuple` by variable, as under perfect foresight.
+- `irfs_by_shock` — one entry for each shock (an exogenous variable whose
+  path differs from its initial steady-state value), each with the shape of
+  `irfs`; see [`SolvedModel`](@ref) for what an entry holds when the two
+  steady states differ.
 - `policies` — empty (per-period policy matrices are not stored).
 - `distributions` — the genuine distribution path from the joint forward
   iteration (so distribution figures work under perturbation; only
@@ -219,20 +247,17 @@ A `SolvedModel` where:
   residual `‖J·dx + ΔF₀‖ / ‖ΔF₀‖` of the linear solves. The two `residual_norm`
   entries are `‖ΔF₀‖`, the size of the shocks in the equations.
 
-If only one exog is shocked and the two steady states are one, `sequences` and
-`irfs[only_shocked_key]` are computed from the same level pass.
-
-# Errors
+With one shock, `irfs_by_shock` holds `irfs` itself under that shock.
 
 When no exogenous variable moves and the two steady states are one, nothing is
 solved for: the paths are flat lines at the steady state (Vasudeva, 2026-12-03),
-and `irfs` holds them under the first exogenous variable (`no_shock` in a model
-without one).
+`irfs` is zero and `irfs_by_shock` is empty.
 """
 function solve_perturbation(ss,
                              J ::SparseMatrixCSC;
-                             as_starting_path :: Bool = false) :: SolvedModel
-    @unpack ss_initial, ss_ending, model, spec = ss
+                             as_starting_path :: Bool = false,
+                             pieces :: Union{Nothing, Base.RefValue} = nothing) :: SolvedModel
+    ss_initial, ss_ending, model, spec = ss.initial, ss.ending, ss.model, ss.spec
     mod = model
     @unpack T, n_endog = mod.compspec
     T1 = T - 1
@@ -248,8 +273,20 @@ function solve_perturbation(ss,
     exog_keys_v = vars_of_type(mod, :exogenous)
 
     _is_shocked(path, ss_val) = maximum(abs.(path .- ss_val)) > 1e-12 * max(abs(ss_val), 1.0)
+    # `shocked_keys`: the solve's own bookkeeping, the paths that differ from
+    # their ENDING value, where the linearization is made (one back-solve each).
     shocked_keys = Tuple(k for k in exog_keys_v
                           if _is_shocked(exog_paths[k], ss_ending.vars[k]))
+    # `shock_keys`: the shocks, as the Monitor, `diagnostics.shocked_exogs` and
+    # `irfs_by_shock` name them. A shock is an exogenous variable whose path
+    # differs from its INITIAL steady-state value in some period, whether it
+    # returns to that value or settles at a new one (Vasudeva, 2026-12-15).
+    # Until then a permanent change that jumps at once was "0 shocks": the
+    # solver was written in April 2026 for one steady state, where the two
+    # values are one, and the test was not revisited when the change of steady
+    # state was added in September.
+    shock_keys = Tuple(k for k in exog_keys_v
+                       if _is_shocked(exog_paths[k], ss_initial.vars[k]))
 
     # SS exog paths: each held constant at its SS value
     exog_paths_ss = NamedTuple{exog_keys_v}(
@@ -264,6 +301,23 @@ function solve_perturbation(ss,
     has_tr = !isempty(tr.sequential_steps)
     residual_fn = build_residual_fn(mod, ss_initial, ss_ending;
                                      tr = has_tr ? tr : nothing)
+
+    # The point of the linearization is the ending steady state with the initial
+    # state AT the ending one: there the flat path solves the model, and `J` is
+    # the Jacobian. With two steady states, the residual built on the true
+    # initial state is of order one on the flat path, and a derivative taken
+    # there is not the derivative at the steady state. The difference is of
+    # second order, but the reduction recovers some variables by a recursion
+    # forward from the initial state (in the RBC model, capital from the
+    # resource constraint), which can have a root above one; along it the
+    # second-order terms grow with t. Until 2026-12-14 the derivatives were
+    # taken on the true initial state: on the RBC tutorial with Z from 1.0 to
+    # 1.1, capital ended 0.197 under its ending value (17% of the change), and
+    # its response to a transitory shock did not die out. The search without
+    # the reduction did not show it.
+    ss_lin       = same_ss ? ss_initial : ss_ending
+    residual_lin = same_ss ? residual_fn :
+                   build_residual_fn(mod, ss_ending, ss_ending; tr = has_tr ? tr : nothing)
 
     lu_fact = _pert_factorize(J)   # `nothing` when J is singular: the QR decides
     qr_ref  = Ref{Any}(nothing)   # sparse QR, built only if a back-solve fails to verify
@@ -284,12 +338,12 @@ function solve_perturbation(ss,
     # The `method: perturbation` line above is flow furniture (stage block);
     # this is its shock-list sub-line (more than 6 names truncate).
     if !as_starting_path
-        helix_print(:HX_RUN_TR_PERT; level = 1, n = length(shocked_keys),
-                    pl = length(shocked_keys) == 1 ? "" : "s",
-                    shocks = isempty(shocked_keys) ? "none" :
-                             _fmt_var_list(collect(shocked_keys)))
-        length(shocked_keys) > 6 &&
-            _log_line("(shocks, full list: $(join(shocked_keys, ", ")))")
+        helix_print(:HX_RUN_TR_PERT; level = 1, n = length(shock_keys),
+                    pl = length(shock_keys) == 1 ? "" : "s",
+                    shocks = isempty(shock_keys) ? "none" :
+                             _fmt_var_list(collect(shock_keys)))
+        length(shock_keys) > 6 &&
+            _log_line("(shocks, full list: $(join(shock_keys, ", ")))")
         # (No gap before the closer since 2026-11-21: the shock list and the
         # ✓ line are sub-lines of one `Method:` group.)
     end
@@ -307,13 +361,13 @@ function solve_perturbation(ss,
         # The household evaluation starts from the canonical cache state (the
         # EGM caches are not pure; see `_restore_ss_warmstart!`).
         _restore_ss_warmstart!(mod)
-        ΔF0_i = _shock_jvp(residual_fn, X_search_ss, exog_paths_ss, dZ_i)   # F_Z·dZ
+        ΔF0_i = _shock_jvp(residual_lin, X_search_ss, exog_paths_ss, dZ_i)   # F_Z·dZ
 
         dx_i = _checked_backsolve(lu_fact, J, ΔF0_i, qr_ref, z_i; relres = worst_relres)  # search-space deviation
 
         # The sequentialized variables: M_U·dU + M_Z·dZ.
         dx_endog_i = has_tr ?
-            _recovery_jvp(X_search_ss, dx_i, exog_paths_ss, dZ_i, mod, tr, ss_initial, ss_ending) :
+            _recovery_jvp(X_search_ss, dx_i, exog_paths_ss, dZ_i, mod, tr, ss_lin, ss_ending) :
             dx_i
 
         per_shock_dx_endog[z_i] = dx_endog_i
@@ -322,22 +376,28 @@ function solve_perturbation(ss,
     end
 
     # ── Steady-state transition component (initial ≠ ending) ────────────────────
-    # Not a derivative: the initial condition enters through the household
-    # distribution and the t = 0 lags, so ΔF₀ is the residual of the flat
-    # ending-state path itself. Its residual is zero when the two states
-    # coincide, which is why it is skipped there rather than added as zero. The
-    # sequentialized variables take their own image of the initial condition at
-    # the flat path, M(U_ss, Z_ss) − X_ss (lags reaching back to the initial
-    # state), plus their first-order response to dx, M_U·dx.
+    # The initial state enters through the lags that reach back before period 1
+    # and through the distribution of the agents. It is a displacement Δ from
+    # the ending state, and the component is first order in it:
+    #     ΔF₀ = F_init·Δ,   dU = −J⁻¹·ΔF₀,   dX = M_init·Δ + M_U·dU,
+    # all at the ending steady state (`_initial_along` at s = 0). The residual
+    # is zero when the two states coincide, which is why the component is
+    # skipped there rather than added as zero.
     dx_endog_ss = nothing
     if !same_ss
         _restore_ss_warmstart!(mod)
-        ΔF0_ss = Vector{Float64}(residual_fn(X_search_ss, exog_paths_ss))
+        no_shock = NamedTuple{exog_keys_v}(Tuple(zeros(T1) for _ in exog_keys_v))
+        tr_lin   = has_tr ? tr : nothing
+        f_init(s) = build_residual_fn(mod, _initial_along(ss_initial, ss_ending, s), ss_ending;
+                                      tr = tr_lin)(X_search_ss .+ zero(s),
+                                                   _paths_along(exog_paths_ss, no_shock, s))
+        ΔF0_ss = Vector{Float64}(ForwardDiff.derivative(f_init, 0.0))
         dx_ss  = _checked_backsolve(lu_fact, J, ΔF0_ss, qr_ref, :steady_state; relres = worst_relres)
         if has_tr
-            no_shock    = NamedTuple{exog_keys_v}(Tuple(zeros(T1) for _ in exog_keys_v))
-            dx_endog_ss = (expand_x_full(X_search_ss, exog_paths_ss, mod, tr, ss_initial, ss_ending) .- X_endog_ss) .+
-                          _recovery_jvp(X_search_ss, dx_ss, exog_paths_ss, no_shock, mod, tr, ss_initial, ss_ending)
+            g_init(s) = expand_x_full(X_search_ss .+ s .* dx_ss,
+                                      _paths_along(exog_paths_ss, no_shock, s), mod, tr,
+                                      _initial_along(ss_initial, ss_ending, s), ss_ending)
+            dx_endog_ss = Vector{Float64}(ForwardDiff.derivative(g_init, 0.0))
         else
             dx_endog_ss = dx_ss
         end
@@ -349,46 +409,48 @@ function solve_perturbation(ss,
     joint_dx_endog = isempty(parts) ? zeros(length(X_endog_ss)) :
                      length(parts) == 1 ? parts[1] : sum(parts)
     X_endog_joint  = X_endog_ss .+ joint_dx_endog
+    # For the certification (bench/certify): the components of the solve, each
+    # the deviation of the endogenous variables from the ENDING steady state,
+    # stacked period by period. `change` is `nothing` with one steady state.
+    pieces === nothing || (pieces[] = (shocks = copy(per_shock_dx_endog), change = dx_endog_ss))
 
     # ── Sequence assembly ────────────────────────────────────────────────────────
     # Joint: levels = X_ss + sum of dX_endog_i, run pipeline once.
     sequences, D_seqs = _assemble_perturbation_levels(
         X_endog_joint, exog_paths, mod, ss_initial, ss_ending)
 
-    # SS reference NT for deviation computation (the ending SS).
-    ss_full = NamedTuple(ss_ending.vars)
+    # `irfs`: the joint path as a deviation from the INITIAL steady state, as
+    # under perfect foresight (Vasudeva, 2026-12-15).
+    irfs_nt = _deviation_from_initial(sequences, ss_initial)
 
-    _to_irf(level_nt) = NamedTuple{keys(level_nt)}(
-        Tuple(haskey(ss_full, k) ? level_nt[k] .- Float64(ss_full[k]) : level_nt[k]
-              for k in keys(level_nt)))
-
-    if isempty(shocked_keys) && same_ss
-        # No shock and one steady state: the responses are flat lines.
-        flat_key = isempty(exog_keys_v) ? :no_shock : first(exog_keys_v)
-        irfs_nt  = NamedTuple{(flat_key,)}((_to_irf(sequences),))
-    elseif length(shocked_keys) == 1 && same_ss
-        # Optimization: joint == single shock; reuse the level NT.
-        irfs_nt = NamedTuple{shocked_keys}((_to_irf(sequences),))
+    # `irfs_by_shock`: one entry for each shock, also from the initial steady
+    # state. A shock is an exogenous variable whose path differs from its
+    # INITIAL steady-state value in some period (`shock_keys`, above).
+    by_shock_nt = if length(shock_keys) == 1
+        # One shock: its response is the joint path.
+        NamedTuple{shock_keys}((irfs_nt,))
     else
-        irfs_pairs = map(shocked_keys) do z_i
-            X_endog_i = X_endog_ss .+ per_shock_dx_endog[z_i]
-            level_i, _ = _assemble_perturbation_levels(
-                X_endog_i, per_shock_paths[z_i], mod, ss_initial, ss_ending)
-            _to_irf(level_i)
-        end
-        irfs_nt = NamedTuple{shocked_keys}(irfs_pairs)
+        # The path on which `z` follows its own path and every other exogenous
+        # variable is at its ending value from period 1. With one steady state
+        # that is the response to `z` alone, and the entries sum to `irfs`.
+        # With two, each entry contains the whole move between the steady
+        # states, and the entries do not sum to `irfs`.
+        NamedTuple{shock_keys}(map(shock_keys) do z_i
+            dx_z = z_i in shocked_keys ? per_shock_dx_endog[z_i] : zeros(length(X_endog_ss))
+            dx_endog_ss === nothing || (dx_z = dx_z .+ dx_endog_ss)
+            paths_z = z_i in shocked_keys ? per_shock_paths[z_i] : exog_paths_ss
+            level_z, _ = _assemble_perturbation_levels(
+                X_endog_ss .+ dx_z, paths_z, mod, ss_initial, ss_ending)
+            _deviation_from_initial(level_z, ss_initial)
+        end)
     end
 
     # Joint residual norm (informational): ‖F(X_ss, all-exogs-shocked)‖
     joint_resnorm = norm(residual_fn(X_search_ss, exog_paths))
     elapsed = round(time() - t0, digits=2)
 
-    # ── Steady-state NamedTuples ─────────────────────────────────────────────────
-    # `state` = full SteadyState objects; see _build_solved_model for rationale.
-    steady_states = (
-        initial = (vars = ss_initial.vars, state = ss_initial),
-        ending  = (vars = ss_ending.vars,  state = ss_ending),
-    )
+    # ── Steady states: the `SteadyState` objects (see _build_solved_model) ───────
+    steady_states = (initial = ss_initial, ending = ss_ending)
 
     diagnostics = (
         residual_norms      = NamedTuple{shocked_keys}(
@@ -400,7 +462,7 @@ function solve_perturbation(ss,
         # size of the shocks in the equations, and say nothing of accuracy.
         linear_solve_residual = worst_relres[],
         elapsed             = elapsed,
-        shocked_exogs       = shocked_keys,
+        shocked_exogs       = shock_keys,
         n_lu_solves         = length(shocked_keys) + (same_ss ? 0 : 1),
         steady_state_change = !same_ss,
     )
@@ -417,6 +479,7 @@ function solve_perturbation(ss,
     return SolvedModel(
         sequences,
         irfs_nt,
+        by_shock_nt,
         NamedTuple(),                  # policies: empty (no nonlinear policy tracking)
         D_seqs,                        # distributions from joint forward iteration
         steady_states,

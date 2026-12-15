@@ -526,17 +526,14 @@ _ss_pack(steady_state::Symbol, res) =
 """
     _explorer_ss(src, steady_state::Symbol) -> SteadyState
 
-Resolves the full `SteadyState` object (policies, Λ, D) for the steady-state
+Resolves the `SteadyState` object (policies, Λ, D) for the steady-state
 views from either entry point: a `SteadyStateResult` (step-by-step API) or a
-`SolvedModel` (whose `steady_states.<steady_state>.state` carries the same object).
+`SolvedModel`. Both hold it as `initial` and `ending`.
 """
 _explorer_ss(src::SteadyStateResult, steady_state::Symbol) =
-    steady_state === :initial ? src.ss_initial : src.ss_ending
-function _explorer_ss(src::SolvedModel, steady_state::Symbol)
-    entry = getproperty(src.steady_states, steady_state)
-    haskey(entry, :state) || helix_error(:HX_RES_SLIM_SOLVED)
-    return entry.state
-end
+    steady_state === :initial ? src.initial : src.ending
+_explorer_ss(src::SolvedModel, steady_state::Symbol) =
+    getproperty(src.steady_states, steady_state)
 
 # Every value of one steady state.
 _ss_values(src::SolvedModel, w::Symbol) = NamedTuple(getproperty(src.steady_states, w).vars)
@@ -1707,8 +1704,8 @@ function compare_steady_states(solved::SolvedModel; variables = nothing)
 end
 
 function compare_steady_states(ssr::SteadyStateResult; variables = nothing)
-    ini = NamedTuple(ssr.ss_initial.vars)
-    fin = NamedTuple(ssr.ss_ending.vars)
+    ini = NamedTuple(ssr.initial.vars)
+    fin = NamedTuple(ssr.ending.vars)
     return compare_steady_states(ini, fin;
         labels = ("Initial Steady State", "Ending Steady State"),
         variables = variables)

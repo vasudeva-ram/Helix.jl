@@ -31,7 +31,7 @@ ss  = solved.steady_states.initial.vars
 got = Dict{String, Any}(
     "steady_state" => Dict(string(k) => Float64(v) for (k, v) in pairs(ss)),
     "irf_max_abs"  => Dict(string(shock, "/", var) => maximum(abs, series)
-                           for (shock, by_var) in pairs(solved.irfs)
+                           for (shock, by_var) in pairs(solved.irfs_by_shock)
                            for (var, series) in pairs(by_var)))
 
 r(x) = round(x; digits = 1)

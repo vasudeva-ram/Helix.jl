@@ -50,7 +50,7 @@
 
     # Identical economics ⇒ identical steady state (both solves stop at ‖F‖ ≤ ε;
     # 1e-6 leaves headroom over the ε = 1e-8 stopping rule + EGM inner tolerance).
-    vA, vB = ssA.ss_initial.vars, ssB.ss_initial.vars
+    vA, vB = ssA.initial.vars, ssB.initial.vars
     shared = intersect(keys(vA), keys(vB))
     @test !isempty(shared)
     for k in shared

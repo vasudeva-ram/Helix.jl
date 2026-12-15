@@ -2351,7 +2351,12 @@ function expand_x_full(x_genuine  :: AbstractVector{TF},
         # Exogenous values keep their own element type: the perturbation solver
         # differentiates in the shock direction with Duals in the paths.
         if ap < 1
-            haskey(ss_initial.vars, sym) && return convert(TF, Float64(ss_initial.vars[sym]))
+            # A Dual is kept: the perturbation solver differentiates in the
+            # direction of the initial state (`_initial_along`).
+            if haskey(ss_initial.vars, sym)
+                v0 = ss_initial.vars[sym]
+                return v0 isa ForwardDiff.Dual ? convert(TF, v0) : convert(TF, Float64(v0))
+            end
             sym ∈ exog_syms && return convert(TF, exog_paths[sym][1])
             helix_error(:HX_TR_EXPAND_EXPR; issue = :boundary, expr = sym,
                         sym, p = ap)

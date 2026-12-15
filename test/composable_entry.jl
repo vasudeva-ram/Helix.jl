@@ -72,7 +72,7 @@ _ce_solve(path) = (spec = build_model_from_yaml(path);
                 ss = get_steady_state(spec; ss_reduction = false);
                 @test ss.diagnostics.initial.converged;
                 (spec, ss))
-_ce_vars(ss, keys) = Float64[ss.ss_initial.vars[k] for k in keys]
+_ce_vars(ss, keys) = Float64[ss.initial.vars[k] for k in keys]
 _ce_rel(x, y) = maximum(abs.(x .- y) ./ max.(abs.(y), 1e-12))
 
 @testset "(g) the reverse sweep with entry: VJP == FD (stage 2)" begin
@@ -127,16 +127,16 @@ end
         spec, ss = _ce_solve(p)
         @test spec.space.entry.mass === nothing && spec.space.entry.growth === nothing
         @test _ce_vars(ss, keys0) == v0
-        @test ss.ss_initial.D == ss0.ss_initial.D
+        @test ss.initial.D == ss0.initial.D
     end
 
     @testset "(b) an explicit entry mass: the linear-solve steady state" begin
         p = _ce_variant(_CE_ENTRY_ANCHOR => _ce_entry("mass: \"1/3\""))
         spec, ss = _ce_solve(p)
-        @info "composable_entry (b): explicit mass 1/3 vs the base model" total_mass = sum(ss.ss_initial.D) worst_rel_vars = _ce_rel(_ce_vars(ss, keys0), v0) max_abs_D = maximum(abs.(ss.ss_initial.D .- ss0.ss_initial.D))
-        @test sum(ss.ss_initial.D) ≈ 1.0 atol = 1e-14
+        @info "composable_entry (b): explicit mass 1/3 vs the base model" total_mass = sum(ss.initial.D) worst_rel_vars = _ce_rel(_ce_vars(ss, keys0), v0) max_abs_D = maximum(abs.(ss.initial.D .- ss0.initial.D))
+        @test sum(ss.initial.D) ≈ 1.0 atol = 1e-14
         @test _ce_rel(_ce_vars(ss, keys0), v0) < 1e-8
-        @test maximum(abs.(ss.ss_initial.D .- ss0.ss_initial.D)) < 1e-9
+        @test maximum(abs.(ss.initial.D .- ss0.initial.D)) < 1e-9
     end
 
     @testset "(c) a normalisation g = 1 + n_pop: age shares ∝ (1, 1/g, 1/g²)" begin
@@ -146,7 +146,7 @@ end
         g = 1.25
         @test Helix.resolve_entry(spec.space, ss.model.params).growth == g
         n_a = spec.heterogeneity.a.n
-        ages = vec(sum(reshape(ss.ss_initial.D, n_a, 3), dims = 1))
+        ages = vec(sum(reshape(ss.initial.D, n_a, 3), dims = 1))
         @test sum(ages) ≈ 1.0 atol = 1e-12
         @test ages ≈ [1, 1/g, 1/g^2] ./ (1 + 1/g + 1/g^2) atol = 1e-12
     end
@@ -186,9 +186,9 @@ end
         @test Helix.leaky_dims(spec1.space) == [:j]
         @test spec2.space.entry.source_indices == spec1.space.entry.source_indices
         keys = collect(Helix.var_names(spec1))
-        @info "composable_entry (d): two leaky dimensions vs one bundled dimension" worst_rel_vars = _ce_rel(_ce_vars(ss2, keys), _ce_vars(ss1, keys)) max_abs_D = maximum(abs.(ss2.ss_initial.D .- ss1.ss_initial.D))
+        @info "composable_entry (d): two leaky dimensions vs one bundled dimension" worst_rel_vars = _ce_rel(_ce_vars(ss2, keys), _ce_vars(ss1, keys)) max_abs_D = maximum(abs.(ss2.initial.D .- ss1.initial.D))
         @test _ce_rel(_ce_vars(ss2, keys), _ce_vars(ss1, keys)) < 1e-8
-        @test maximum(abs.(ss2.ss_initial.D .- ss1.ss_initial.D)) < 1e-9
+        @test maximum(abs.(ss2.initial.D .- ss1.initial.D)) < 1e-9
     end
 
     @testset "(e) a permanent type next to the leaky age dimension" begin
@@ -214,7 +214,7 @@ end
                                                              skip_compilation = true)
         @test Helix.frozen_dims(spec2.space) == [:θp] && isempty(spec2.space.force_spec)
         n_a = spec2.heterogeneity.a.n
-        D2  = reshape(ss2.ss_initial.D, n_a, 3, 2)          # (a, j, θp)
+        D2  = reshape(ss2.initial.D, n_a, 3, 2)          # (a, j, θp)
         @test vec(sum(D2, dims = (1, 2))) ≈ μ atol = 1e-12
 
         # Each type at the prices of the two-type steady state: the single-type
@@ -223,7 +223,7 @@ end
             spec_k = build_model_from_yaml(_ce_variant(_CE_PARAM_ANCHOR => _ce_param("θ", θs[k]),
                                                          θ_eqs("θ")...))
             keys_k = collect(Helix.var_names(spec_k))
-            x      = Float64[ss2.ss_initial.vars[v] for v in keys_k]
+            x      = Float64[ss2.initial.vars[v] for v in keys_k]
             fp     = merge(spec_k.known_params, spec_k.ss_initial.fixed_params)
             ev     = Helix._full_point_residuals(spec_k, x, fp, Helix._het_dims(spec_k), nothing)
             @info "composable_entry (e): type $k at the two-type prices" max_abs_D = maximum(abs.(D2[:, :, k] .- μ[k] .* reshape(ev.D, n_a, 3)))
@@ -284,10 +284,10 @@ end
         spec_0, ss_0 = _ce_solve(late(0.0))
         @test spec_0.space.entry.reform !== nothing
         @test _ce_vars(ss_0, keys0) == v0
-        @test ss_0.ss_initial.D == ss0.ss_initial.D
+        @test ss_0.initial.D == ss0.initial.D
         spec_2, ss_2 = _ce_solve(late(0.2))
         n_a  = spec_2.heterogeneity.a.n
-        ages = vec(sum(reshape(ss_2.ss_initial.D, n_a, 3), dims = 1))
+        ages = vec(sum(reshape(ss_2.initial.D, n_a, 3), dims = 1))
         b    = 1 / (3 - 0.2)
         @test ages ≈ [b * 0.8, b, b] atol = 1e-12
 

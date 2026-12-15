@@ -67,7 +67,7 @@ end
 @testset "J̅_ind assembly — stacked products ≡ block loop (KS kernels, both seedings)" begin
     spec  = Helix.build_model_from_yaml(KS_YAML)
     ss    = Helix.get_steady_state(spec)
-    model, sse = ss.model, ss.ss_ending
+    model, sse = ss.model, ss.ending
     T     = model.compspec.T
     Tv    = Helix.n_total(model.heterogeneity)
     endog = collect(Helix.vars_of_type(model, :endogenous))

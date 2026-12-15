@@ -14,8 +14,8 @@
     @test Set(var_names(toy)) == Set(var_names(man))
     @test length(toy.equations) == length(man.equations)
 
-    ss_toy = get_steady_state(toy).ss_initial.vars
-    ss_man = get_steady_state(man).ss_initial.vars
+    ss_toy = get_steady_state(toy).initial.vars
+    ss_man = get_steady_state(man).initial.vars
 
     worst = 0.0
     for k in keys(ss_toy)

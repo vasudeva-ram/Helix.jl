@@ -88,8 +88,8 @@ end
 Output of `get_steady_state`. Bundles everything downstream steps need.
 
 Fields:
-- `ss_initial`  — initial `SteadyState`
-- `ss_ending`   — ending `SteadyState` (identical to `ss_initial` for transitory shocks)
+- `initial`     — initial `SteadyState`
+- `ending`      — ending `SteadyState` (identical to `initial` for transitory shocks)
 - `model`       — fully concrete `SequenceModel` (all params resolved, no NaN)
 - `spec`        — the original `ModelSpec` (kept for bounds / solver metadata)
 - `diagnostics` — `NamedTuple (; initial, ending)` of [`SSDiagnostics`](@ref) captured
@@ -97,8 +97,8 @@ Fields:
   of the point `find_ss` actually reached (converged or floored).
 """
 struct SteadyStateResult
-    ss_initial  :: SteadyState
-    ss_ending   :: SteadyState
+    initial     :: SteadyState
+    ending      :: SteadyState
     model       :: SequenceModel
     spec        :: ModelSpec
     diagnostics :: NamedTuple
@@ -211,14 +211,14 @@ end
 # residual exactly like a loaded file, and stops if it does not check out.
 _use_payloads(::Nothing) = nothing
 _use_payloads(r::SteadyStateResult) =
-    (initial = _use_payload(r.ss_initial, r.model.params;
-                            egm = _initial_warmstart_of(r.ss_initial, r.ss_ending, r.model)),
-     ending  = _use_payload(r.ss_ending,  r.model.params; egm = _ss_warmstart_of(r.model)))
+    (initial = _use_payload(r.initial, r.model.params;
+                            egm = _initial_warmstart_of(r.initial, r.ending, r.model)),
+     ending  = _use_payload(r.ending,  r.model.params; egm = _ss_warmstart_of(r.model)))
 _use_payloads(s::SolvedModel) =
-    (initial = _use_payload(s.steady_states.initial.state, s.model.params;
-                            egm = _initial_warmstart_of(s.steady_states.initial.state,
-                                                        s.steady_states.ending.state, s.model)),
-     ending  = _use_payload(s.steady_states.ending.state,  s.model.params;
+    (initial = _use_payload(s.steady_states.initial, s.model.params;
+                            egm = _initial_warmstart_of(s.steady_states.initial,
+                                                        s.steady_states.ending, s.model)),
+     ending  = _use_payload(s.steady_states.ending,  s.model.params;
                             egm = _ss_warmstart_of(s.model)))
 
 
@@ -252,13 +252,13 @@ function _get_jacobian(ss::SteadyStateResult) :: SparseMatrixCSC{Float64,Int}
         joins = !is_rank(ss.spec)
         joins && _prewarm_inflight() && _join_prewarm!()
         tr = build_transition_reduction(ss.spec)
-        tr = _tr_pivot_guard_at_ss!(ss.spec, tr, ss.ss_ending, ss.model)
+        tr = _tr_pivot_guard_at_ss!(ss.spec, tr, ss.ending, ss.model)
         _print_jacobian_stage_block(tr, ss.spec)
         _restore_ss_warmstart!(ss.model)   # canonical cache state for J̄: the find_ss state
         J = if !isempty(tr.sequential_steps)
-            getSteadyStateJacobianReduced(ss.ss_ending, ss.model, tr)
+            getSteadyStateJacobianReduced(ss.ending, ss.model, tr)
         else
-            getSteadyStateJacobian(ss.ss_ending, ss.model)
+            getSteadyStateJacobian(ss.ending, ss.model)
         end
         dt = _stage_end(:jacobian, t0)
         _print_jacobian_closer(dt)
@@ -312,7 +312,7 @@ function _solve_transition(ss::SteadyStateResult,
                           strict_rank::Bool = false,
                           max_iter::Int = 100,
                           warm_start::Union{Nothing, SolvedModel} = nothing) :: SolvedModel
-    @unpack ss_initial, ss_ending, model, spec = ss
+    ss_initial, ss_ending, model, spec = ss.initial, ss.ending, ss.model, ss.spec
 
     _log_resume!(spec)   # final step of the run; the log closes when it ends
     try
@@ -362,8 +362,8 @@ function _solve_transition(ss::SteadyStateResult,
 end
 
 function solve_transition(spec::ModelSpec, solved::SolvedModel; kwargs...) :: Union{SolvedModel, Nothing}
-    ss = SteadyStateResult(solved.steady_states.initial.state,
-                           solved.steady_states.ending.state,
+    ss = SteadyStateResult(solved.steady_states.initial,
+                           solved.steady_states.ending,
                            solved.model, spec, solved.diagnostics)
     return solve_transition(ss, solved.jacobian; warm_start = solved, kwargs...)
 end
@@ -594,14 +594,11 @@ function _build_solved_model(result,
     # merge: endogenous → exogenous
     sequences = merge(endog_seqs, exog_paths)
 
-    # ── Steady-state NamedTuples ───────────────────────────────────────────────
-    # `state` carries the full SteadyState (policies, Λ, D) so the SS explorers
-    # can run off a SolvedModel directly. Persistence (Results.jl) extracts
-    # `vars` explicitly, so the extra key never reaches disk.
-    steady_states = (
-        initial = (vars = ss_initial.vars, state = ss_initial),
-        ending  = (vars = ss_ending.vars,  state = ss_ending),
-    )
+    # ── Steady states ─────────────────────────────────────────────────────────
+    # The `SteadyState` objects themselves (variables, policies, Λ, D), under
+    # the same two names as on a `SteadyStateResult`. Persistence (Results.jl)
+    # writes their `vars` only.
+    steady_states = (initial = ss_initial, ending = ss_ending)
 
     diagnostics = (
         converged      = result.converged,
@@ -613,17 +610,12 @@ function _build_solved_model(result,
     # For transitory shocks ss_initial == ss_ending, so this matches the standard
     # impulse-response convention. For permanent shocks the IRF asymptotes to
     # ss_ending - ss_initial, which represents the long-run change.
-    ss_full_initial = NamedTuple(ss_initial.vars)
-    irf_pairs = Pair{Symbol, Vector{Float64}}[]
-    for k in keys(sequences)
-        haskey(ss_full_initial, k) || continue
-        push!(irf_pairs, k => sequences[k] .- Float64(ss_full_initial[k]))
-    end
-    irfs = (; irf_pairs...)
+    irfs = _deviation_from_initial(sequences, ss_initial)
 
     return SolvedModel(
         sequences,
         irfs,
+        NamedTuple(),                  # irfs_by_shock: a nonlinear path is not a sum of responses
         policy_seqs,
         D_seqs,
         steady_states,

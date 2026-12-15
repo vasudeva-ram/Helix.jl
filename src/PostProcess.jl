@@ -136,12 +136,12 @@ steady state (`getSteadyStateJacobian`). Reports the singular spectrum and, at
 (redundant equation, as `(eq, period)`) — the standard rank-deficiency probe for
 determinacy / closure diagnosis.
 
-`ss` is a `SteadyStateResult` (has `.ss_ending` and `.model`). Returns
+`ss` is a `SteadyStateResult` (has `.ending` and `.model`). Returns
 `(; J, S, right_null, left_null)` where the null entries are `(label, period, weight)`.
 """
 function transition_jacobian_svd(ss; k::Int = 8, verbose::Bool = true, io = stdout)
     model = ss.model
-    J   = getSteadyStateJacobian(ss.ss_ending, model)
+    J   = getSteadyStateJacobian(ss.ending, model)
     T   = model.compspec.T
     nv  = size(J, 1) ÷ (T - 1)
     # Column labels: J's unknowns are the :endogenous variables, in

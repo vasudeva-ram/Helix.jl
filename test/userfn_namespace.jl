@@ -107,7 +107,7 @@ end
     pA = mk("A", "marginal_utility(scope, c) = c^(-scope.params.γ)")
     pB = mk("B", "marginal_utility(scope, c) = 1.1 * c^(-scope.params.γ)")
     A    = _quiet(() -> build_model(pA))
-    ss_A = _quiet(() -> get_steady_state(A)).ss_ending.vars
+    ss_A = _quiet(() -> get_steady_state(A)).ending.vars
     _quiet(() -> build_model(pB))
-    @test _quiet(() -> get_steady_state(A)).ss_ending.vars == ss_A
+    @test _quiet(() -> get_steady_state(A)).ending.vars == ss_A
 end

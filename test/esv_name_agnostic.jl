@@ -45,7 +45,7 @@
         # must reproduce it exactly (same equations, same grids, same
         # calibration — only symbol names differ).
         for v in (:Y, :L, :w, :π, :Div, :Tax, :r, :β, :A, :C, :N)
-            @test isapprox(ss_base.ss_initial.vars[v], ss_ren.ss_initial.vars[v];
+            @test isapprox(ss_base.initial.vars[v], ss_ren.initial.vars[v];
                            atol = 1e-9)
         end
     finally

@@ -18,7 +18,7 @@
     end
 
     ssr = get_steady_state(spec)
-    ssi = ssr.ss_initial
+    ssi = ssr.initial
 
     α, δ, R = 0.3, 0.1, 1.05
     ω  = (0.6, 0.4)

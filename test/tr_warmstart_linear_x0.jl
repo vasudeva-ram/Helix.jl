@@ -33,15 +33,15 @@ const _KS_YAML = joinpath(@__DIR__, "models", "krusell_smith", "KrusellSmith_com
     tr     = build_transition_reduction(spec)
     has_tr = !isempty(tr.sequential_steps)
     trk = has_tr ? tr : nothing
-    x0  = Helix._flat_x0(mod, trk, ss.ss_ending)
+    x0  = Helix._flat_x0(mod, trk, ss.ending)
 
     @testset "the production solve starts from the perturbation path" begin
-        flat = NewtonRaphsonHANK(x0, J, exog_paths, mod, ss.ss_initial, ss.ss_ending;
+        flat = NewtonRaphsonHANK(x0, J, exog_paths, mod, ss.initial, ss.ending;
                                  solver = :gmres, max_iter = 50, tr = trk)
         prod = Helix.solve_transition(ss, J)
         @test flat.converged && prod.diagnostics.converged
         @test prod.diagnostics.n_iterations <= flat.n_iterations
-        xf  = has_tr ? Helix.expand_x_full(flat.x, exog_paths, mod, tr, ss.ss_initial, ss.ss_ending) : flat.x
+        xf  = has_tr ? Helix.expand_x_full(flat.x, exog_paths, mod, tr, ss.initial, ss.ending) : flat.x
         n_e = mod.compspec.n_endog
         for (j, k) in enumerate(vars_of_type(mod, :endogenous))
             k in (:K, :r) || continue
@@ -50,15 +50,15 @@ const _KS_YAML = joinpath(@__DIR__, "models", "krusell_smith", "KrusellSmith_com
     end
 
     @testset "keep and reset converge to the same path; bad policy rejected" begin
-        rk = NewtonRaphsonHANK(x0, J, exog_paths, mod, ss.ss_initial, ss.ss_ending;
+        rk = NewtonRaphsonHANK(x0, J, exog_paths, mod, ss.initial, ss.ending;
                                solver = :gmres, max_iter = 50, tr = trk, warmstart = :keep)
-        rr = NewtonRaphsonHANK(x0, J, exog_paths, mod, ss.ss_initial, ss.ss_ending;
+        rr = NewtonRaphsonHANK(x0, J, exog_paths, mod, ss.initial, ss.ending;
                                solver = :gmres, max_iter = 50, tr = trk, warmstart = :reset)
         @test rk.converged && rr.converged
         @test maximum(abs.(rk.x .- rr.x)) < 1e-6
         @test rk.n_iterations <= rr.n_iterations + 1    # a warm start never costs iterations
-        @test_throws ArgumentError NewtonRaphsonHANK(x0, J, exog_paths, mod, ss.ss_initial,
-                                                     ss.ss_ending; tr = trk, warmstart = :warm)
+        @test_throws ArgumentError NewtonRaphsonHANK(x0, J, exog_paths, mod, ss.initial,
+                                                     ss.ending; tr = trk, warmstart = :warm)
     end
 
     @testset "perturbation → nonlinear continuation: solve_transition(spec, solved)" begin
@@ -87,7 +87,7 @@ const _KS_YAML = joinpath(@__DIR__, "models", "krusell_smith", "KrusellSmith_com
         # One steady state (a transitory shock): `use` reads only the `initial`
         # label, so it carries the snapshot too (2026-11-29, cache review item 4).
         # With two steady states only the ending label carries it.
-        @test (pl0.egm !== nothing) == (ss.ss_initial === ss.ss_ending)
+        @test (pl0.egm !== nothing) == (ss.initial === ss.ending)
         # structural equality with the in-memory snapshot
         snap = cf.ss_warmstart[]
         flat(s) = s isa Tuple ? [s] : s

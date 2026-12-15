@@ -25,7 +25,7 @@
     olg_yaml = joinpath(@__DIR__, "models", "olg", "OLG_3period.yaml")
     spec = build_model_from_yaml(olg_yaml)
     ss   = get_steady_state(spec; ss_reduction = false)
-    mod, ssi, sse = ss.model, ss.ss_initial, ss.ss_ending
+    mod, ssi, sse = ss.model, ss.initial, ss.ending
     @test ss.diagnostics.initial.converged
 
     T1 = mod.compspec.T - 1

@@ -20,7 +20,7 @@ import Helix: build_model_from_yaml, get_steady_state, build_transition_reductio
     mod  = ss.model
     T1   = mod.compspec.T - 1
     ek   = vars_of_type(mod, :exogenous)
-    flat = NamedTuple{Tuple(ek)}(Tuple(fill(Float64(ss.ss_ending.vars[k]), T1) for k in ek))
+    flat = NamedTuple{Tuple(ek)}(Tuple(fill(Float64(ss.ending.vars[k]), T1) for k in ek))
     rng  = MersenneTwister(11)
 
     function check(J, rf, x_ss, tag)
@@ -42,17 +42,17 @@ import Helix: build_model_from_yaml, get_steady_state, build_transition_reductio
     tr = build_transition_reduction(spec)
     @test !isempty(tr.sequential_steps)
     Helix._restore_ss_warmstart!(mod)
-    J_on = getSteadyStateJacobianReduced(ss.ss_ending, mod, tr)
-    rf_on = build_residual_fn(mod, ss.ss_ending, ss.ss_ending; tr = tr)
+    J_on = getSteadyStateJacobianReduced(ss.ending, mod, tr)
+    rf_on = build_residual_fn(mod, ss.ending, ss.ending; tr = tr)
     sk = tr.genuine_var_keys
-    x_on = Float64[ss.ss_ending.vars[sk[j]] for t in 1:T1 for j in eachindex(sk)]
+    x_on = Float64[ss.ending.vars[sk[j]] for t in 1:T1 for j in eachindex(sk)]
     check(J_on, rf_on, x_on, "reduction ON")
 
     Helix._restore_ss_warmstart!(mod)
-    J_off = getSteadyStateJacobian(ss.ss_ending, mod)
-    rf_off = build_residual_fn(mod, ss.ss_ending, ss.ss_ending)
+    J_off = getSteadyStateJacobian(ss.ending, mod)
+    rf_off = build_residual_fn(mod, ss.ending, ss.ending)
     ek2 = collect(vars_of_type(mod, :endogenous))
-    x_off = Float64[ss.ss_ending.vars[ek2[j]] for t in 1:T1 for j in eachindex(ek2)]
+    x_off = Float64[ss.ending.vars[ek2[j]] for t in 1:T1 for j in eachindex(ek2)]
     check(J_off, rf_off, x_off, "reduction OFF")
 
     # ── The household kernel, column by column (A2, 2026-12-12; promoted from
@@ -63,7 +63,7 @@ import Helix: build_model_from_yaml, get_steady_state, build_transition_reductio
     # along that same unit direction. The check above sees the kernel only
     # through J̄·v, after the distribution has averaged it.
     @testset "household kernel: a JBI column == the JVP of BackwardIteration" begin
-        st  = ss.ss_ending
+        st  = ss.ending
         tk  = Helix._hh_forward_layout(st, mod).track_keys
         ne  = length(ek2)
         back(xv) = (ps = Helix.BackwardIteration(xv, flat, mod, st);
@@ -93,7 +93,7 @@ import Helix: build_model_from_yaml, get_steady_state, build_transition_reductio
     # branch passed (the unconstrained branch asked just outside its knots, a
     # tie at the kink) must stay few and nearly empty of households.
     @testset "branch selection at the steady state: no binding branch with a negative multiplier" begin
-        st = ss.ss_ending
+        st = ss.ending
         xV = Float64[st.vars[k] for k in Helix.var_names(spec)]
         Helix._restore_ss_warmstart!(mod)
         Helix._debug_branch_select[] = Any[]
@@ -137,7 +137,7 @@ import Helix: build_model_from_yaml, get_steady_state, build_transition_reductio
         ss2, _, diag2 = Helix.find_ss(spec, sswp, "ending")
         @test diag2.converged
         hk = Set(vars_of_type(spec, :heterogeneous))
-        s1 = ss.ss_ending
+        s1 = ss.ending
         @test all(ss2.vars[k] == s1.vars[k] for k in keys(s1.vars) if k ∉ hk)
         @test all(isapprox(ss2.vars[k], s1.vars[k]; rtol = 1e-7, atol = 1e-7) for k in hk)
         @test isapprox(ss2.D, s1.D; rtol = 1e-6)

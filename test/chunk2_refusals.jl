@@ -363,8 +363,9 @@
             write(path, replace(rsrc, a => b; count = 1))
             try
                 solved = solve_model(build_model(path))
-                @test collect(keys(solved.irfs)) == [:Z]
-                @test all(v -> maximum(abs, v) < 1e-8, values(solved.irfs.Z))
+                @test !isempty(solved.irfs)
+                @test all(v -> maximum(abs, v) < 1e-8, values(solved.irfs))
+                @test isempty(solved.irfs_by_shock)
                 @test maximum(abs, solved.sequences.K .- solved.steady_states.ending.vars.K) < 1e-8
             finally
                 rm(path; force = true)

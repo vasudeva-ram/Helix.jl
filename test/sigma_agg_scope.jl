@@ -68,7 +68,7 @@ using Helix
 
     spec = Helix.build_model(p_pert)
     ss   = Helix.get_steady_state(spec)
-    v    = ss.ss_initial.vars
+    v    = ss.initial.vars
     @test ss.diagnostics.initial.converged
     @test isapprox(v[:W], (1 + v[:r]) * v[:K]; rtol = 1e-8)
     @test isapprox(v[:R], v[:r]; atol = 1e-10)

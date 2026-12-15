@@ -18,7 +18,7 @@ Public API:
 `a` and `b` can each be a `SolvedModel`, a `LoadedResults`, or a directory path.
 """
 
-const RESULTS_SCHEMA_VERSION = 1
+const RESULTS_SCHEMA_VERSION = 2   # 2 (2026-12-15): `irfs` flat under both methods, `irfs_by_shock` beside it
 const NPZ_KEY_SEP = "__"
 const HELIX_DIR_SUFFIX = ".helix"
 
@@ -39,8 +39,10 @@ struct LoadedResults
     params         :: Dict{Symbol, Float64}
     exog_grids     :: Dict{Symbol, Vector{Float64}}
     sequences      :: Dict{Symbol, Vector{Float64}}
-    # PF: Dict{var => Vector{Float64}}. Pert: Dict{shock => Dict{var => Vector{Float64}}}.
-    irfs           :: Dict{Symbol, Any}
+    # var => the path's deviation from the initial steady state, under both methods.
+    irfs           :: Dict{Symbol, Vector{Float64}}
+    # Perturbation: shock => (var => Vector{Float64}). Perfect foresight: empty.
+    irfs_by_shock  :: Dict{Symbol, Dict{Symbol, Vector{Float64}}}
     # PF: Dict{var => Array{Float64,3}} of shape (T-1, d1, d2). Pert: empty.
     policies       :: Dict{Symbol, Array{Float64, 3}}
     # One row per stored period, N cells; zeros(0, 0) when the solve stored none.
@@ -109,34 +111,25 @@ function save_results(solved::SolvedModel, dir::AbstractString)
     end
 
     # ── irfs ─────────────────────────────────────────────────────────────────
-    irfs_schema = if method == "perfect_foresight"
-        var_keys = collect(keys(solved.irfs))
-        for v in var_keys
-            vstr = String(v)
-            npz_data[_npz_key("irfs", name_to_slug[vstr])] = collect(Float64, solved.irfs[v])
-        end
-        Dict{String, Any}(
-            "kind" => "pf",
-            "shocks" => String[],
-            "variables" => [String(v) for v in var_keys],
-        )
-    else
-        # No shock (a permanent change whose paths jump at once to their new
-        # values, found 2026-12-07): no impulse response, and the paths are in
-        # `sequences`.
-        shock_keys = collect(keys(solved.irfs))
-        var_keys = isempty(shock_keys) ? Symbol[] : collect(keys(solved.irfs[shock_keys[1]]))
-        for s in shock_keys, v in var_keys
-            sstr = String(s); vstr = String(v)
-            npz_data[_npz_key("irfs", name_to_slug[sstr], name_to_slug[vstr])] =
-                collect(Float64, solved.irfs[s][v])
-        end
-        Dict{String, Any}(
-            "kind" => "pert",
-            "shocks" => [String(s) for s in shock_keys],
-            "variables" => [String(v) for v in var_keys],
-        )
+    # Flat under both methods (schema 2, 2026-12-15): the path as its deviation
+    # from the initial steady state.
+    irf_vars = collect(keys(solved.irfs))
+    for v in irf_vars
+        npz_data[_npz_key("irfs", name_to_slug[String(v)])] = collect(Float64, solved.irfs[v])
     end
+    irfs_schema = Dict{String, Any}("variables" => [String(v) for v in irf_vars])
+
+    # ── irfs_by_shock (perturbation; empty under perfect foresight) ──────────
+    shock_keys = collect(keys(solved.irfs_by_shock))
+    by_shock_vars = isempty(shock_keys) ? Symbol[] : collect(keys(solved.irfs_by_shock[shock_keys[1]]))
+    for sh in shock_keys, v in by_shock_vars
+        npz_data[_npz_key("irfs_by_shock", name_to_slug[String(sh)], name_to_slug[String(v)])] =
+            collect(Float64, solved.irfs_by_shock[sh][v])
+    end
+    by_shock_schema = Dict{String, Any}(
+        "shocks"    => [String(sh) for sh in shock_keys],
+        "variables" => [String(v) for v in by_shock_vars],
+    )
 
     # ── policies ─────────────────────────────────────────────────────────────
     policy_vars = String[]
@@ -182,6 +175,7 @@ function save_results(solved::SolvedModel, dir::AbstractString)
         "indexing"    => "0-based",
         "sequences"   => Dict{String, Any}("variables" => seq_vars),
         "irfs"        => irfs_schema,
+        "irfs_by_shock" => by_shock_schema,
         "policies"    => Dict{String, Any}("variables" => policy_vars,
                                             "shape"     => policy_shapes),
         "distributions" => Dict{String, Any}("shape" => dist_shape),
@@ -270,24 +264,20 @@ function load_results(dir::AbstractString)::LoadedResults
         sequences[Symbol(vstr)] = Vector{Float64}(npz["sequences" * sep * slug_of(vstr)])
     end
 
-    # irfs (shape depends on kind: "pf" → flat NT-equivalent; "pert" → nested)
-    irfs = Dict{Symbol, Any}()
-    irfs_kind = String(schema.irfs.kind)
-    if irfs_kind == "pert"
-        for s in schema.irfs.shocks
-            sstr = String(s)
-            inner = Dict{Symbol, Vector{Float64}}()
-            for v in schema.irfs.variables
-                vstr = String(v)
-                inner[Symbol(vstr)] = Vector{Float64}(npz["irfs" * sep * slug_of(sstr) * sep * slug_of(vstr)])
-            end
-            irfs[Symbol(sstr)] = inner
-        end
-    elseif irfs_kind == "pf"
-        for v in schema.irfs.variables
+    irfs = Dict{Symbol, Vector{Float64}}()
+    for v in schema.irfs.variables
+        vstr = String(v)
+        irfs[Symbol(vstr)] = Vector{Float64}(npz["irfs" * sep * slug_of(vstr)])
+    end
+    irfs_by_shock = Dict{Symbol, Dict{Symbol, Vector{Float64}}}()
+    for sh in schema.irfs_by_shock.shocks
+        sstr = String(sh)
+        inner = Dict{Symbol, Vector{Float64}}()
+        for v in schema.irfs_by_shock.variables
             vstr = String(v)
-            irfs[Symbol(vstr)] = Vector{Float64}(npz["irfs" * sep * slug_of(vstr)])
+            inner[Symbol(vstr)] = Vector{Float64}(npz["irfs_by_shock" * sep * slug_of(sstr) * sep * slug_of(vstr)])
         end
+        irfs_by_shock[Symbol(sstr)] = inner
     end
 
     # policies
@@ -332,7 +322,7 @@ function load_results(dir::AbstractString)::LoadedResults
     meta = _json_obj_to_dict(json_root.meta)
     diagnostics = _json_obj_to_dict(json_root.diagnostics)
 
-    return LoadedResults(sv, meta, params, exog_grids, sequences, irfs,
+    return LoadedResults(sv, meta, params, exog_grids, sequences, irfs, irfs_by_shock,
                          policies, distributions, steady_states, jacobian, diagnostics)
 end
 
@@ -359,7 +349,8 @@ function diff_results(a, b; atol::Real=1e-10, rtol::Real=1e-8)::ResultsDiff
     push!(fields, _diff_named_scalars("params",     A.params,     B.params,     atol, rtol))
     push!(fields, _diff_named_arrays("exog_grids",  A.exog_grids, B.exog_grids, atol, rtol))
     push!(fields, _diff_named_arrays("sequences",   A.sequences,  B.sequences,  atol, rtol))
-    push!(fields, _diff_irfs(A.irfs, B.irfs, atol, rtol))
+    push!(fields, _diff_named_arrays("irfs", A.irfs, B.irfs, atol, rtol))
+    push!(fields, _diff_irfs(A.irfs_by_shock, B.irfs_by_shock, atol, rtol))
     push!(fields, _diff_named_arrays("policies",    A.policies,   B.policies,   atol, rtol))
     push!(fields, _diff_array("distributions",      A.distributions, B.distributions, atol, rtol))
     push!(fields, _diff_steady_states(A.steady_states, B.steady_states, atol, rtol))
@@ -474,16 +465,11 @@ function _build_slug_machinery(solved::SolvedModel, method::AbstractString)
 
     for k in keys(solved.sequences); register(String(k), "sequences"); end
     for k in keys(solved.policies);  register(String(k), "policies");  end
-    if method == "perturbation"
-        for s in keys(solved.irfs)
-            register(String(s), "irfs.shocks")
-            for v in keys(solved.irfs[s])
-                register(String(v), "irfs.variables")
-            end
-        end
-    else  # perfect_foresight: irfs is a flat NT keyed by variable
-        for v in keys(solved.irfs)
-            register(String(v), "irfs.variables")
+    for v in keys(solved.irfs); register(String(v), "irfs.variables"); end
+    for sh in keys(solved.irfs_by_shock)
+        register(String(sh), "irfs_by_shock.shocks")
+        for v in keys(solved.irfs_by_shock[sh])
+            register(String(v), "irfs_by_shock.variables")
         end
     end
 
@@ -505,20 +491,10 @@ function _to_loaded(solved::SolvedModel)::LoadedResults
         sequences[k] = collect(Float64, v)
     end
 
-    irfs = Dict{Symbol, Any}()
-    if method == "perturbation"
-        for (s, inner_nt) in pairs(solved.irfs)
-            inner = Dict{Symbol, Vector{Float64}}()
-            for (v, x) in pairs(inner_nt)
-                inner[v] = collect(Float64, x)
-            end
-            irfs[s] = inner
-        end
-    else  # PF: flat NT keyed by variable
-        for (v, x) in pairs(solved.irfs)
-            irfs[v] = collect(Float64, x)
-        end
-    end
+    irfs = Dict{Symbol, Vector{Float64}}(v => collect(Float64, x) for (v, x) in pairs(solved.irfs))
+    irfs_by_shock = Dict{Symbol, Dict{Symbol, Vector{Float64}}}(
+        sh => Dict{Symbol, Vector{Float64}}(v => collect(Float64, x) for (v, x) in pairs(inner))
+        for (sh, inner) in pairs(solved.irfs_by_shock))
 
     policies = Dict{Symbol, Array{Float64, 3}}()
     for (k, v) in pairs(solved.policies)
@@ -567,7 +543,7 @@ function _to_loaded(solved::SolvedModel)::LoadedResults
 
     return LoadedResults(
         RESULTS_SCHEMA_VERSION, meta, params, exog_grids,
-        sequences, irfs, policies, distributions, steady_states,
+        sequences, irfs, irfs_by_shock, policies, distributions, steady_states,
         SparseMatrixCSC(solved.jacobian), diagnostics,
     )
 end
@@ -707,27 +683,12 @@ function _diff_array(name, a::AbstractArray, b::AbstractArray, atol, rtol)
 end
 
 function _diff_irfs(A::AbstractDict, B::AbstractDict, atol, rtol)
-    if isempty(A) && isempty(B)
-        return FieldDiff("irfs", true, 0.0, "empty")
-    end
-    if isempty(A) || isempty(B)
-        return FieldDiff("irfs", false, NaN, "one side empty, other populated")
-    end
-    # Detect shape: PF (flat var → Vector) vs pert (nested shock → Dict).
-    sample_a = first(values(A)); sample_b = first(values(B))
-    a_nested = sample_a isa AbstractDict
-    b_nested = sample_b isa AbstractDict
-    if a_nested != b_nested
-        return FieldDiff("irfs", false, NaN, "shape mismatch (one nested, one flat)")
-    end
-    if !a_nested
-        # PF flat — same logic as named-array diff
-        return _diff_named_arrays("irfs", A, B, atol, rtol)
-    end
-    # Pert nested
+    name = "irfs_by_shock"
+    isempty(A) && isempty(B) && return FieldDiff(name, true, 0.0, "empty")
+    (isempty(A) || isempty(B)) && return FieldDiff(name, false, NaN, "one side empty, other populated")
     sA = sort(collect(keys(A))); sB = sort(collect(keys(B)))
     if sA != sB
-        return FieldDiff("irfs", false, NaN,
+        return FieldDiff(name, false, NaN,
                          "shock set mismatch (only-a: $(setdiff(sA, sB)), only-b: $(setdiff(sB, sA)))")
     end
     max_abs = 0.0; worst = ""; pass = true
@@ -738,7 +699,7 @@ function _diff_irfs(A::AbstractDict, B::AbstractDict, atol, rtol)
             max_abs = sub.max_abs_diff; worst = String(s)
         end
     end
-    return FieldDiff("irfs", pass, max_abs, pass ? "ok ($(length(sA)) shocks)" : "worst shock: $worst")
+    return FieldDiff(name, pass, max_abs, pass ? "ok ($(length(sA)) shocks)" : "worst shock: $worst")
 end
 
 function _diff_steady_states(A::NamedTuple, B::NamedTuple, atol, rtol)
@@ -940,9 +901,9 @@ end
 "Uniform `use` payload from in-memory objects (the programmatic route)."
 function _use_payload(ss::SteadyState, params_nt; origin::String = "in-memory steady state",
                       egm = nothing)
-    value = ss.value === nothing ? nothing :
-            Dict{Symbol, Matrix{Float64}}(k => Matrix{Float64}(ss.value[k])
-                                          for k in keys(ss.value))
+    value = ss.marg_value === nothing ? nothing :
+            Dict{Symbol, Matrix{Float64}}(k => Matrix{Float64}(ss.marg_value[k])
+                                          for k in keys(ss.marg_value))
     return (; vars   = Dict{Symbol, Float64}(k => Float64(v) for (k, v) in pairs(ss.vars)),
               params = Dict{Symbol, Float64}(k => Float64(v) for (k, v) in pairs(params_nt)),
               value, origin, path = nothing, sel = nothing, egm)
@@ -1040,19 +1001,19 @@ function save_steady_state(result::SteadyStateResult, path::AbstractString)
     # the initial search; the ending search takes them as known.
     steady = sort!(String.(collect(keys(result.spec.unknown_params))))
     return _save_ss_store(path,
-        (initial = _use_payload(result.ss_initial, result.model.params;
-                                egm = _initial_warmstart_of(result.ss_initial, result.ss_ending, result.model)),
-         ending  = _use_payload(result.ss_ending,  result.model.params;
+        (initial = _use_payload(result.initial, result.model.params;
+                                egm = _initial_warmstart_of(result.initial, result.ending, result.model)),
+         ending  = _use_payload(result.ending,  result.model.params;
                                 egm = _ss_warmstart_of(result.model)));
         steady_params = (initial = steady, ending = String[]))
 end
 
 function save_steady_state(solved::SolvedModel, path::AbstractString)
     return _save_ss_store(path,
-        (initial = _use_payload(solved.steady_states.initial.state, solved.model.params;
-                                egm = _initial_warmstart_of(solved.steady_states.initial.state,
-                                                            solved.steady_states.ending.state, solved.model)),
-         ending  = _use_payload(solved.steady_states.ending.state,  solved.model.params;
+        (initial = _use_payload(solved.steady_states.initial, solved.model.params;
+                                egm = _initial_warmstart_of(solved.steady_states.initial,
+                                                            solved.steady_states.ending, solved.model)),
+         ending  = _use_payload(solved.steady_states.ending,  solved.model.params;
                                 egm = _ss_warmstart_of(solved.model))))
 end
 
