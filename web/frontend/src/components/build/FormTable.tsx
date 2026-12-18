@@ -4,8 +4,9 @@
 // FormTable.tsx — every list of the workspace form is one of these tables
 // (form redesign 2026-11-14, Docs/form_redesign_spec.md §5.5). The column
 // headings are the only headings: a darker rule above the heading row, the
-// first heading oxblood and naming the kind of row, a "?" beside it, and
-// "+ Add …" at the right end. Rows at rest are plain lines; one row at a time
+// first heading naming the kind of row, a "?" beside it, and "+ Add a …" as
+// the last line under the rows (look round, 2026-12-13; before it, at the
+// right end of the heading row). Rows at rest are plain lines; one row at a time
 // is open for editing (useActiveRow in kit.tsx), with its cells as fields.
 //
 // The column widths are CSS variables (--cols, and --cols-narrow below 960px
@@ -27,7 +28,7 @@ export interface FormTableProps {
       default), takes the row's whole width ('full'), or stays ('keep'). */
   narrow?: 'under' | 'full' | 'keep'
   help?: HelpTopic
-  /** "+ Add policy": the words after "+ Add ". */
+  /** "+ Add a policy": the words after the article. */
   addLabel?: string
   onAdd?: () => void
   /** An add control of its own (the guess picker), in place of addLabel. */
@@ -47,16 +48,15 @@ export default function FormTable({
 }: FormTableProps) {
   const style = { '--cols': cols, ...(colsNarrow ? { '--cols-narrow': colsNarrow } : {}) } as CSSProperties
   const add = addSlot ?? (addLabel && onAdd
-    ? <button type="button" className="link-ox ft-add" onClick={onAdd}>+ Add {addLabel}</button>
+    ? <button type="button" className="link-ox ft-add" onClick={onAdd}>+ Add {/^[aeiou]/i.test(addLabel) ? 'an' : 'a'} {addLabel}</button>
     : null)
   return (
     <div className={`ft ${first ? 'first' : ''} ${narrow === 'keep' ? 'keep3' : narrow === 'full' ? 'full3' : ''}`}
       style={style} role="group" aria-label={label}>
-      <div className={`ft-head ${add ? 'has-add' : ''}`}>
+      <div className="ft-head">
         <span className="ft-h">{headings[0]}{help && <HelpButton topic={help} />}</span>
         <span className="ft-h">{headings[1]}</span>
         <span className="ft-h ft-h3">{headings[2]}</span>
-        {add}
       </div>
       {/* The body takes focus itself (never by Tab), so a click on its blank
           space keeps focus inside and the open row stays open. */}
@@ -66,6 +66,7 @@ export default function FormTable({
           <div className="ft-row-wrap"><div className="ft-row"><span className="ft-empty">{empty}</span></div></div>
         )}
       </div>
+      {add && <div className="ft-addline">{add}</div>}
     </div>
   )
 }

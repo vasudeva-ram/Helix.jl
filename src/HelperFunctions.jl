@@ -32,7 +32,7 @@ Calculates the invariant distribution of a Markov chain with transition matrix Î
 
 The solve fixes the mass of one state, the pinned state, at one, drops that
 state's balance equation, solves the sparse system of the other states, and
-normalises (the linear-system trick of
+normalizes (the linear-system trick of
 https://discourse.julialang.org/t/stationary-distribution-with-sparse-transition-matrix/40301/8).
 That needs mass in the pinned state. `pin` (state 1 unless the caller knows a
 better one) is only where the solve starts: if the pinned state turns out to
@@ -40,7 +40,7 @@ hold next to no mass, or the system is singular, the solve is repeated with the
 heaviest state pinned (`_stationary_pinned`). A model whose state 1 holds mass
 gets the answer of the first solve, bit for bit as before 2026-12-05.
 
-For ForwardDiff dual-number inputs, dispatch goes to the specialised overload in
+For ForwardDiff dual-number inputs, dispatch goes to the specialized overload in
 ForwardIteration.jl, which pins the same state and avoids propagating duals
 through SuiteSparse via the Sherman-Morrison formula.
 """
@@ -105,7 +105,7 @@ end
 The stationary distribution of the column-stochastic `Î T` from a solve whose
 pinned state holds mass. Fixing D[k] = 1 is a division by the mass of state k.
 With no mass there the system is singular in exact arithmetic, and what a solve
-then returns is left to rounding: on the Mac numbers of size 1e16 that normalise
+then returns is left to rounding: on the Mac numbers of size 1e16 that normalize
 to the right distribution, on Linux x86 a `SingularException`, which the
 steady-state search took for a bad trial point (found by CI, 2026-12-05, on the
 model of test/name_independence.jl, whose state 1 holds no mass).

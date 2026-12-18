@@ -11,6 +11,7 @@ import {
   referenceDoc, BIB, BIB_SOURCE, bibEntry, citeLookup, citedOn, LITERATURE_PATH, REGISTRY,
 } from '../../lib/referenceSources'
 import { referenceHtml, entryLinks, bibText, type BibEntry } from '../../lib/bib'
+import { referenceTemplate } from '../../lib/referenceTemplate'
 import type { RegistryEntry, Stage, Severity } from '../../lib/registry'
 import { TUTORIALS } from '../TutorialsPage'
 import { exampleYaml, workspaceHref } from '../../lib/exampleModels'
@@ -22,6 +23,10 @@ import { SECTIONS } from '../../site/ia'
 // what each paper contributed) and Errors and messages (every entry of the
 // message registry, grouped by stage). Both are generated, so neither can
 // drift from its source.
+//
+// The look round of 2026-12-12 (Helix-design/out/reference-writing-a-model.html):
+// the type of the redesigned pages, and the shapes of lib/referenceTemplate.ts.
+// Styles: pages/site.css (.ref-md).
 
 const SLUG_FOR_DIR: Record<string, string> = Object.fromEntries(
   TUTORIALS.map(t => [t.source.split('/')[0], t.slug]),
@@ -47,7 +52,9 @@ export default function ReferenceDocPage({ slug }: { slug: string }) {
     if (!doc) return null
     const cite: CiteContext = { lookup: citeLookup, href: key => `${LITERATURE_PATH}#${key}`, used: [] }
     const out = renderTutorial(doc.body, linkContext(slug), cite)
-    return { ...out, used: cite.used }
+    // The shapes of the page (the definition grid, the notes beside a code
+    // block, the closing band) are read from the rendered Markdown.
+    return { ...out, ...referenceTemplate(out.html), used: cite.used }
   }, [doc, slug])
 
   const navigate = useNavigate()
@@ -92,6 +99,7 @@ export default function ReferenceDocPage({ slug }: { slug: string }) {
         {doc.front.bibliography && <Bibliography />}
         {doc.front.registry && <Registry />}
         {cited.length > 0 && !doc.front.bibliography && <WorksCited entries={cited} />}
+        {rendered.band && <div className="sp" dangerouslySetInnerHTML={{ __html: rendered.band }} />}
       </div>
     </SectionPage>
   )

@@ -23,6 +23,8 @@ import { allModels, legacyFiles, REPO } from './support/models.mjs'
 // written out as a YAML list is kept as the text of the vector (d660dc8, REVIEW.md §53).
 // A seventh time: names with an accent, NFC on reading and writing (12c00c7, REVIEW.md §54).
 // Then the licence lines at the top of each file (0a299af, comments only; before that 9e9693d).
+// Then one word of hetValidation.ts in US spelling: "the normalization `growth`", as the
+// registry's HX-SS-ENTRY-VALUE writes it (look/website, 2026-12-17; spelling only).
 // V1 compared with the last of these through git (0a299af). The public
 // repository has no such history, so since 2026-12-11 V1 compares each file
 // with its SHA-256 fingerprint, written here. A change made on purpose writes
@@ -31,7 +33,7 @@ const FROZEN = {
   'types/model.ts':       'a7f5a09f689542fa6a29e244486ec5d4d830e0c47dd9c3b5e2012d61450750db',
   'lib/yamlParser.ts':    '4c79f9c3fcf1e71c09c8e17017a4ba10e1d4c0f79e620063b94eaa043e8a1d57',
   'lib/yamlBuilder.ts':   'da6bad0ba14c736b48c00bfc86bfa62566dc790e59183eb437e68d43624d14b7',
-  'lib/hetValidation.ts': 'be4d54bae5e9aee470dcde59e0a1e3874b052d1e079a2397d7f95f38cd16cf33',
+  'lib/hetValidation.ts': 'a612dd3343c60f80fe4a125413fc4767c4e51b8cb98bc39806b313e28ab100c8',
   'lib/calls.ts':         'a0b349c9f6506d50608cb6d422e8dbc7e1fbb4a638e3d2b6fde251d8b13f4dd1',
 }
 

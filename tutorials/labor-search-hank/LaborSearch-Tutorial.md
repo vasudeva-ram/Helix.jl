@@ -1,4 +1,4 @@
-# The Labor-Search HANK Model
+# The labor-search HANK model
 
 **Files:** [`LaborSearch-Tutorial.yaml`](LaborSearch-Tutorial.yaml) (the model)
 
@@ -83,7 +83,7 @@ No choice in the household's problem moves $f_t$ or $s_t$: finding a job is pure
 Likewise, losing a job is also pure chance that depends on the aggregate labor market.
 The household takes both as given, exactly as it takes $w_t$ and $r_t$ as given.
 So "exogenous" in an exogenous dimension means **exogenous to the agent who chooses**, whatever the status of the variables in general equilibrium.
-The earlier models had many such objects: $w$, $r$ and $D$ are all endogenous to the model and taken as given by the household. 
+The earlier models had many such objects: $w$, $r$, and $D$ are all endogenous to the model and taken as given by the household. 
 $f$ and $s$ are the same kind of object; the only new thing is *where* they appear, inside a transition matrix.
 
 ### 2.2 The labor market: where $f$ and $s$ come from
@@ -310,4 +310,5 @@ That is the method these tutorials recommend: write the Bellman equation first, 
 
 ---
 
-**Next:** the last two tutorials introduce a richer asset structure. [Two-asset RANK](../nk2/NK2-Tutorial.md) returns to a representative household, and adds capital, equity priced by the household's own portfolio choice, and sticky wages. The [two-asset HANK](../two-asset-hank/TwoAssetHANK-Tutorial.md) then replaces that household with a distribution of households holding two assets.
+This is the last tutorial in the sequence.
+The [Reference](/reference) section describes every part of the model file, and the [workspace](/workspace) is the place to start writing models of your own.

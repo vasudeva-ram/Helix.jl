@@ -876,7 +876,7 @@ equation the agent's block solves by Newton (`even_power_terms`, noted by the
 compile), the share of households at grid points where the term is negative.
 Such an equation has a root on each side of the term's zero, both valid, and
 Newton takes the nearer one; when households are on the negative side Helix
-says so (HX-SS-AGENT-ROOTS) and leaves the judgement to the user. A term that
+says so (HX-SS-AGENT-ROOTS) and leaves the judgment to the user. A term that
 cannot be evaluated from the policies, the states, the aggregates and the
 parameters (it holds a multiplier, a user function) is not looked at.
 """
@@ -1087,7 +1087,7 @@ previous inline loops were not (see [`_warmstart_snapshot`](@ref)).
 
 `guard_norm` (when given, the norm of `f0`) rejects a probe whose residual is
 non-finite or has blown up past `100·(‖f0‖+1)`, substituting `f0` so the column
-goes to zero rather than to garbage — preserving the existing behaviour of `g!`.
+goes to zero rather than to garbage — preserving the existing behavior of `g!`.
 
 `order` permutes which column is computed when. Production never sets it; it
 exists so tests can assert the property this function is here to provide —

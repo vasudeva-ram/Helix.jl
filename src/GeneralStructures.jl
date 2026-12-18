@@ -419,13 +419,13 @@ actually reached* — whether it converged or floored on a non-convergent
 least-squares minimum. Captured by `find_ss` and carried on
 [`SteadyStateResult`](@ref)`.diagnostics`, so SVD / sensitivity / homotopy tools
 (`ss_svd`, `fd_jacobian`, `svd_null_report`) can consume the *same* residual the
-solver minimised, with **no re-solving and no residual duplication**.
+solver minimized, with **no re-solving and no residual duplication**.
 
 Fields (all in `find_ss`'s **model coordinates**, i.e. unscaled by `col_scale`):
 - `residual :: Function` — NaN-safe, reproducible residual `p -> Vector{Float64}`.
   Reproducible because it resets the household VFI warm-start to the floored
   point's value function before each call, so a finite-difference Jacobian
-  (`fd_jacobian`) is a consistent linearisation at `point`, independent of call
+  (`fd_jacobian`) is a consistent linearization at `point`, independent of call
   order (see `find_ss`).
 - `point :: Vector{Float64}` — the floored/converged search vector (LM-endog vars
   followed by free `STEADY()` params).
@@ -434,7 +434,7 @@ Fields (all in `find_ss`'s **model coordinates**, i.e. unscaled by `col_scale`):
 - `eq_indices :: Vector{Int}` — 1-based indices into `spec.equations` for the
   residual rows; `eq_labels :: Vector{String}` — short human-readable row labels.
 - `converged :: Bool` — did the solver reach `‖F‖ < ε_ss`? (`false` ⇒ `point` is a
-  floored least-squares minimiser, NOT a valid steady state).
+  floored least-squares minimizer, NOT a valid steady state).
 - `col_scale :: Vector{Float64}` — the solver's diagonal column equilibration,
   for reference (the search ran in `col_scale .* p` coordinates).
 - `kkt_fallbacks :: Vector{Tuple{Int,Int,Float64}}` — the household solve at
@@ -675,7 +675,7 @@ end
 
 Compile-time structural decomposition of the steady-state system. Built once
 by `analyze_ss_structure` at `build_model` time and stored on `ModelSpec`.
-Used by `SSAssembler` / `find_ss` to organise each LM iteration.
+Used by `SSAssembler` / `find_ss` to organize each LM iteration.
 
 Fields:
 - `pinned_vals`       — variables held at known values (from `ss_spec.fixed`)

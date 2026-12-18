@@ -70,38 +70,46 @@ end
     @test rec.owner[:Y] == "Markets" && rec.owner[:r] == "Central bank" && rec.owner[:C] == "Household"
     @test rec.owner[:ε_m] == "Exogenous variables" && rec.role[:c] === :agent
     @test Set(rec.one_plus) ⊇ Set([:r, :π])
-    @test [p.name for p in rec.params] == [:β, :ω] && rec.params[1].written == "1 / 1.005"
+    @test [p.name for p in rec.params] == [:β, :ω, :μp, :F] && rec.params[1].written == "1 / 1.0125"
     @test rec.fixed_initial == [:ε_m]
     ag = only(rec.gridless)
-    @test ag.labels == ["R", "K"] && ag.weights == [0.7, 0.3] && ag.policies == [:c, :b, :n]
-    @test ag.states == [:b] && ag.attrs[:is_R] == [1.0, 0.0]
+    @test ag.labels == ["S", "H"] && ag.weights == [0.7, 0.3] && ag.policies == [:c, :b, :s, :n]
+    @test ag.states == [:b, :s] && ag.attrs[:is_S] == [1.0, 0.0]
 
     ss = get_steady_state(spec)
     @test ss.model.record === spec.record || ss.model.record.gridless == rec.gridless
 
-    # The distribution: two point masses, savers at b = 8 and spenders at 0.
-    d = ss_distribution(ss; dimension = :b)
-    @test d.gridless && d.x ≈ [0.0, 8.0] && d.y ≈ [0.3, 0.7]
-    dc = ss_distribution(ss; dimension = :b, y_value = :c, split_by = :is_R)
+    # The distribution of equity: two point masses, savers at s = 1/0.7 (they
+    # hold all the shares, S = 1) and hand-to-mouth households at 0.
+    d = ss_distribution(ss; dimension = :s)
+    @test d.gridless && d.x ≈ [0.0, 1 / 0.7] && d.y ≈ [0.3, 0.7]
+    # Bonds are in zero net supply: both types at b = 0, one point that holds
+    # every household (the saver's b is −0.0, the same point as 0.0).
+    db = ss_distribution(ss; dimension = :b)
+    @test db.x == [0.0] && db.y ≈ [1.0]
+    dc = ss_distribution(ss; dimension = :s, y_value = :c, split_by = :is_S)
     @test size(dc.y) == (2, 2) && sum(dc.y) ≈ Helix._ss_values(ss, :initial)[:C]
-    @test dc.split_labels == ["is_R = 1 (R)", "is_R = 0 (K)"]
-    p = ss_policies(ss; dimension = :b, split_by = :is_R)
-    @test isnan(p.y.c[1, 1]) && !isnan(p.y.c[2, 1])     # the saver is at b = 8, not at 0
+    @test dc.split_labels == ["is_S = 1 (S)", "is_S = 0 (H)"]
+    p = ss_policies(ss; dimension = :s, split_by = :is_S)
+    @test isnan(p.y.c[1, 1]) && !isnan(p.y.c[2, 1])     # the saver is at s = 1/0.7, not at 0
 
-    # Lorenz: Gini of b = Σᵢⱼ wᵢwⱼ|bᵢ − bⱼ| / (2 B) = 2·0.3·0.7·8 / (2·5.6) = 0.3.
+    # Lorenz: Gini of s = Σᵢⱼ wᵢwⱼ|sᵢ − sⱼ| / (2 S) = 2·0.3·0.7·(1/0.7) / (2·1) = 0.3.
+    # Zero steady-state profits make consumption equal across types (Bilbiie 2008),
+    # and every household holds b = 0, so both are constant.
     lz = ss_lorenz(ss)
-    @test lz.b.gini ≈ 0.3 atol = 1e-12
-    @test lz.c.gini > 0 && lz.c.gini < 0.05
+    @test lz.s.gini ≈ 0.3 atol = 1e-12
+    @test lz.c.constant && abs(lz.c.gini) < 1e-12
+    @test lz.b.constant && lz.b.share_zero == 1.0
 
     # The values table: one copy of each variable per type.
     df = steady_state_values(ss)
-    @test Set(df.type) ⊇ Set(["R", "K"])
-    @test df[findfirst(==(:b__R), df.name), :value] ≈ 8.0
-    @test df[findfirst(==(:β), df.name), :written] == "1 / 1.005"
+    @test Set(df.type) ⊇ Set(["S", "H"])
+    @test df[findfirst(==(:s__S), df.name), :value] ≈ 1 / 0.7
+    @test df[findfirst(==(:β), df.name), :written] == "1 / 1.0125"
     @test df[findfirst(==(:Y), df.name), :group] == "Markets"
 
-    @test_throws "bins must be nothing" plot_ss_distribution(ss; dimension = :b, bins = 10)
-    @test !isnothing(plot_ss_distribution(ss; dimension = :b))
-    @test !isnothing(plot_ss_policies(ss; dimension = :b, split_by = :is_R))
+    @test_throws "bins must be nothing" plot_ss_distribution(ss; dimension = :s, bins = 10)
+    @test !isnothing(plot_ss_distribution(ss; dimension = :s))
+    @test !isnothing(plot_ss_policies(ss; dimension = :s, split_by = :is_S))
     @test !isnothing(plot_ss_lorenz(ss))
 end

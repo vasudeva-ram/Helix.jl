@@ -1,4 +1,4 @@
-# The OLG HANK Model
+# The OLG HANK model
 
 **Files:** [`OLG-Tutorial.yaml`](OLG-Tutorial.yaml) (the model)
 
@@ -131,18 +131,21 @@ $$
 K_t &= \Sigma(a) \tag{OLG-12}\\
 C_t &= \Sigma(c) \tag{OLG-13}\\
 L_{S,t} &= \Sigma(e \cdot \eta_j \cdot n) \tag{OLG-14}\\
-Mret_t &= \Sigma(ret) \tag{OLG-15}
+Mret_t &= \Sigma(ret) \tag{OLG-15}\\
+C_{W,t} &= \Sigma(n \cdot c) \tag{OLG-17}\\
+C_{R,t} &= \Sigma(ret \cdot c) \tag{OLG-18}
 \end{align}
 $$
 
 The labor-supply line now multiplies three objects (idiosyncratic productivity, the age profile, and hours), and OLG-15 aggregates an attribute by itself: the sum of the retirement indicator over the distribution *is* the mass of retirees.
 With the uniform age distribution this equals $1/3$, and the solved output confirms it exactly.
+The last two lines use the same device as the two-beta model: hours $n$ equal 1 for a worker and 0 for a retiree, so $n$ is the indicator of the workers, and $ret$ is the indicator of the retirees. OLG-17 and OLG-18 are therefore the consumption of the workers and the consumption of the retirees.
 
 ---
 
 ## 3. Accounting: the model is square
 
-**Aggregate level.** Thirteen variables, thirteen equations:
+**Aggregate level.** Fifteen variables, fifteen equations:
 
 | Agent | Variable | Variable Type | Equation | Equation Type | In the YAML |
 |---|---|---|---|---|---|
@@ -150,6 +153,8 @@ With the uniform age distribution this equals $1/3$, and the solved output confi
 |Household|$C$|Distributional aggregate|OLG-13|Aggregation|`aggregates`|
 |Household|$L_S$|Distributional aggregate|OLG-14|Aggregation|`aggregates`|
 |Household|$Mret$|Distributional aggregate|OLG-15|Aggregation|`aggregates`|
+|Household|$C_W$|Distributional aggregate|OLG-17|Aggregation|`aggregates`|
+|Household|$C_R$|Distributional aggregate|OLG-18|Aggregation|`aggregates`|
 |Firm|$\tilde{K}$|Choice|OLG-6|FOC|`policies`|
 |Firm|$L_D$|Choice|OLG-7|FOC|`policies`|
 |Firm|$r$|Definition|OLG-10|Definition|`definitions`|
@@ -277,7 +282,7 @@ The labor-search model is an example.
 
 The stages are the same as in the Krusell-Smith model:
 
-- **Model setup.** 13 equations in 13 unknowns, plus the exogenous $Z$. The household block has three dimensions: assets (100 grid points), productivity (5 states), and age (3 states). That makes 1,500 states in all.
+- **Model setup.** 15 equations in 15 unknowns, plus the exogenous $Z$. The household block has three dimensions: assets (100 grid points), productivity (5 states), and age (3 states). That makes 1,500 states in all.
 - **Initial steady state.** Helix reduces the system before it searches, and the Monitor reports the size of the system that remains.
 - **Jacobian.** The same reduction applies: the Jacobian is computed for a system with fewer unknowns per period, and the Monitor reports its size.
 
@@ -286,6 +291,7 @@ The stages are the same as in the Krusell-Smith model:
 The shock is a 1% rise in technology, as in Krusell-Smith.
 In the **Paths** view, output rises by 1% on impact, and by a little more in the next period, once the extra saving has become capital.
 $Mret$ does not move, as §6 explains.
+The paths of $C_W$ and $C_R$ show the response of the consumption of workers and of retirees.
 Under **Steady state**, in the **Distribution** view, choose `j` under **Split by** to draw the asset distribution of each age group separately.
 
 ---

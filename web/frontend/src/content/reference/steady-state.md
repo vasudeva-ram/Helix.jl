@@ -1,6 +1,6 @@
 ---
 title: Steady state
-standfirst: How to describe the steady state that a transition starts from and the steady state it ends at, and what Helix does with each description.
+standfirst: This page describes how the steady state that a transition starts from, and the steady state that it ends at, are written in the model file. It also describes what Helix does with each description.
 ---
 
 ## The two steady states
@@ -51,7 +51,7 @@ Each block can have three entries: `fixed:`, `guesses:`, and `use:`.
 
 ## `fixed`
 
-*Optional.* The values that you *impose* on the steady state.
+*Optional.* The values *imposed* on the steady state.
 These are targets, normalizations, and policy choices.
 
 ```yaml
@@ -97,8 +97,7 @@ Every exogenous variable has a value under `fixed:`, in the initial steady state
 A shock, such as `ε_m`, is usually given the value 0.
 A level, such as technology `Z` or a tax rate, is given its steady-state level.
 A steady state that is given with `use:` needs no such entry.
-For a permanent change, pin the new value in the `ending:` block.
-Then give the variable a path that ends at that value (see [Aggregate variables and equations](/reference/aggregates#exogenous-variables)).
+For a permanent change, the new value is pinned in the `ending:` block, and the variable has a path that ends at that value (see [Aggregate variables and equations](/reference/aggregates#exogenous-variables)).
 
 ## `guesses`
 
@@ -157,7 +156,7 @@ Helix looks for a `.helixss` file first, and then for a `.helix` folder.
 `save_steady_state` writes a `.helixss` file, and `save_results` writes a `.helix` folder (see [The solved object](/reference/solved-object#saving-a-steady-state)).
 If nothing is found at the location, or the file cannot be read, the solve stops ([HX-SS-USE-BADFILE](/reference/errors#HX-SS-USE-BADFILE)).
 By default, the `initial:` block reads the saved initial steady state, and the `ending:` block reads the saved ending steady state.
-To choose one explicitly, add `, initial` or `, ending` after the name.
+Either one is chosen explicitly with `, initial` or `, ending` after the name.
 For example, `use: reform_ss, ending` reads the ending steady state saved in `reform_ss`.
 
 `use:` replaces the search.
@@ -165,7 +164,7 @@ For this reason, a block with `use:` may not also have `fixed:` or `guesses:` ([
 
 `use:` reads a file or a folder on the computer that solves the model.
 The hosted site receives only the model file.
-It therefore refuses a model whose `use:` names a saved steady state of your own, before the solve starts ([HX-SITE-USE](/reference/errors#HX-SITE-USE)).
+It therefore refuses a model whose `use:` names a saved file or folder, before the solve starts ([HX-SITE-USE](/reference/errors#HX-SITE-USE)).
 The hosted site does accept `use: saved`, which reads the steady states that Helix has saved for its tutorial models.
 On your own computer, and from the Julia package, `use:` works as described here.
 
@@ -220,17 +219,15 @@ The page [Solution and solver options](/reference/solution#ss_solver) describes 
 If the last search also fails, Helix prints a warning ([HX-SS-NOCONV](/reference/errors#HX-SS-NOCONV)).
 A second message names the unknowns of the search ([HX-SS-NOCONV-UNKNOWNS](/reference/errors#HX-SS-NOCONV-UNKNOWNS)).
 The guesses and the bounds of these unknowns matter most: each needs a guess close to its steady-state value, and bounds that contain that value.
-It returns the best point that the search reached, and this point is meant for diagnosis only.
+Helix returns the best point that the search reached, and this point is meant for diagnosis only.
 `solve_model` then stops after the steady-state stage ([HX-SS-SOLVE-STOPPED](/reference/errors#HX-SS-SOLVE-STOPPED)).
 `get_steady_state(model; strict = true)` stops with an error instead of returning the point.
 
 Most failures come from guesses that are far from the solution, or from bounds that exclude it.
-The following steps are worth trying, in this order:
+The following checks are worth making, in this order:
 
-- Check that the guesses are consistent with each other through the equations of the model.
-- Check that no bound cuts off the solution.
-- Run `ss_svd(ss)`.
-  It shows which equations remain unsolved and which unknowns the search cannot determine.
-- Solve with `ss_reduction: false` under `solution:`.
-  This searches the full system, without the reduction.
+- The guesses are consistent with each other through the equations of the model.
+- No bound cuts off the solution.
+- `ss_svd(ss)` shows which equations remain unsolved and which unknowns the search cannot determine.
+- A solve with `ss_reduction: false` under `solution:` searches the full system, without the reduction.
   If it succeeds where the default fails, please [report it](/about/work-with-us#feedback).

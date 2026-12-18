@@ -40,7 +40,7 @@ export default function FunctionFileField({ value, allowed, sessionId, onChange,
   }
 
   const disabled = !allowed || sending
-  const why = allowed ? undefined : 'Function files cannot be used on our servers.'
+  const why = allowed ? undefined : 'Function files cannot be used on Helix servers.'
   return (
     <div className="pb-[10px] pt-[2px]">
       <div className="flex flex-wrap items-center gap-[8px_12px]">

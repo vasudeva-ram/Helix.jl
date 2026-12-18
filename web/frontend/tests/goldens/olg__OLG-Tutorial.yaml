@@ -50,6 +50,12 @@ agents:
       - description: "Mass of retirees (OLG-15)"
         aggregate_var: "Mret"
         expression: "Mret = Σ(ret)"
+      - description: "Consumption of workers (OLG-17)"
+        aggregate_var: "Cw"
+        expression: "Cw = Σ(n*c)"
+      - description: "Consumption of retirees (OLG-18)"
+        aggregate_var: "Cr"
+        expression: "Cr = Σ(ret*c)"
   - agent_name: "Firm"
     policies:
       - description: "Capital services demanded (OLG-6)"

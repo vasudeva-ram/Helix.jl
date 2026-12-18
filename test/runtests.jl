@@ -347,6 +347,9 @@ run_test(tags...) = isempty(intersect(EXCLUDED_TAGS, tags))
     # F-12 sequential-chain guard (cycle/double-consumption demotion, stable
     # reorder) + the linear_expansion pre-step in _try_extract_rhs.
     include("f12_chain_guard.jl")
+    # A residual that the substitutions reduce to a number is judged with the
+    # probe's 1e-8, not by `iszero` (TANK at the share 0.05, 2026-12-17).
+    include("chain_rounding.jl")
 
     # Steady-state diagnostics: SSDiagnostics capture (converged + floored) + ss_svd.
     include("steady_state_diagnostics.jl")
@@ -441,6 +444,10 @@ run_test(tags...) = isempty(intersect(EXCLUDED_TAGS, tags))
     # takes, and a grid that no exogenous state moves refused.
     include("manual_entry_calls.jl")
     include("dim_shape_guards.jl")
+    # `equilibrium_distribution:` written in parameters (2026-12-17): the TANK
+    # and two-beta tutorials with the shares in a parameter read as the literal
+    # files do; a calibrated parameter or a model variable is refused.
+    include("probvec_params.jl")
 
     # YAML structural validation: clear early errors for missing steady_states,
     # non-positive grid n, unordered grid bounds.

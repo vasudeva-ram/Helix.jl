@@ -1,6 +1,6 @@
 ---
 title: Figures
-standfirst: Each figure that Helix draws, what it shows, what it needs from the solve, and the Julia call that draws it.
+standfirst: This page describes each figure that Helix draws, what it shows, what it needs from the solve, and the Julia call that draws it.
 ---
 
 ## What each figure needs
@@ -35,7 +35,7 @@ The figures are drawn with the Plots.jl package.
 plot_var_irfs(solved; variables = [:Y, :π, :r, :C], cols = 2, rows = 2)
 ```
 
-![The paths of output, inflation, the real rate and consumption after a rate cut](/figures/irfs_subset.png)
+![The paths of output, inflation, the real rate, and consumption after a rate cut](/figures/irfs_subset.png)
 
 The figure has one panel for each aggregate variable.
 Each panel shows the path of the variable as a deviation from the initial steady state, in the units of the variable.
@@ -47,6 +47,9 @@ The panels are placed on as many pages of `rows` × `cols` panels as needed.
 | `variables` | all aggregate variables | the variables to draw, such as `[:Y, :C]` |
 | `periods` | `25` | the number of periods drawn |
 | `rows`, `cols` | `3`, `2` | the panels on each page |
+| `compare` | none | a second solved model, drawn in gray behind the first |
+| `labels` | `("This model", "Compared model")` | the names of the two models in the legend |
+| `percent` | `false` | `true`, or the variables to draw as a percentage of their steady-state value |
 | `save_path` | none | the file to save to (one file per page when there are several pages) |
 
 Only aggregate variables can be drawn.
@@ -55,11 +58,29 @@ For example, `:C` can be drawn, but the household policy `:c` cannot.
 In the workspace, the **Paths** view draws the same paths as a percentage deviation from the steady state.
 It draws the deviation in percentage points for a variable whose steady state is zero, and for a rate that the model file writes as `1 + r`.
 A steady-state value counts as zero when it is smaller than the tolerance of the steady-state search, because a percentage change from such a value has no meaning.
-With **level**, it draws the values of the variable themselves, with the steady state as the reference line.
+With **Level**, it draws the values of the variable themselves, with the steady state as the reference line.
+In every view of the Results tab, a number smaller than $10^{-9}$ in absolute value is shown as 0, and a downloaded CSV file keeps the number as Helix computed it.
+
+
+### Comparing two models
+
+```julia
+plot_var_irfs(hank; variables = [:Y, :C, :π, :i], compare = rank,
+              labels = ("One-asset HANK", "RANK"), percent = [:Y, :C])
+```
+
+With `compare`, the paths of a second solved model are drawn in gray behind the paths of the first.
+A variable is compared by its name, and each path is a deviation from the initial steady state of its own model.
+`labels` names the two models in the legend, the first model first.
+A variable that is asked for by name must exist in both models.
+
+With `percent = true`, each path is drawn as a percentage of the initial steady-state value of its variable.
+`percent` also accepts the names of the variables to draw in this way, as above, and the other variables keep their own units.
+A variable whose steady-state value is zero keeps its own units, and the y axis of each panel says which of the two it shows.
 
 ## The steady state
 
-The **Steady state** group of the Results tab has four views: **Values**, **Distribution**, **Policies** and **Inequality**.
+The **Steady state** group of the Results tab has four views: **Values**, **Distribution**, **Policies**, and **Inequality**.
 Each view calls one of the functions in this section.
 These functions need only the steady state, so they work after a perturbation solve as well as after a perfect-foresight solve.
 Each function accepts a steady-state result from `get_steady_state`, so no transition is needed, and it also accepts a solved model.
@@ -78,7 +99,7 @@ steady_state_values(ss; steady_state = :both)
 
 The table lists every variable of the model with its value in the steady state.
 The variables are grouped by the agent or the market that determines them, as in the model file.
-Below the variables are the parameters that the model file does not give as a number: `STEADY()`, `STEADY(x)`, `HETERO(…)` and expressions.
+Below the variables are the parameters that the model file does not give as a number: `STEADY()`, `STEADY(x)`, `HETERO(…)`, and expressions.
 Each of these parameters is listed with what the model file says and with its value.
 The variables of an agent on a grid, such as consumption at each grid point, are not listed.
 An agent without a grid, such as the households of the [TANK](/tutorials/tank) tutorial, has one copy of each variable for each type, and each copy is listed.
@@ -99,7 +120,7 @@ plot_ss_distribution(ss; dimension = :b, y_value = :c, cumulative = true)
 
 ![The share of total consumption held at each level of bond holdings](/figures/ss_c_weighted.png)
 
-The figure shows how a share of something is spread over one dimension of the agent's state, such as wealth.
+The figure shows how a share of something is spread over one dimension of the state of the agent, such as wealth.
 Without `y_value`, it is the share of agents.
 With `y_value`, it is the share of the total of a policy.
 Let $D(x, j)$ be the mass of agents at grid point $x$ of the chosen dimension and state $j$ of the other dimensions, and let $c(x, j)$ be the policy.
@@ -144,7 +165,7 @@ plot_ss_policies(ss; dimension = :b, y_values = [:c, :b], split_by = :e)
 
 ![The consumption policy over bond holdings, one curve for each productivity state](/figures/ss_c_levels.png)
 
-The figure shows the value of each policy over one dimension of the agent's state, one panel for each policy.
+The figure shows the value of each policy over one dimension of the state of the agent, one panel for each policy.
 Over the dimensions that are not shown, the value is the average weighted by the distribution:
 
 $$
@@ -180,7 +201,7 @@ If every agent held the same amount, the curve would be the diagonal line.
 The Gini coefficient is twice the area between the diagonal line and the curve.
 It is 0 when every agent holds the same amount, and it is close to 1 when a very small part of the population holds almost everything.
 
-The workspace gives, for each policy, the Gini coefficient and the shares of the total held by the bottom 50%, the top 10% and the top 1% of the population.
+The workspace gives, for each policy, the Gini coefficient and the shares of the total held by the bottom 50%, the top 10%, and the top 1% of the population.
 Negative values, such as debt, are kept as they are.
 The curve of such a policy then falls below zero before it rises, and its Gini coefficient can be larger than 1.
 
@@ -190,34 +211,39 @@ The curve of such a policy then falls below zero before it rises, and its Gini c
 | `steady_state` | `:initial` | `:initial`, `:ending` or `:both` |
 | `save_path` | none | the file to save to |
 
-`ss_lorenz` returns the curves, the Gini coefficients and the shares without drawing them.
+`ss_lorenz` returns the curves, the Gini coefficients, and the shares without drawing them.
 
 ### Reading the steady-state figures
 
-**Range.**
+#### The range of the horizontal axis
+
 A steady-state figure can show the whole grid or only the part of the grid where the agents are.
 **Full grid** draws the horizontal axis from the first grid point to the last.
 **99.9% support** ends the horizontal axis at the grid point below which 99.9% of the agents lie.
 When both steady states are shown, the axis ends at the larger of the two such points.
 The grid for an asset usually reaches far beyond what almost every agent holds, so 99.9% support is the default in the workspace.
 
-**Separate mass at lower bound.**
+#### The mass at the lower bound
+
 When a borrowing limit binds, many agents hold exactly the lowest grid value.
 Their mass sits at a single point and is not spread over a range, so in a histogram it would make one bar far taller than the rest.
 With **Separate mass at lower bound** ticked, the figure leaves that grid point out and prints its mass under the figure.
 
-**Share of.**
-The distribution figure shows how a share of something is spread over the agent's state.
+#### What the distribution figure counts
+
+The distribution figure shows how a share of something is spread over the state of the agent, as chosen under **Share of**.
 With **Agents**, it is the share of agents.
 With the total of a policy, such as consumption, it is the share of that total held by the agents at each value of the state.
 For example, it gives the share of aggregate consumption held by agents with bond holdings between 2 and 3.
 
-**Both steady states.**
+#### Both steady states in one figure
+
 The initial steady state is drawn as a pale band, or as filled bars, and the ending steady state as a dashed line on top of it.
-Colour never marks the steady state: colour marks the variable, or the group of a split.
+Color never marks the steady state: color marks the variable, or the group of a split.
 Both steady states use the same bins.
 
-**An agent without a grid.**
+#### An agent without a grid
+
 The households of the [TANK](/tutorials/tank) tutorial have no grid: every household of a type makes the same choice.
 The population of such an agent is a few point masses, one for each type.
 The distribution figure draws each type as a single bar at the value that the type holds, and the policies figure draws each type as a single point.

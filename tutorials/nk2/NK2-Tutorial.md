@@ -1,4 +1,4 @@
-# The Two-Asset RANK Model: Capital, Equity, and Sticky Wages
+# The two-asset RANK model: capital, equity, and sticky wages
 
 **Files:** [`NK2-Tutorial.yaml`](NK2-Tutorial.yaml) (the model, fully parameterized), [`NK2-Tutorial-Calibration.yaml`](NK2-Tutorial-Calibration.yaml) (the calibrated version — §5)
 
@@ -564,23 +564,23 @@ Helix sets three equations aside before it reduces the system, and names them:
 
 ```
 ┌ Info: Equations set aside from the reduction (over-pinned fixed:)
-│ Over-pinned `fixed:` — 3 equation(s) [3, 10, 11] set aside before the reduction (16 equations
-│ vs 16 unknowns). The steady state must still satisfy them: Helix checks them at the point the
-│ search finds, and if they do not hold, it searches again with every equation.
+│ Over-pinned `fixed:`. Equations 3, 10, and 11 are set aside before the reduction, which leaves
+│ 16 equations for 16 unknowns. The steady state must still satisfy them: Helix checks them at
+│ the point the search finds, and if they do not hold, it searches again with every equation.
 └ info code: HX-SS-TALL-DROP
 ```
 
 The three equations are the household's first-order condition for equity shares (NK2-4), the firm's first-order condition for capital (NK2-12), and the production function (NK2-8).
 Each of them holds at the steady state we asked for, because the computed parameters of §5.2 were chosen to make them hold: $mc$ makes dividends support the equity price, $\alpha$ makes firms demand $K = 10$, and $Z_{ss}$ makes output equal 1.
 Helix solves the remaining square system, checks the three equations at the result, and finds that they hold.
-The lesson is the same as in the nonlinear RANK tutorial:
+The conclusion is the same as in the nonlinear RANK tutorial:
 
 > The *model* must be square: that is a requirement of the economics.
 > The *steady-state specification* may be "tall" (more equations than unknowns), as long as every pinned known value is mathematically consistent with the rest of the model.
 > Helix sets the extra equations aside, solves the square system that remains, and checks the set-aside equations at the solution.
 > If they do not hold, Helix searches again with every equation; if your pins contradict the model, no steady state exists, and Helix reports that it was not found.
 
-The lesson about what over-pinning does *not* imply also carries over (NK §5.3): a pinned variable can never overrule an equation.
+What over-pinning does *not* imply also carries over (NK §5.3): a pinned variable can never overrule an equation.
 If you pin a target and also hard-code the parameter that was supposed to deliver it, no steady state exists.
 
 ---

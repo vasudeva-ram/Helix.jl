@@ -118,7 +118,7 @@ const DRAIN_SECONDS       = _env_int("HELIX_DRAIN_SECONDS",
         max(0, _env_int("RAILWAY_DEPLOYMENT_DRAINING_SECONDS", 0) - 60) : 1800)
 const DRAIN_IDLE          = 60         # seconds a finished session's worker is kept while draining
 const DRAIN_LINGER        = 30         # seconds the agent answers after ending a solve at the deadline
-const RESTART_REASON      = "restart: our servers are restarting"
+const RESTART_REASON      = "restart: Helix servers are restarting"
 # The time limit always holds (Vasudeva, 2026-12-08). A solve stops at its next
 # check after the limit; one inside a long call (a compile, a symbolic solve)
 # reaches none. Its worker reports itself "stuck" (`/api/health`, 503) once

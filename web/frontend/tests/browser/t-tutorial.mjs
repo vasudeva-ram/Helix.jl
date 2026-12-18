@@ -29,7 +29,7 @@ const open = async (b, slug) => {
 const fileInForm = b => b.eval(`document.querySelector('.tut-filebar .fname').textContent`)
 
 try {
-  // 1, 2. Every tutorial: front matter, §1 open, every cross-reference resolves.
+  // 1, 2. Every tutorial: front matter, every section shown in full, every cross-reference resolves.
   {
     const b = await launch({ width: 1440, height: 900 })
     for (const slug of SLUGS) {
@@ -38,13 +38,14 @@ try {
         const rows = [...document.querySelectorAll('.tut-facts .row')]
         const files = rows.find(r => /^Model files?$/.test(r.querySelector('dt').textContent))
         const links = files ? [...files.querySelectorAll('a.filelink')].map(a => a.getAttribute('href')) : []
-        const secs = [...document.querySelectorAll('.tut-reader-md .tut-sec')].map(s => s.classList.contains('open'))
+        const secs = [...document.querySelectorAll('.tut-reader-md > h2')].map(h => { const n = h.nextElementSibling; return !!n && n.getBoundingClientRect().height > 0 })
+        const folded = document.querySelectorAll('.tut-reader-md .tut-sec, .tut-reader-md [hidden]').length
         const xrefs = [...document.querySelectorAll('.tut-reader-md a.xref')]
         const dead = xrefs.filter(a => !document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1)))).map(a => a.textContent)
-        return { links, secs, xrefs: xrefs.length, dead, title: document.querySelector('.tut-title').textContent, h1s: document.querySelectorAll('h1').length }
+        return { links, secs, folded, xrefs: xrefs.length, dead, title: document.querySelector('.tut-title').textContent, h1s: document.querySelectorAll('h1').length }
       })())`))
       check(r.links.length > 0 && r.links.every(h => h.startsWith('/workspace?open=')), `${slug}: front matter names ${r.links.length} model file(s), each bundled`)
-      check(r.secs.length > 1 && r.secs[0] && r.secs.slice(1).every(o => !o), `${slug}: §1 open, the other ${r.secs.length - 1} closed`)
+      check(r.secs.length > 1 && r.secs.every(o => o) && r.folded === 0, `${slug}: all ${r.secs.length} sections shown in full, none folded`)
       check(r.dead.length === 0, `${slug}: ${r.xrefs} cross-references, none dead${r.dead.length ? ' — dead: ' + r.dead.join(', ') : ''}`)
       check(r.h1s === 1, `${slug}: one h1 ("${r.title}")`)
     }
@@ -61,7 +62,7 @@ try {
     check(specs.length === 10, `krusell-smith: ten form lines (${specs.length})`)
     for (let i = 0; i < specs.length; i++) {
       const s = specs[i]
-      await b.eval(`(() => { const f = document.querySelectorAll('.tut-reader-md .formlink')[${i}]; f.closest('.tut-sec').querySelector('.tut-sec-toggle').getAttribute('aria-expanded') === 'true' || f.closest('.tut-sec').querySelector('.tut-sec-toggle').click(); f.scrollIntoView({ block: 'center' }); f.click() })()`)
+      await b.eval(`(() => { const f = document.querySelectorAll('.tut-reader-md .formlink')[${i}]; f.scrollIntoView({ block: 'center' }); f.click() })()`)
       await b.sleep(1600)
       const r = JSON.parse(await b.eval(`JSON.stringify((() => {
         const pane = document.querySelector('.tut-ws-scroll').getBoundingClientRect()
@@ -119,30 +120,18 @@ try {
     await b.close()
   }
 
-  // 5. T7: the band stays at the top of an open section; Close returns to its heading.
+  // 5. The contents: a click on a section brings its heading to the top of the pane.
   {
     const b = await launch({ width: 1440, height: 900 })
     await open(b, 'krusell-smith')
-    await b.eval(`document.querySelectorAll('.tut-reader-md .tut-sec-toggle')[1].click()`)
-    await b.sleep(200)
-    await b.eval(`(() => { const p = document.querySelector('.tut-pane-l'); const s = document.querySelectorAll('.tut-reader-md .tut-sec')[1]; p.scrollTop = s.offsetTop + 2000 })()`)
-    await b.sleep(300)
+    await b.eval(`document.querySelectorAll('.tut-toc a')[2].click()`)
+    await b.sleep(1200)
     const r = JSON.parse(await b.eval(`JSON.stringify((() => {
-      const p = document.querySelector('.tut-pane-l').getBoundingClientRect(); const s = document.querySelectorAll('.tut-reader-md .tut-sec')[1]
-      const h = s.querySelector('h2').getBoundingClientRect(); const top = s.querySelector('.sec-acts .sa-top')
-      return { stuck: s.classList.contains('stuck'), band: h.top - p.top, topShown: getComputedStyle(top).display !== 'none', bg: getComputedStyle(s.querySelector('h2')).backgroundColor }
+      const p = document.querySelector('.tut-pane-l').getBoundingClientRect(); const h = document.querySelectorAll('.tut-reader-md > h2')[2].getBoundingClientRect()
+      return { at: h.top - p.top, h: p.height }
     })())`))
-    check(r.stuck && near(r.band, 0) && r.topShown, `T7: inside §2 the band is at the top of the pane (${Math.round(r.band)} px) with "Back to the start"; band ${r.bg}`)
-    await b.shot(`${OUT}/t7-band.png`)
-    await b.eval(`document.querySelectorAll('.tut-reader-md .tut-sec')[1].querySelector('.sec-acts .sa-close').click()`)
-    await b.sleep(300)
-    const c = JSON.parse(await b.eval(`JSON.stringify((() => {
-      const p = document.querySelector('.tut-pane-l').getBoundingClientRect(); const s = document.querySelectorAll('.tut-reader-md .tut-sec')[1]
-      return { open: s.classList.contains('open'), at: s.getBoundingClientRect().top - p.top, h: p.height }
-    })())`))
-    // At the top of the pane, or as near as the shorter page allows.
-    check(!c.open && c.at >= -1 && c.at < c.h - 60, `T7: Close closes §2 with its heading in view (${Math.round(c.at)} px from the top of the pane)`)
-    errsCheck(b, 'T7')
+    check(r.at >= 0 && r.at < 80, `Contents: the third section's heading is at the top of the pane (${Math.round(r.at)} px)`)
+    errsCheck(b, 'Contents')
     await b.close()
   }
 
@@ -151,8 +140,6 @@ try {
     const b = await launch({ width: 390, height: 844 })
     await open(b, 'krusell-smith')
     check(await b.eval(`getComputedStyle(document.querySelector('.tut-switch')).display === 'flex'`), 'T11: the Tutorial | Model switch shows at 390 px')
-    await b.eval(`document.querySelectorAll('.tut-reader-md .tut-sec-toggle')[3].click()`)
-    await b.sleep(200)
     const y = await b.eval(`(() => { const f = [...document.querySelectorAll('.tut-reader-md .formlink')].find(f => f.dataset.opens === 'agents/Household/policies'); f.scrollIntoView({ block: 'center' }); return document.querySelector('.tut-pane-l').scrollTop })()`)
     await b.eval(`[...document.querySelectorAll('.tut-reader-md .formlink')].find(f => f.dataset.opens === 'agents/Household/policies').click()`)
     await b.sleep(1800)
@@ -193,8 +180,6 @@ try {
     writeFileSync(`${OUT}/krusell-smith.pdf`, pdf)
     const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length
     check(pages > 15, `T4: Krusell-Smith prints ${pages} pages from the two-pane view`)
-    const closed = await b.eval(`document.querySelectorAll('.tut-reader-md .tut-sec.open').length`)
-    check(closed === 1, 'T4: after printing, the sections are as they were (§1 open)')
     await b.close()
   }
 

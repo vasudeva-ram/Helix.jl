@@ -50,6 +50,12 @@ agents:
       - description: "Patient-type bond holdings (TB-19)"
         aggregate_var: "Bp"
         expression: "Bp = Σ(is_P*b)"
+      - description: "Patient-type consumption (TB-20)"
+        aggregate_var: "Cp"
+        expression: "Cp = Σ(is_P*c)"
+      - description: "Impatient-type consumption (TB-21)"
+        aggregate_var: "Ci"
+        expression: "Ci = Σ((1 - is_P)*c)"
   - agent_name: "Firm"
     policies:
       - description: "Labor demand (TB-8)"

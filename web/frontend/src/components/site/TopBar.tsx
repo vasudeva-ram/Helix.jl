@@ -4,10 +4,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { SECTIONS, GITHUB_URL, sectionFor, groupedPages, type SiteSection } from '../../site/ia'
-import { useHelixVersion } from '../../hooks/useServerMode'
 
-// The top bar (canvas 12a/32a): wordmark + version, the five sections, and
-// the one dark object in the design — the workspace button. Below 760px the
+// The top bar (canvas 12a/32a; round 2 of the look, approved 2026-12-14,
+// Helix-design/out/PORTING.md 6.1): the wordmark; the four reading sections;
+// a hairline; GitHub with its mark; and one solid button, "Workspace", on
+// every page. In the workspace the button shows that the reader is there
+// (a pale fill). No version beside the wordmark (it is in the citation and
+// in every Results download). Below 760px the button stays in the bar and the
 // bar and the left rail merge into one menu sheet (30a): the sections in a
 // list, the current section's pages nested in the rail's own words.
 
@@ -15,6 +18,7 @@ export default function TopBar() {
   const { pathname } = useLocation()
   const current = sectionFor(pathname)
   const [open, setOpen] = useState(false)
+  const inWorkspace = current.id === 'workspace'
 
   // Close the sheet on navigation.
   useEffect(() => { setOpen(false) }, [pathname])
@@ -29,8 +33,8 @@ export default function TopBar() {
 
   return (
     <header className="sticky top-0 z-50 bg-paper border-b border-paper-rule">
-      <div className="h-[62px] px-5 rail:px-10 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="h-[62px] px-5 rail:px-10 flex items-center">
+        <div className="flex items-center gap-3 mr-auto">
           {/* Menu control — its own three lines, not a logo that is secretly a menu (§2.11). */}
           <button
             className="rail:hidden -ml-1 w-11 h-11 flex flex-col items-center justify-center gap-[5px]"
@@ -55,7 +59,7 @@ export default function TopBar() {
         </div>
 
         <nav className="hidden rail:flex items-center gap-7 text-[15px] text-ink-nav">
-          {SECTIONS.map(s => {
+          {SECTIONS.filter(s => s.id !== 'workspace').map(s => {
             // The home page belongs to no tab (Get started now lands on /ways-to-run).
             const active = s.id === current.id && pathname !== '/'
             return (
@@ -70,8 +74,12 @@ export default function TopBar() {
               </Link>
             )
           })}
-          <Link to="/workspace" className="btn-workspace">Open the workspace</Link>
+          <span className="w-px h-6 bg-paper-rule" aria-hidden="true" />
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-[7px] text-ink-body hover:text-oxblood transition-colors">
+            {GITHUB_MARK}GitHub
+          </a>
         </nav>
+        <Link to="/workspace" className="btn-ws ml-4 rail:ml-[30px]" aria-current={inWorkspace ? 'page' : undefined}>Workspace</Link>
       </div>
 
       {open && <MenuSheet current={current} pathname={pathname} />}
@@ -79,18 +87,20 @@ export default function TopBar() {
   )
 }
 
-// The version beside the wordmark is the one the server reports (/api/health):
-// under `Helix.serve()` the installed package's, on our servers the deploy's.
-// It was typed here by hand until 0.1.1, and three students could not cite
-// the version that made their results. Nothing is shown until it is known.
+const GITHUB_MARK = (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+  </svg>
+)
+
+// The logo (web/frontend/brand/README.md): the small-size mark left of
+// the word, 10 px apart, centred on each other; the two are one link home, at
+// every width. The mark is decorative here: the link's name is its label.
 export function Wordmark({ size = 23 }: { size?: number }) {
-  const version = useHelixVersion()
   return (
-    <Link to="/" className="flex items-baseline gap-2.5 shrink-0" aria-label="Helix — home">
+    <Link to="/" className="flex items-center gap-[10px] shrink-0" aria-label="Helix — home">
+      <img src="/logo/helix-favicon.svg" width={28} height={28} alt="" className="block shrink-0" />
       <span className="font-spectral font-semibold text-ink tracking-[-0.01em]" style={{ fontSize: size }}>Helix</span>
-      {version && (
-        <span className="font-plexmono text-[11px] uppercase tracking-[0.1em] text-oxblood">v{version}</span>
-      )}
     </Link>
   )
 }
@@ -101,7 +111,7 @@ function MenuSheet({ current, pathname }: { current: SiteSection; pathname: stri
   return (
     <div className="rail:hidden fixed inset-x-0 top-[62px] bottom-0 bg-paper overflow-y-auto border-t border-paper-inner">
       {/* Reference-wide search sits here once it exists (28c, W5). */}
-      {SECTIONS.map(s => {
+      {SECTIONS.filter(s => s.id !== 'workspace').map(s => {
         const isOpen = expanded === s.id
         const groups = groupedPages(s)
         const single = s.pages.length === 1
@@ -156,10 +166,9 @@ function MenuSheet({ current, pathname }: { current: SiteSection; pathname: stri
           </div>
         )
       })}
-      <div className="px-5 py-5 flex flex-col gap-4">
-        <Link to="/workspace" className="btn-workspace w-full py-3 text-[16px]">Open the workspace</Link>
-        <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="text-[16px] text-ink-muted">Source code ↗</a>
-      </div>
+      <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="flex items-center gap-[9px] px-5 py-[13px] min-h-[44px] text-[18px] text-ink">
+        {GITHUB_MARK}GitHub
+      </a>
     </div>
   )
 }

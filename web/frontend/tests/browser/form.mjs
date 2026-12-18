@@ -7,14 +7,14 @@ import { YAML_VIEW_TEXT } from './cdp.mjs'
 const q = JSON.stringify
 
 /** Opens a model: a tutorial's file by ?open=, any other by pasting it on the
-    entry screen ("paste YAML", then "Open it"), which reads it as an
+    entry screen ("pasted directly", then "Open it"), which reads it as an
     uploaded file is read. */
 export async function openModel(b, base, m) {
   if (m.kind === 'tutorial') {
     await b.goto(`${base}/workspace?open=${m.id}`)
   } else {
     await b.goto(`${base}/workspace`)
-    await b.click('button', 'paste YAML')
+    await b.click('button', 'pasted directly')
     await b.waitFor(`document.activeElement && document.activeElement.tagName === 'TEXTAREA'`)
     await b.insertText(readFileSync(m.source, 'utf8'))
     await b.click('button', 'Open it')

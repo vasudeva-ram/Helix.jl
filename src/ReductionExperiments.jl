@@ -211,7 +211,7 @@ NamedTuple with fields:
 - `forced_vars        :: Vector{Symbol}` — vars forced before MTK
 - `n_g, n_seq, n_e    :: Int`
 - `warnings           :: Vector{String}` — captured ia_solve warnings, if any
-- `force_genuine`     — knob echoed back for labelling
+- `force_genuine`     — knob echoed back for labeling
 """
 function build_transition_reduction_exp(spec::ModelSpec;
                                          force_genuine    :: Symbol = :hh_link,

@@ -381,7 +381,7 @@ const _SYMBOLIC_SOLVE_TIMEOUT_S = Ref{Float64}(Inf)
 
 Bound the wall-clock time any single Symbolics solve may take during model
 compilation. `Inf` (the default) means "no bound", which reproduces Helix's
-historical single-threaded behaviour at every thread count.
+historical single-threaded behavior at every thread count.
 
 A finite bound only has any effect when `Threads.nthreads() > 1` — see the note
 above. Setting one means accepting that some EGM steps may compile to an
@@ -614,7 +614,7 @@ Fast, allocation-free analytic inversion for power-law FOC equations of the form
 where `p` is a concrete numeric exponent (after substituting `param_vals`).
 Returns the `Expr` of a function `(x, θ) -> [solution]` (checked to compile as a
 `RuntimeGeneratedFunction`; `_materialize_stage` compiles it later), or
-`nothing` if the pattern is not recognised.
+`nothing` if the pattern is not recognized.
 
 Called before `_try_symbolic_solve` in Steps 1 and 2 of `_detect_strategy`.
 """
@@ -696,7 +696,7 @@ Recursively converts a normalized Julia AST (from `_normalize_egm_ast` or
 `_normalize_envelope_ast`) to a Symbolics expression.
 
 - Numbers pass through unchanged.
-- Symbols are looked up in `sym_map`; unrecognised symbols become fresh
+- Symbols are looked up in `sym_map`; unrecognized symbols become fresh
   Symbolics variables (so unknown symbols don't silently disappear).
 - Standard operators (+, -, *, /, ^) and elementary functions (exp, log, ln,
   sqrt, abs, sign, sin, cos, tan) dispatch to their Symbolics equivalents.
@@ -2572,7 +2572,7 @@ end
 
 Like `_build_incidence_matrix` but uses `_normalize_envelope_ast` so that
 `env_var(-1)` and bare `env_var` are mapped to `:_egm_Va_new` (an unknown)
-rather than `:_egm_EVa` (a θ parameter). Used to analyse the step-5 system
+rather than `:_egm_EVa` (a θ parameter). Used to analyze the step-5 system
 [non-endog FOCs + envelope conditions] with unknowns [eq_lagrangians + Va_new].
 """
 function _build_step5_incidence_matrix(eq_strs::Vector{String},

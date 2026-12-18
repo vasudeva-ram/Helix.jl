@@ -1,4 +1,4 @@
-# The One-Asset HANK Model
+# The one-asset HANK model
 
 **Files:** [`OneAssetHANK-Tutorial.yaml`](OneAssetHANK-Tutorial.yaml) (fully parameterized), [`OneAssetHANK-Tutorial-Calibration.yaml`](OneAssetHANK-Tutorial-Calibration.yaml) (calibrated with `STEADY()`)
 
@@ -21,7 +21,7 @@ So this is the first model in the tutorials that has both nominal prices and a h
 | **Nominal, sticky prices** | RANK | **one-asset HANK** |
 
 If you have worked through the other three models, there is **no new Helix machinery in this model**.
-The firm, the central bank and the government are the NK agents, and the heterogeneous household has the same structure as the Krusell-Smith household.
+The firm, the central bank, and the government are the NK agents, and the heterogeneous household has the same structure as the Krusell-Smith household.
 What this example adds is economics:
 
 - **labor as a household choice**: the Krusell-Smith assumption that every household supplies `n = 1` units of labor is replaced by a first-order condition (§2.1);
@@ -103,7 +103,7 @@ The point here is to keep things simple.
 > In Helix, the incidence rule is whatever you write in the budget constraint: equal lump-sum incidence would be `+ D - Tax`.
 
 > **Helix note — incidence rules as functions of your own.**
-> An incidence rule can also be written as a Julia function, in a function file that the model names (see [Your own functions](/reference/user-functions)).
+> An incidence rule can also be written as a Julia function, in a function file that the model names (see [Custom functions](/reference/user-functions)).
 > For example, a progressive tax, in which a household with twice the productivity pays more than twice the tax, could be written as:
 >
 > ```julia
@@ -132,7 +132,7 @@ Helix checks, for each household state, whether the constraint binds ($\mu > 0$)
 
 ### 2.2 The firm, the central bank, the government — revisited
 
-The firm (two layers, marginal cost, price-setting FOC, dividends), the central bank and the government are identical to those of the NK model; only the equation tags are renamed:
+The firm (two layers, marginal cost, price-setting FOC, dividends), the central bank, and the government are identical to those of the NK model; only the equation tags are renamed:
 
 $$
 \begin{align}
@@ -235,8 +235,8 @@ That one row is the only structural difference between the two household blocks.
 
 ## 4. The YAML: what changes in the household's block
 
-The other three agents — the firm, the central bank and the government — are the same as in the NK model file.
-The household's anatomy — `state_spec` (each endogenous state carrying its envelope pair), `policies`, `constraints`, `definitions` and `aggregates` — is covered in [Krusell-Smith §4](../krusell_smith/KrusellSmith-Tutorial.md#4-building-the-model-in-helix), and all of it stays unchanged.
+The other three agents — the firm, the central bank, and the government — are the same as in the NK model file.
+The household's anatomy — `state_spec` (each endogenous state carrying its envelope pair), `policies`, `constraints`, `definitions`, and `aggregates` — is covered in [Krusell-Smith §4](../krusell_smith/KrusellSmith-Tutorial.md#4-building-the-model-in-helix), and all of it stays unchanged.
 The state grids are the same construction, too: `double_exponential` asset grid (here 500 points on $[0, 150]$), `rouwenhorst_discretization` for productivity (7 states, $\rho = 0.966$, $\sigma = 0.5$).
 
 Only one thing *changes*.
@@ -268,7 +268,7 @@ That is the whole difference between the two blocks.
 
 > **Helix note — parameters computed from the household's grids: `HETERO(...)`.**
 > Occasionally a *parameter* needs to be derived from the heterogeneous household itself — a grid size, or the largest point of a grid.
-> For this, a parameter's value may be declared `"HETERO(expr)"`. The expression is evaluated when the model is built, with the household's dimensions available by name. Each dimension has `.n` (the number of points) and `.grid` (the grid vector). The expression must give one number, so a grid is reduced with `sum`, `maximum`, `minimum`, `length`, `first` or `last`.
+> For this, a parameter's value may be declared `"HETERO(expr)"`. The expression is evaluated when the model is built, with the household's dimensions available by name. Each dimension has `.n` (the number of points) and `.grid` (the grid vector). The expression must give one number, so a grid is reduced with `sum`, `maximum`, `minimum`, `length`, `first`, or `last`.
 > For example, `value: "HETERO(b.n)"` sets the parameter to the number of asset grid points.
 > This model does not need any such parameter; the feature is here for models that do.
 
@@ -329,5 +329,5 @@ Under **Steady state**, the **Distribution** view draws the distribution of hous
 
 ---
 
-**Next:** the next four tutorials show other dimensions of heterogeneity: [two-beta](../two-beta/TwoBeta-Tutorial.md) (patience as a permanent type), [TANK](../tank/TANK-Tutorial.md) (two types, no asset grid), [OLG HANK](../olg/OLG-Tutorial.md) (age as a state, with mortality in the transition matrix), and [labor search](../labor-search-hank/LaborSearch-Tutorial.md) (transition matrices built from model variables).
-The last two tutorials have a richer asset structure: [two-asset RANK](../nk2/NK2-Tutorial.md) (capital, equity priced by the household's own portfolio choice, and sticky wages) and the [two-asset HANK](../two-asset-hank/TwoAssetHANK-Tutorial.md).
+**Next:** the next two tutorials have a richer asset structure: [two-asset RANK](../nk2/NK2-Tutorial.md) (capital, equity priced by the household's own portfolio choice, and sticky wages) and the [two-asset HANK](../two-asset-hank/TwoAssetHANK-Tutorial.md).
+The four tutorials after them show other dimensions of heterogeneity: [two-beta](../two-beta/TwoBeta-Tutorial.md) (patience as a permanent type), [TANK](../tank/TANK-Tutorial.md) (two types, no asset grid), [OLG HANK](../olg/OLG-Tutorial.md) (age as a state, with mortality in the transition matrix), and [labor search](../labor-search-hank/LaborSearch-Tutorial.md) (transition matrices built from model variables).

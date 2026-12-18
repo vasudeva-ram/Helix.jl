@@ -8,4 +8,4 @@
 // D8): the tutorials' code comes compiled in the package image; a model of
 // one's own is compiled at each solve (about 8–15 s measured, 2026-11-02).
 export const CUSTOM_WARM_NOTE =
-  'On our servers, user models are compiled during each solve.'
+  'On Helix servers, user models are compiled during each solve.'

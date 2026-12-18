@@ -8,7 +8,7 @@
 # Design: Docs/exog_only_het_block_design.md §1/§6.
 #
 # Dropped on 2026-12-05, because only the parser's internal form can reach it:
-# "every Σ-aggregate is declared in endogenous_vars" (HX-PARSE-AGG-UNDECLARED).
+# "every Σ-aggregate is declared in endogenous_vars" (an internal check since 2026-12-17).
 # Under `agents:` the `aggregates:` entry is itself the declaration.
 
 @testset "ModelParser — several heterogeneous agents" begin

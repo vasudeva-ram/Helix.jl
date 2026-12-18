@@ -6,7 +6,7 @@
 // (Gini, bottom 50%, top 10%, top 1%). The data are ss_lorenz's.
 
 import { useEffect, useRef, useState } from 'react'
-import { AboutPlotsLink, CallLine, VIEW_GRID, VIEW_PANEL, downloadText } from './ui'
+import { CallLine, VIEW_GRID, VIEW_PANEL, downloadText } from './ui'
 import {
   BandKey, Chart, Downloads, Failure, FigHead, KeyLine, Legend, Missing, Note, RailHead, SERIES, Waiting, WhichControl,
   apiUrl, downloadPngOf, downloadSvgOf, lowerFirst, pct, plain, ssArg, styleOf, toCsv, toLatex, useJson,
@@ -31,7 +31,11 @@ interface LorenzResult {
   order: string[]
 }
 
-const listJoin = (a: string[]) => (a.length <= 1 ? a[0] ?? '' : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`)
+// Two names are joined by "and"; three or more take the serial comma ("A, B, and C").
+const listJoin = (a: string[]) =>
+  a.length <= 1 ? a[0] ?? '' :
+  a.length === 2 ? `${a[0]} and ${a[1]}` :
+  `${a.slice(0, -1).join(', ')}, and ${a[a.length - 1]}`
 const at = (d: LorenzCurve, q: number) => {
   const i = d.p.findIndex(x => x >= q)
   if (i <= 0) return d.L[0]
@@ -123,7 +127,7 @@ export default function InequalityView({
                     if (!best) return null
                     used.push([px(best.q), best.ly, 40])
                     return (
-                      <text key={k} x={px(best.q) + 4} y={best.ly} fontSize={14} fontFamily="Literata, Georgia, serif" fill="#23201c">{k}</text>
+                      <text key={k} x={px(best.q) + 4} y={best.ly} fontSize={14} fontFamily="Literata, Georgia, serif" fill={colorOf(k)}>{k}</text>
                     )
                   })
                 })()}
@@ -187,7 +191,6 @@ export default function InequalityView({
         </>)}
       </section>
       <aside className={VIEW_PANEL}>
-        <AboutPlotsLink />
         <WhichControl o={o} value={ch.which} onChange={w => setCh({ which: w })} />
         <RailHead>Variables</RailHead>
         <div className="space-y-[5px]">

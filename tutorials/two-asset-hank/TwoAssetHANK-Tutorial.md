@@ -1,4 +1,4 @@
-# The Two-Asset HANK Model
+# The two-asset HANK model
 
 **Files:** [`TwoAssetHANK-Tutorial.yaml`](TwoAssetHANK-Tutorial.yaml) (fully parameterized), [`TwoAssetHANK-Tutorial-Calibration.yaml`](TwoAssetHANK-Tutorial-Calibration.yaml) (calibrated with `STEADY()`)
 
@@ -425,6 +425,7 @@ A few details are worth noting:
 - **Two endogenous states.** The `state_spec` list declares `b` (50 grid points), `a` (70 points), and `e` (3 productivity states). The household's problem is solved on a $50 \times 70 \times 3$ grid, which is 10,500 household states in every period. The size of this grid is the main reason two-asset models are considered hard to solve. In the YAML file, it takes three list entries.
 - **The `double_exponential` grid.** Both asset grids are built with `double_exponential`, written under `grid:`. This grid puts more points near zero, where the borrowing constraints bend the policy functions, and still reaches far into the right tail. The illiquid grid runs to 4000, because illiquid wealth is very unequally distributed, and the grid must include the households who own most of it.
 - **Grid accuracy and illiquid wealth.** Of the model's steady-state values, aggregate illiquid wealth is the most sensitive to the number of grid points. Small differences in the savings policies add up to large differences in the stock of illiquid wealth. Output, inflation, and liquid wealth are much less sensitive. If illiquid wealth matters for your question, solve the model on finer asset grids and check that the results do not change.
+- **Coarse grids and the paths.** The grids of this tutorial are coarse, to allow for a fast solve, but are still very good approximations of the solution. For example, even on a finer grid of $84 \times 118$ points, the paths of output, consumption, capital, and inflation move by just 1% to 2% of their peaks, and the path of wages by about 5%. In levels, the differences are smaller still: at most 0.005% of the steady-state values of output, consumption, and the wage, and 0.15 basis points of inflation, against a peak response of about 7.5 basis points.
 - **`sign` and `abs` in expressions.** The net deposit $d$ (TAH-A2), the adjustment cost $\Phi$ (TAH-A3), and its derivative $\Phi_a$ (TAH-A4) are household definitions, written as in §2.1, with `sign(...)` and `abs(...)`. The budget constraint TAH-1, the first-order condition TAH-6, and the envelope condition TAH-8 refer to them by name. Expressions in Helix are not limited to smooth functions.
 - **An expression inside $\Sigma(\cdot)$.** The aggregate `Λ = Σ(e * c^(-γ))` sums a nonlinear function of the consumption policy over the distribution. §2.2 explains why the union needs it.
 - **Aggregate variables in the household's problem.** The household budget constraint (TAH-1) uses five aggregate variables: `ra`, `rb`, `τ`, `w`, and `Ns`. In Krusell-Smith it used two, $r$ and $w$.
@@ -494,5 +495,4 @@ Under **Steady state**, the **Distribution** view draws the distribution of hous
 
 ---
 
-This is the last tutorial in the sequence.
-The [Reference](/reference) section describes every part of the model file, and the [workspace](/workspace) is the place to start writing models of your own.
+**Next:** [the two-beta HANK model](../two-beta/TwoBeta-Tutorial.md) returns to the one-asset HANK, and adds a permanent patience type. It is the first of four tutorials that show other dimensions of heterogeneity: a household type, two household types with no asset grid, age, and employment status.

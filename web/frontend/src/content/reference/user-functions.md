@@ -1,5 +1,5 @@
 ---
-title: Your own functions
+title: Custom functions
 standfirst: This page explains how to write parts of a model as Julia functions. It also lists where a model can use these functions, and what each use requires.
 ---
 
@@ -18,11 +18,11 @@ agents:
 
 `function_file:` is a top-level key.
 Helix looks for the file in the folder of the model file.
-In the workspace on your own computer, Helix uses the function file that you chose in the workspace.
+In the workspace on your own computer, Helix uses the function file chosen in the workspace.
 The other fields of the model then refer to the functions in the file by name.
 
 Helix only runs models with function files when they solve on your own computer, or from the Julia package.
-The hosted site does not run Julia code that you wrote.
+The hosted site does not run Julia code that comes with a model.
 It refuses such a model before the solve starts ([HX-SITE-FUNCTION-FILE](/reference/errors#HX-SITE-FUNCTION-FILE); see [Ways to run Helix](/ways-to-run)).
 In the workspace on your own computer, `function_file:` takes only a file name, such as `MyModel.jl`, without a folder ([HX-SITE-FUNCTION-FILE-NAME](/reference/errors#HX-SITE-FUNCTION-FILE-NAME)).
 
@@ -109,7 +109,7 @@ Several named vectors are returned as a named tuple under `grid`, as in `grid = 
 A state with `process:` has no `grid:`, `transition:` or `equilibrium_distribution:` beside it ([HX-PARSE-DIM-STATESPEC](/reference/errors#HX-PARSE-DIM-STATESPEC)).
 The page [Agent blocks](/reference/agent-blocks#process) describes `process:` with the built-in function `rouwenhorst_discretization`.
 
-The same holds for the agent's [`entry` section](/reference/agent-blocks#entry): each vector under `distribution:`, `distribution:` itself (a function that returns the joint array), `mass` and `growth` may each be a call to a function, with the same rules for the arguments.
+The same holds for the [`entry` section](/reference/agent-blocks#entry) of the agent: each vector under `distribution:`, `distribution:` itself (a function that returns the joint array), `mass` and `growth` may each be a call to a function, with the same rules for the arguments.
 A function under `distribution:` must return a vector or an array, and a function for `mass` or `growth` must return a number.
 
 ### Paths of exogenous variables
@@ -152,10 +152,10 @@ Each argument in the call must be a variable (with or without a time shift), a p
 An expression such as `labor_demand(2*Y)` is not accepted as an argument ([HX-PARSE-USERFN-ARG](/reference/errors#HX-PARSE-USERFN-ARG)).
 A function may not have the same name as a parameter ([HX-PARSE-USERFN-CLASH](/reference/errors#HX-PARSE-USERFN-CLASH)).
 
-### The household's equations
+### The equations of a heterogeneous agent
 
 The equations of a heterogeneous agent may call functions in the same way.
-These equations are its policies, constraints, envelope conditions and definitions.
+These equations are its policies, constraints, envelope conditions, and definitions.
 An example is `λ = marginal_utility(c)`.
 The function receives `scope` as its first argument.
 It works on one point of the grid at a time.
@@ -172,7 +172,7 @@ These functions are called with plain numbers, and without `scope`.
 
 ## Examples
 
-The folder `examples/user_fn_demo/` holds three model files that use functions:
+The folder `test/models/user_fn_demo/` of the [Helix repository](https://github.com/vasudeva-ram/Helix.jl/tree/main/test/models/user_fn_demo) holds three model files that use functions:
 
 - `OneAssetUserFn.yaml` is a one-asset HANK model with the function `labor_demand` in an aggregate equation;
 - `OneAssetUserFn_het.yaml` is the same model with the function `marginal_utility` in a first-order condition of the household;

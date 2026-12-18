@@ -77,6 +77,8 @@ export function agentLine(a: HetBlock): string {
 }
 
 const TABLE_COLS = '112px minmax(0,1.55fr) minmax(0,1fr)'
+// The constraints: the equation, then its multiplier (the two columns take the width of the other tables' first two).
+const EXPR_FIRST_COLS = 'minmax(0,1.55fr) 112px minmax(0,1fr)'
 const STATE_COLS = '112px minmax(150px,0.5fr) minmax(0,1.6fr)'
 
 // ── The choices of a state's grid (endogenous) or set-up (exogenous) ──────────
@@ -156,11 +158,11 @@ function specLine(s: HetState, block: HetBlock, ctx: SymbolContext): ReactNode {
       if (entryRole(s, block, ctx).role === 'ergodic') { P.push([<>transition: dynamic{mustI}</>]); P.push(['distribution: dynamic']) }
       else P.push([<>transition: in parameters{mustI}</>])
     } else if (m.identity) {
-      P.push(['transition: identity'])
+      P.push(['transition: frozen'])
       P.push([hasDist ? 'distribution: given' : <>distribution: <Req>required</Req></>])
     } else if (m.regime === 'leaky') {
       P.push([entryGiven ? 'transition: leaky (augmented)' : <>transition: leaky (<Req>augmentation required</Req>)</>])
-    } else P.push([<>transition: stochastic{mustI}</>])
+    } else P.push([<>transition: ergodic{mustI}</>])
   }
   return P.map(([p], i) => <span key={i}>{i > 0 ? ' · ' : ''}{p}</span>)
 }
@@ -224,7 +226,7 @@ function ManualEntryEditor({ state, block, ctx, onChange }: {
         {status.kind === 'numeric' && (status.identity || status.regime !== 'stochastic') && (
           <p className="ws-note">
             {status.identity
-              ? 'An identity transition. No agent ever moves along this state, so the equilibrium distribution is required.'
+              ? 'A frozen transition: the matrix is the identity matrix. No agent ever moves along this state, so the equilibrium distribution is required.'
               : status.regime === 'leaky'
                 ? 'A leaky transition. At least one row sums to less than 1, so mass leaves the distribution. The Entry section of this agent, under the table of states, says where agent mass re-enters the distribution.'
                 : 'A row sums to more than 1, so this is not a valid transition matrix.'}
@@ -323,8 +325,11 @@ function StateRail({ state, block, ctx, issues, onChange }: {
         {choice && <HelpButton topic={choice.help} />}
       </div>
 
+      {/* The fields of the chosen kind stand under the choice, set in from the
+          left as far as the choice itself: they are options of that choice,
+          not fields of the state (Vasudeva 2026-12-14). */}
       {state.spec === 'double_exponential' && (
-        <div className="three">
+        <div className="three st-sub">
           <ArgField label={<>Points <span className="nc">(n)</span></>} ariaLabel="Points (n)" value={state.n} placeholder="200" onChange={v => onChange({ ...state, n: v })} />
           <ArgField label="Grid min" ariaLabel="Grid min" value={state.grid_min} placeholder="0.0" onChange={v => onChange({ ...state, grid_min: v })} />
           <ArgField label="Grid max" ariaLabel="Grid max" value={state.grid_max} placeholder="200.0" onChange={v => onChange({ ...state, grid_max: v })} />
@@ -332,7 +337,7 @@ function StateRail({ state, block, ctx, issues, onChange }: {
       )}
 
       {state.spec === 'rouwenhorst_discretization' && (
-        <div className="three">
+        <div className="three st-sub">
           <ArgField label={<>Points <span className="nc">(n)</span></>} ariaLabel="Points (n)" value={state.n} placeholder="7" onChange={v => onChange({ ...state, n: v })} />
           <ArgField label={<><span className="nc">ρ</span> (persistence)</>} ariaLabel="ρ (persistence)" value={state.rho} placeholder="0.966" onChange={v => onChange({ ...state, rho: v })} />
           <ArgField label={<><span className="nc">σ</span> (std. deviation)</>} ariaLabel="σ (std. deviation)" value={state.sigma} placeholder="0.283" onChange={v => onChange({ ...state, sigma: v })} />
@@ -340,7 +345,7 @@ function StateRail({ state, block, ctx, issues, onChange }: {
       )}
 
       {state.spec === 'process_fn' && (
-        <div>
+        <div className="st-sub">
           <span className="ws-lbl">Function call</span>
           <SymbolInput value={state.process_call ?? ''} placeholder="my_tauchen(n = 7, ρ = 0.9)" ariaLabel="Function call"
             onChange={v => onChange({ ...state, process_call: v })} />
@@ -348,7 +353,7 @@ function StateRail({ state, block, ctx, issues, onChange }: {
       )}
 
       {state.spec === 'manual_entry' && state.type === 'endogenous' && (
-        <div>
+        <div className="st-sub">
           <span className="ws-lbl">Grid vector or function call</span>
           <SymbolInput value={endoGrid.value} placeholder="[0.0, 0.5, 1.0, 2.0, 5.0]" ariaLabel="Grid vector"
             onChange={val => onChange({ ...state, grids: [{ ...endoGrid, name: '', value: val }] })} />
@@ -356,7 +361,7 @@ function StateRail({ state, block, ctx, issues, onChange }: {
       )}
 
       {state.spec === 'manual_entry' && state.type === 'exogenous' && (
-        <ManualEntryEditor state={state} block={block} ctx={ctx} onChange={onChange} />
+        <div className="st-sub"><ManualEntryEditor state={state} block={block} ctx={ctx} onChange={onChange} /></div>
       )}
 
       {issues.length > 0 && <div><IssueList issues={issues} /></div>}
@@ -436,7 +441,7 @@ function StatesTable({ block, ctx, issues, openId, onStates, first }: {
 
 interface RowShape { id: string; description: string }
 
-function ExprTable<T extends RowShape>({ agentName, kind, headings, help, rows, symbolKey, exprKey, symbolPlaceholder, exprPlaceholder, make, onRows, note, openId, first }: {
+function ExprTable<T extends RowShape>({ agentName, kind, headings, help, rows, symbolKey, exprKey, symbolPlaceholder, exprPlaceholder, make, onRows, note, openId, first, exprFirst = false }: {
   agentName: string
   kind: string                // "policy" — in "+ Add policy", "Edit policy c"
   headings: [string, string, string]
@@ -451,6 +456,10 @@ function ExprTable<T extends RowShape>({ agentName, kind, headings, help, rows, 
   note?: ReactNode
   openId?: string | null   // the row to open when the table first appears (added from "Add to …")
   first: boolean
+  /** The expression is the first column and the symbol the second (the
+      constraints: Constraint, then Multiplier; look round, 2026-12-13).
+      `headings` are then in the order shown. What is stored is the same. */
+  exprFirst?: boolean
 }) {
   const { activeId, setActiveId, onBlur } = useActiveRow(openId)
   const set = (id: string, patch: Partial<T>) => onRows(rows.map(r => r.id === id ? { ...r, ...patch } : r))
@@ -459,7 +468,8 @@ function ExprTable<T extends RowShape>({ agentName, kind, headings, help, rows, 
   const plural = kind === 'policy' ? 'Policies' : kind[0].toUpperCase() + kind.slice(1) + 's'
 
   return (
-    <FormTable label={`${plural} of ${agentName || 'the agent'}`} first={first} headings={headings} cols={TABLE_COLS}
+    <FormTable label={`${plural} of ${agentName || 'the agent'}`} first={first} headings={headings}
+      cols={exprFirst ? EXPR_FIRST_COLS : TABLE_COLS} colsNarrow={exprFirst ? 'minmax(0,1fr) 84px' : undefined} narrow={exprFirst ? 'full' : 'under'}
       help={help} addLabel={kind} onAdd={add} onBlur={onBlur}>
       {rows.map(r => {
         const sym  = String(r[symbolKey] ?? '')
@@ -470,15 +480,22 @@ function ExprTable<T extends RowShape>({ agentName, kind, headings, help, rows, 
           return (
             <OpenRow key={r.id} onRemove={() => remove(r.id)} removeLabel={`Delete ${kind} ${name}`}
               rail={note ? <p className="ws-note !mt-0">{note}</p> : undefined}>
-              <span className={C1}>
-                <SymbolInput value={sym} onChange={v => set(r.id, { [symbolKey]: v } as Partial<T>)} autoFocus onKeyDown={keys}
-                  placeholder={symbolPlaceholder} ariaLabel={headings[0]} />
-              </span>
-              <span className={C2}>
-                <SymbolInput value={expr} onChange={v => set(r.id, { [exprKey]: v } as Partial<T>)} onKeyDown={keys}
-                  placeholder={exprPlaceholder} ariaLabel={headings[1]} />
-                <ReadsAs expr={expr} />
-              </span>
+              {(() => {
+                const symField = (
+                  <SymbolInput value={sym} onChange={v => set(r.id, { [symbolKey]: v } as Partial<T>)} autoFocus={!exprFirst} onKeyDown={keys}
+                    placeholder={symbolPlaceholder} ariaLabel={headings[exprFirst ? 1 : 0]} />
+                )
+                const exprField = (
+                  <>
+                    <SymbolInput value={expr} onChange={v => set(r.id, { [exprKey]: v } as Partial<T>)} autoFocus={exprFirst} onKeyDown={keys}
+                      placeholder={exprPlaceholder} ariaLabel={headings[exprFirst ? 0 : 1]} />
+                    <ReadsAs expr={expr} />
+                  </>
+                )
+                return exprFirst
+                  ? <><span className={C1}>{exprField}</span><span className={C2}>{symField}</span></>
+                  : <><span className={C1}>{symField}</span><span className={C2}>{exprField}</span></>
+              })()}
               <span className={C3}>
                 <UiInput value={r.description} onChange={v => set(r.id, { description: v } as Partial<T>)} onKeyDown={keys} placeholder="Description" />
               </span>
@@ -488,8 +505,9 @@ function ExprTable<T extends RowShape>({ agentName, kind, headings, help, rows, 
         return (
           <RestRow key={r.id} label={`Edit ${kind} ${name}`} onOpen={() => setActiveId(r.id)}
             onRemove={() => remove(r.id)} removeLabel={`Delete ${kind} ${name}`}>
-            <span className={`${C1} ft-sym`}><CellExpr expr={sym} empty="unnamed" /></span>
-            <span className={`${C2} ft-ex`}><CellExpr expr={expr} /></span>
+            {exprFirst
+              ? <><span className={`${C1} ft-ex`}><CellExpr expr={expr} /></span><span className={`${C2} ft-sym`}><CellExpr expr={sym} empty="unnamed" /></span></>
+              : <><span className={`${C1} ft-sym`}><CellExpr expr={sym} empty="unnamed" /></span><span className={`${C2} ft-ex`}><CellExpr expr={expr} /></span></>}
             <span className={`${C3} ft-ds`}>{r.description}</span>
           </RestRow>
         )
@@ -533,6 +551,7 @@ export default function HetBlockSection({
   // table with its first row open; a table whose last row is removed goes back
   // to the buttons.
   const [fresh, setFresh] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(!!autoFocusName)
   const name = block.agent_name
   const KINDS: { key: Kind; label: string; has: boolean; add: () => void }[] = [
     { key: 'state',      label: 'States',      has: block.state_spec.length > 0,  add: () => { const s = emptyState();      setFresh(s.id); onChange({ ...block, state_spec: [s] }) } },
@@ -547,10 +566,17 @@ export default function HetBlockSection({
 
   return (
     <div>
+      {/* The agent's name is on its tab; the field shows for a new agent, an
+          agent without a name, and after "Rename" (look round, 2026-12-13). */}
       <div className="ws-agent-head">
-        <input className="ws-agent-name" aria-label="Name of the agent" placeholder="Household" value={name} autoFocus={autoFocusName}
-          onChange={e => onChange({ ...block, agent_name: e.target.value })} />
+        {(renaming || !name) && (
+          <input className="ws-agent-name" aria-label="Name of the agent" placeholder="Household" value={name} autoFocus={autoFocusName || renaming}
+            onChange={e => onChange({ ...block, agent_name: e.target.value })}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }}
+            onBlur={() => setRenaming(false)} />
+        )}
         <span className="ws-agent-sum">{agentLine(block)}</span>
+        {!(renaming || !name) && <button type="button" className="link-ox" onClick={() => setRenaming(true)}>Rename</button>}
       </div>
 
       {block.state_spec.length > 0 && (
@@ -566,20 +592,20 @@ export default function HetBlockSection({
           onRemove={() => { setEntryOpened(false); onChange({ ...block, entry: undefined }) }} />
       ) : hasGrid && (
         <div className="ws-entry-add">
-          <button type="button" className="link-ox" onClick={() => setEntryOpened(true)}>+ Add an Entry section</button>
+          <button type="button" className="link-ox" onClick={() => setEntryOpened(true)}>+ Add an entry of new agents</button>
           <HelpButton topic="entry" />
         </div>
       )}
 
       {block.policies.length > 0 && <ExprTable agentName={name} kind="policy" first={firstKind === 'policy'}
-        headings={['Policy', 'Determined by', 'Description']} help="policy"
+        headings={['Policy', 'FOC/Policy equation', 'Description']} help="policy"
         rows={block.policies} openId={fresh} symbolKey="variable" exprKey="foc"
         symbolPlaceholder="c" exprPlaceholder="λ = c^(-γ)" make={emptyPolicy}
         onRows={policies => onChange({ ...block, policies })}
         note={<>A choice variable and its first-order condition. A lead such as <Code>Va(+1)</Code> is the envelope variable of the next period.</>} />}
 
       {block.constraints.length > 0 && <ExprTable agentName={name} kind="constraint" first={firstKind === 'constraint'}
-        headings={['Multiplier', 'Constraint', 'Description']} help="multiplier"
+        headings={['Constraint', 'Multiplier', 'Description']} help="multiplier" exprFirst
         rows={block.constraints} openId={fresh} symbolKey="multiplier" exprKey="expression"
         symbolPlaceholder="λ" exprPlaceholder="c + a = (1 + r)*a(-1) + w*e" make={emptyConstraint}
         onRows={constraints => onChange({ ...block, constraints })}
@@ -590,7 +616,7 @@ export default function HetBlockSection({
         rows={block.definitions} openId={fresh} symbolKey="defined_var" exprKey="expression"
         symbolPlaceholder="n" exprPlaceholder="n = 1" make={emptyDefinition}
         onRows={definitions => onChange({ ...block, definitions })}
-        note="A named quantity in the problem of the agent, computed on the grid. It can be used in the policies, the constraints and the aggregates." />}
+        note="A named quantity in the problem of the agent, computed on the grid. It can be used in the policies, the constraints, and the aggregates." />}
 
       {block.aggregates.length > 0 && <ExprTable agentName={name} kind="aggregate" first={firstKind === 'aggregate'}
         headings={['Aggregate', 'Sum over the distribution', 'Description']} help="aggregate"

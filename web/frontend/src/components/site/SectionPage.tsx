@@ -4,17 +4,20 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { sectionFor, groupedPages, type SiteSection } from '../../site/ia'
+import '../../pages/site.css'
 
-// The section frame (design notes §3.1, changed 2026-12-03): one rail, on
-// the left. It lists the section's pages in reading order, with the current
-// one marked, and under the current page its headings in document order, the
-// one being read marked (Vasudeva 2026-12-03: no right rail, "On this page"
-// moves under the page in the left rail). Tutorials and the Workspace do not
-// use this frame.
+// The section frame (design notes §3.1, changed 2026-12-03; its look from the
+// look round of 2026-12-12, Helix-design/out/PORTING.md section 4): one rail,
+// on the left. It lists the pages of the section in reading order, with the
+// current one marked in oxblood, and under the current page its headings in
+// document order, the one being read marked in blue-green. No eyebrow above a
+// page title; the group names of the rail are sentence case Spectral.
+// Tutorials and the Workspace do not use this frame. Styles: pages/site.css
+// (the .sf-* classes).
 //
-// Widths (§2.11): ≥760px the rail and the page · <760px one column, the rail
-// lives in the menu sheet, and a long page's contents are one collapsed line
-// under the standfirst.
+// Widths (§2.11): from 760px the rail and the page (the rail is 220px wide
+// below 1180px) · below 760px one column, the rail lives in the menu sheet,
+// and a long page's contents are one collapsed line under the standfirst.
 
 export interface PageHeading {
   id: string
@@ -25,8 +28,8 @@ export interface PageHeading {
 }
 
 interface SectionPageProps {
-  /** Eyebrow above the title, e.g. "Reference · Writing a model". Defaults to the section name;
-      null leaves it out (About Helix, where it would repeat the title). */
+  /** No longer shown: no page has an eyebrow above its title (2026-12-12).
+      Kept so that the pages which still pass one need no change. */
   eyebrow?: string | null
   title: string
   standfirst?: React.ReactNode
@@ -40,7 +43,7 @@ interface SectionPageProps {
 const RAIL_HEADINGS_MIN = 2
 const CONTENTS_LINE_MIN = 4
 
-export default function SectionPage({ eyebrow, title, standfirst, headings = [], children, section }: SectionPageProps) {
+export default function SectionPage({ title, standfirst, headings = [], children, section }: SectionPageProps) {
   const { pathname, hash } = useLocation()
   const sec = section ?? sectionFor(pathname)
   // A link to a section of a page (e.g. /about#testing) lands on that
@@ -54,47 +57,57 @@ export default function SectionPage({ eyebrow, title, standfirst, headings = [],
   const active = useActiveHeading(railHeadings)
 
   return (
-    <div className="rail:grid rail:grid-cols-[236px_minmax(0,1fr)] items-stretch rail:min-h-[calc(100vh-62px)]">
+    <div className={`sf ${sec.rail ? '' : 'no-rail'}`}>
       {sec.rail && <LeftRail section={sec} pathname={pathname} headings={railHeadings} active={active} />}
 
       {/* The left rail sits on the darker page ground and the page itself on
           the lighter surface, as the Monitor's Stages rail and feed do
           (Vasudeva, 2026-11-07). */}
-      <article className={`min-w-0 bg-paper px-5 py-8 rail:px-[56px] rail:py-[46px] xl:px-[76px] ${sec.rail ? 'rail:border-l rail:border-paper-rule' : 'rail:col-span-2'}`}>
-        {eyebrow !== null && <div className="eyebrow mb-2.5">{eyebrow ?? sec.label}</div>}
-        <h1 className="wp-title mb-[22px]">{title}</h1>
-        {standfirst && <div className="wp-standfirst mb-8">{standfirst}</div>}
+      <article className="sf-article">
+        <h1 className="sf-title">{title}</h1>
+        {standfirst && <div className="sf-standfirst">{standfirst}</div>}
         {headings.length >= CONTENTS_LINE_MIN && <ContentsLine headings={headings} />}
-        {children}
+        <div className="sf-body">{children}</div>
       </article>
-
     </div>
   )
 }
 
 function LeftRail({ section, pathname, headings, active }: { section: SiteSection; pathname: string; headings: PageHeading[]; active: string | null }) {
   const groups = groupedPages(section)
+  // The section that holds the heading in view: the heading itself, or the
+  // last section heading before it.
+  let activeTop: string | null = null
+  for (const h of headings) { if (!h.sub) activeTop = h.id; if (h.id === active) break }
+  if (!headings.some(h => h.id === active)) activeTop = null
   return (
-    <aside className="hidden rail:block self-start sticky top-[62px] max-h-[calc(100vh-62px)] overflow-y-auto pt-[46px] pb-[46px] pl-10 pr-6">
-      <nav className="flex flex-col gap-2.5 text-[14.5px] text-ink-muted">
-        <div className="eyebrow-accent mb-1">{section.label}</div>
+    <aside className="sf-rail">
+      <nav className="sf-rail-in" aria-label={section.label}>
         {groups.map((g, gi) => (
           <React.Fragment key={g.group ?? gi}>
-            {g.group && <div className={`eyebrow ${gi === 0 ? '' : 'mt-3'}`}>{g.group}</div>}
-            {g.pages.map(p => {
-              const here = p.path === pathname
-              return (
-                <Link
-                  key={p.path}
-                  to={p.path}
-                  className={`block leading-snug ${
-                    here ? 'text-ink border-l-2 border-oxblood -ml-[14px] pl-3' : 'hover:text-ink'
-                  } ${p.stub && !here ? 'text-paper-mute' : ''}`}
-                >
-                  {p.label}
-                </Link>
-              )
-            }).flatMap(link => [link, ...(link.key === pathname && headings.length ? [<PageContents key={`${pathname}#`} headings={headings} active={active} />] : [])])}
+            {/* A section without groups is headed by its own name. */}
+            <h2 className="sf-rail-group">{g.group ?? section.label}</h2>
+            <ul>
+              {g.pages.map(p => {
+                const here = p.path === pathname
+                return (
+                  <li key={p.path}>
+                    <Link to={p.path} aria-current={here ? 'page' : undefined} className={p.stub && !here ? 'stub' : undefined}>{p.label}</Link>
+                    {here && headings.length > 0 && (
+                      <ul aria-label="On this page">
+                        {/* Two levels only: the page, then its sections (Vasudeva
+                            2026-12-15). A heading below a section marks its section. */}
+                        {headings.filter(h => !h.sub).map(h => (
+                          <li key={h.id}>
+                            <a href={`#${h.id}`} className={[h.id === activeTop && 'here', h.muted && 'muted'].filter(Boolean).join(' ') || undefined}>{h.label}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           </React.Fragment>
         ))}
       </nav>
@@ -102,42 +115,15 @@ function LeftRail({ section, pathname, headings, active }: { section: SiteSectio
   )
 }
 
-/** The current page's headings, under its name in the rail. */
-function PageContents({ headings, active }: { headings: PageHeading[]; active: string | null }) {
-  return (
-    <nav aria-label="On this page" className="flex flex-col gap-2 -mt-0.5 mb-1 ml-0.5 pl-3 border-l border-paper-rule text-[13.5px]">
-      {headings.map(h => {
-        const here = h.id === active
-        return (
-          <a
-            key={h.id}
-            href={`#${h.id}`}
-            className={`block leading-snug -ml-[13px] pl-[11px] border-l-2 ${
-              here ? 'text-ink border-oxblood' : 'border-transparent hover:text-ink'
-            } ${h.sub ? 'pl-[22px] text-[13px]' : ''} ${h.muted ? 'text-paper-mute' : ''}`}
-          >
-            {h.label}
-          </a>
-        )
-      })}
-    </nav>
-  )
-}
-
 /** §2.11: below 760px, where the rail is in the menu sheet, a long page's
-    contents are one collapsed line under the standfirst, closed by default,
-    stating the count. */
+    contents are one collapsed line under the standfirst, closed by default. */
 function ContentsLine({ headings }: { headings: PageHeading[] }) {
-  const top = headings.filter(h => !h.sub)
   return (
-    <details className="rail:hidden mb-8 border border-paper-rule rounded-wp-lg bg-paper">
-      <summary className="flex items-center px-4 py-2.5 cursor-pointer list-none min-h-[44px] select-none">
-        <span className="eyebrow">On this page</span>
-        <span className="ml-auto font-plexmono text-[12px] text-paper-mute">{top.length} sections ▾</span>
-      </summary>
-      <nav className="px-4 pb-3 flex flex-col gap-2 text-[15px] text-ink-muted">
-        {headings.map(h => (
-          <a key={h.id} href={`#${h.id}`} className={`${h.sub ? 'pl-4 text-[14px]' : ''} ${h.muted ? 'text-paper-mute' : ''} min-h-[32px] flex items-center`}>{h.label}</a>
+    <details className="sf-contents">
+      <summary>On this page<span aria-hidden="true">▾</span></summary>
+      <nav>
+        {headings.filter(h => !h.sub).map(h => (
+          <a key={h.id} href={`#${h.id}`}>{h.label}</a>
         ))}
       </nav>
     </details>

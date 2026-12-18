@@ -3,105 +3,97 @@
 
 import { Link } from 'react-router-dom'
 import SectionPage from '../../components/site/SectionPage'
+import { GITHUB_URL } from '../../site/ia'
+import { useHelixVersion } from '../../hooks/useServerMode'
+import { bibtex, AUTHOR_SITE } from '../../lib/citation'
+import authorPhoto from '../../assets/landing/author.webp'
 
-// About Helix (canvas 12a, design notes §4.10). Rewritten in chunk 4
-// (2026-12-03, REVIEW.md §41c) from Vasudeva's own text: four paragraphs and
-// the origin line, the two other About pages beside them, and the map of the
-// site in a band below. The creator note, the methods links and the citation
-// are on the landing page and are not repeated here (Vasudeva 2026-12-03).
-// First page in the version A colours (cream, oxblood, and the blue-green
-// `sea`); adopt site-wide if they hold.
+// About Helix. The look round of 2026-12-12 (Helix-design/out/about.html,
+// PORTING.md section 4; text in REVIEW.md §77): the refrain as the opening
+// statement, what Helix is built for (one column for each reader), who builds
+// Helix, the citation and the license, and the map of
+// the site in the closing band. The acknowledgement of the Institute for
+// Macroeconomic and Policy Analysis is on this page and on no other. Styles:
+// pages/site.css (.about).
 
-const CARDS = [
-  { title: 'The tutorials', rule: 'border-sea', body: 'Each tutorial works through one model, and introduces one new part of Helix. Most tutorials build on one or two earlier ones. Each tutorial opens beside the workspace, with its model file loaded.', link: 'Browse the tutorials →', to: '/tutorials' },
-  { title: 'The workspace', rule: 'border-sea', body: 'The workspace has three tabs. In Build, a model is written with a form, or loaded from a YAML file. Monitor shows the progress of the solve, stage by stage. Results shows the paths of the variables and the steady state.', link: 'Open the workspace →', to: '/workspace' },
-  { title: 'The Reference section', rule: 'border-sea', body: 'The Reference section describes each part of the model file, and the Julia package. It also lists every message that Helix prints, with what to do about it.', link: 'Reference →', to: '/reference' },
-  { title: 'How Helix works', rule: 'border-sea', body: <>The page <Link to="/reference/the-method" className="wp-link">Solution method</Link> describes what Helix does with a model, stage by stage: the steady state, the Jacobians, and the two solution methods. The page <Link to="/reference/the-literature" className="wp-link">The literature</Link> lists the papers that Helix builds on.</>, link: 'Solution method →', to: '/reference/the-method' },
-]
-
-const MORE = [
-  { title: 'What Helix can do', body: 'The page describes the models that Helix solves today, and planned features and capabilities.', to: '/about', tone: 'bg-sea-tint border-sea' },
-  { title: 'How to contribute', body: 'The page describes two ways to help with Helix: contributing a model, and sending feedback.', to: '/about/work-with-us', tone: 'bg-sea-tint border-sea' },
+const HEADINGS = [
+  { id: 'a-econ', label: 'Focus on the economics' },
+  { id: 'a-for', label: 'What Helix is built for' },
+  { id: 'a-who', label: 'Who builds Helix' },
+  { id: 'a-cite', label: 'How to cite Helix' },
+  { id: 'a-map', label: 'How this site is organized' },
 ]
 
 export default function AboutHelixPage() {
+  const BIBTEX = bibtex(useHelixVersion())
   return (
-    <SectionPage eyebrow={null} title="About Helix">
-      {/* At full width the two cards float right and the text runs around them
-          to the right margin (Vasudeva's trial, 2026-12-03). Narrower, the
-          cards follow the text. */}
-      <div className="flow-root mb-14">
-        <More className="hidden rails:block float-right w-[360px] ml-12 mb-6 mt-1.5" />
-        <p className="wp-standfirst max-w-none mb-5">
-          Helix is a free, open-source platform for solving dynamic stochastic general equilibrium (DSGE)
-          models with sequence-space methods.
-          Its guiding philosophy is simple: <em className="refrain">focus on the economics</em> — the agents, their decisions, the constraints they face, and the markets in
-          which they interact.
-        </p>
-        <p className="wp-prose max-w-none mb-4">
-          Helix is built around a modular and composable architecture.
-          Researchers can start with a simple model and add complexity one step at a time, without
-          rebuilding the numerical machinery underneath.
-          Helix brings modern advances in macroeconomic modeling together in one sequence-space framework,
-          which accommodates a range of model structures, from representative-agent to
-          overlapping-generations economies.
-        </p>
-        <p className="wp-prose max-w-none mb-4">
-          Helix is written entirely in Julia, and combines flexibility with computational speed.
-          Models can be built and solved in the browser, on this website or on a local computer, or
-          programmatically through the Helix Julia package.
-        </p>
-        <p className="wp-prose max-w-none mb-7">
-          Helix is designed for teaching as much as for research.
-          An extensive collection of tutorials illustrates how different economic mechanisms and model
-          structures are written in Helix, which makes modern macroeconomic modeling easier to learn, to
-          experiment with, and to teach.
-        </p>
-        <p className="wp-prose max-w-none italic border-l-[3px] border-sea pl-5 overflow-hidden">
-          Helix was conceived and developed by Vasudeva Ramaswamy during his postdoctoral fellowship at the
-          Institute for Macroeconomic and Policy Analysis (IMPA) at American University, with financial and
-          institutional support from the Institute.
-        </p>
-        <More className="rails:hidden mt-10" />
-      </div>
-
-      {/* The band runs to the edges of the page and down to the footer. */}
-      <section className="bg-band-warm border-t border-band-warmrule -mx-5 rail:-mx-[56px] xl:-mx-[76px] -mb-8 rail:-mb-[46px] px-5 rail:px-[56px] xl:px-[76px] pt-11 pb-14">
-        <h2 className="wp-title text-[27px] mb-2">How this site is organized</h2>
-        <p className="wp-lede mb-7">Most readers start with a tutorial, and read the other sections as they need them.</p>
-        <div className="grid gap-x-8 gap-y-8 rail:grid-cols-2 rails:grid-cols-4">
-          {CARDS.map(c => (
-            <div key={c.to} className={`border-t-2 ${c.rule} pt-4`}>
-              <h3 className="wp-h3 mb-2">{c.title}</h3>
-              <p className="text-[15px] leading-[1.7] text-ink-body mb-3">{c.body}</p>
-              <Link to={c.to} className="wp-link text-[15px]">{c.link}</Link>
+    <SectionPage
+      title="About Helix"
+      standfirst="Helix is a free, open-source solver for dynamic stochastic general equilibrium (DSGE) models, written in Julia. It solves every model in sequence space, from representative-agent models to heterogeneous-agent and overlapping-generations models."
+      headings={HEADINGS}
+    >
+      <div className="sp about">
+        <section className="sec" id="a-econ">
+          <div className="refrain-grid">
+            <p className="big">Focus on the economics.<br /><span>Let Helix handle the numerical work.</span></p>
+            <div>
+              <p>A model in Helix is described through its agents, their decisions, the constraints they face, and the markets in which they interact. Helix orders the equations, finds the steady state, computes the Jacobians, and solves for the paths.</p>
+              <p>Helix is built so that a model can start simple and grow one step at a time, without rebuilding the numerical machinery underneath. A representative agent is the simplest case of the same description, and heterogeneity is one more state of an agent.</p>
             </div>
-          ))}
+          </div>
+        </section>
+
+        <section className="sec" id="a-for">
+          <div className="rulebar" />
+          <h2>What Helix is built for</h2>
+          <div className="cols c3">
+            <div><h3>Research</h3><p>Helix makes it possible to try an idea in a heterogeneous-agent model without first writing the numerical methods. A model is a single file, which makes it easy to share with a coauthor or a referee.</p></div>
+            <div><h3>Teaching</h3><p>An extensive collection of tutorials shows how economic mechanisms and model structures are written in Helix. Each tutorial explains the economics of one model, with the model open in the workspace beside it.</p></div>
+            <div><h3>Central banks and policy institutions</h3><p>Helix solves models by perturbation, with the full nonlinear path available as a setting. An installed copy of Helix solves a confidential model entirely on your own computer.</p></div>
+          </div>
+        </section>
+
+        <section className="sec" id="a-who">
+          <div className="rulebar" />
+          <h2>Who builds Helix</h2>
+          <div className="who">
+            <img className="ph-img" src={authorPhoto} width={140} height={140} alt="Vasudeva Ramaswamy" />
+            <div>
+              <p className="name">Vasudeva Ramaswamy</p>
+              <p className="muted small" style={{ marginBottom: 14 }}><a href={AUTHOR_SITE}>vasudeva-ram.github.io</a></p>
+              <p>Helix is written and maintained by Vasudeva Ramaswamy, Assistant Professor at Centro de Investigación y Docencia Económicas (CIDE) in Mexico City. He previously led the implementation and code development of the core macroeconomic model at the Institute for Macroeconomic and Policy Analysis in Washington, DC.</p>
+              <p>Helix was conceived and developed by Vasudeva Ramaswamy during his postdoctoral fellowship at the Institute for Macroeconomic and Policy Analysis (IMPA) at American University, with financial and institutional support from the Institute.</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="sec" id="a-cite">
+          <div className="rulebar" />
+          <h2>How to cite Helix</h2>
+          <div className="cite-grid">
+            <div>
+              <p>Work that uses Helix should cite the software and the version used, so results can be reliably reproduced. An academic paper describing Helix is forthcoming.</p>
+              <pre className="code"><span className="lang">BibTeX</span>{BIBTEX}</pre>
+            </div>
+            <div className="block lic">
+              <h3>License</h3>
+              <p>Helix is free software under the GNU Affero General Public License, version 3. The tutorial models are under the MIT License, so a model that starts from one of them can be used on any terms. Model files and results that users write are not covered by the license of Helix.</p>
+              <p><a href={GITHUB_URL} target="_blank" rel="noreferrer">Source code on GitHub</a></p>
+            </div>
+          </div>
+        </section>
+
+        <div className="band" id="a-map">
+          <h2 className="h2">How this site is organized</h2>
+          <p className="muted" style={{ maxWidth: '60ch' }}>Most readers start with a tutorial, and read the other sections as they need them.</p>
+          <div className="cols c4" style={{ marginTop: 28 }}>
+            <div><h3>The tutorials</h3><p>Each tutorial works through one model and introduces one new part of Helix, with the model loaded in the workspace beside it.</p><p><Link to="/tutorials">Browse the tutorials</Link></p></div>
+            <div><h3>The workspace</h3><p>In Build, a model is written with a form or loaded from a YAML file. Monitor shows each stage of the solve. Results shows the paths and the steady states.</p><p><Link to="/workspace">Open the workspace</Link></p></div>
+            <div><h3>The Reference</h3><p>The Reference describes each part of the model file and the Julia package, and lists every message that Helix prints.</p><p><Link to="/reference">Reference</Link></p></div>
+            <div><h3>How Helix works</h3><p>The page Solution method describes each stage of a solve. The literature lists the papers that Helix builds on.</p><p><Link to="/reference/the-method">Solution method</Link></p></div>
+          </div>
         </div>
-      </section>
-    </SectionPage>
-  )
-}
-
-/** The two other About pages, as tinted cards. */
-function More({ className = '' }: { className?: string }) {
-  return (
-    <aside className={className}>
-      <div className="eyebrow mb-3.5">More about Helix</div>
-      <div className="grid gap-4 rail:grid-cols-2 rails:grid-cols-1">
-        {MORE.map(m => (
-          <Link
-            key={m.to}
-            to={m.to}
-            className={`group block border-t-[3px] ${m.tone} rounded-b-wp-lg px-5 pt-4 pb-5`}
-          >
-            <div className="font-spectral text-[19px] text-ink mb-1.5 group-hover:underline underline-offset-4">
-              {m.title} →
-            </div>
-            <p className="text-[15px] leading-[1.6] text-ink-body">{m.body}</p>
-          </Link>
-        ))}
       </div>
-    </aside>
+    </SectionPage>
   )
 }

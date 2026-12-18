@@ -5,10 +5,13 @@ import { Link } from 'react-router-dom'
 import SectionPage from '../components/site/SectionPage'
 import { SECTIONS, groupedPages } from '../site/ia'
 
-// The Reference index (canvas 28a): every page on the settled rail, with a
-// one-line summary and its state. Unwritten pages are greyed — the marks
-// retire themselves as pages are written. Summaries from Vasudeva's language
-// pass, 2026-11-02 (REVIEW.md §8); the search field arrives with W5.
+// The Reference index. The look round of 2026-12-12
+// (Helix-design/out/reference.html, PORTING.md section 4; new text in
+// REVIEW.md §77): two cards first, the page a new reader reads first and the
+// page that says how Helix solves a model, then every page of the rail in its
+// group, the name as a link and its summary under it. The summaries are
+// unchanged (Vasudeva's language pass, 2026-11-02, REVIEW.md §8). An unwritten
+// page is greyed. Styles: pages/site.css (.refidx).
 
 const SUMMARY: Record<string, string> = {
   '/reference/the-method':     'How Helix solves DSGE models: the sequence space, the reduction, the heterogeneous agent problem, the steady state, the Jacobian, and the two solution methods.',
@@ -18,7 +21,7 @@ const SUMMARY: Record<string, string> = {
   '/reference/parameters':     'How parameters are declared, and how Helix can find parameters to match target steady-state values.',
   '/reference/aggregates':     'Aggregate variables, markets, aggregate equations, leads and lags, and the paths of exogenous variables.',
   '/reference/agent-blocks':   'How an agent is written: its states, transitions, policies, constraints, definitions, and aggregates, where new agents enter, and the limits of this version.',
-  '/reference/grids-and-distributions': 'How Helix builds the grids, the transition matrices and the distribution of a heterogeneous agent.',
+  '/reference/grids-and-distributions': 'How Helix builds the grids, the transition matrices, and the distribution of a heterogeneous agent.',
   '/reference/population-and-scaling': 'How Helix counts agents when some of them leave and new ones enter: the number of entrants, the growth factor, and what the aggregates measure.',
   '/reference/steady-state':   'The initial and ending steady states: pinning variables, searching for variables and parameters, and reusing saved steady states.',
   '/reference/solution':       'Solution methods, solvers, solution horizon, and options to turn features of the solve on or off.',
@@ -29,57 +32,54 @@ const SUMMARY: Record<string, string> = {
   '/reference/errors':         'Messages that Helix prints, interpretation and resolution guidance.',
 }
 
-/** The page a reader new to Helix should read first. */
-const READ_FIRST = '/reference/writing-a-model'
-
-const TONES = [
-  { rule: 'border-sea', text: '!text-sea', hover: 'hover:bg-sea-tint' },
-  { rule: 'border-sea', text: '!text-sea', hover: 'hover:bg-sea-tint' },
-  { rule: 'border-sea', text: '!text-sea', hover: 'hover:bg-sea-tint' },
-]
-
 export default function ReferenceIndexPage() {
   const ref = SECTIONS.find(s => s.id === 'reference')!
-  const written = ref.pages.filter(p => !p.stub).length
   return (
     <SectionPage
       title="Reference"
-      standfirst={
-        written === ref.pages.length
-          ? <>The Reference section describes how a model is written, and how to read the results. It also documents the Julia package, and every message that Helix prints. The last group of pages describes how Helix solves a model.</>
-          : <>The reference documentation, in five groups. {written} of {ref.pages.length} pages are written;
-            the rest are outlined and marked in the rail.</>
-      }
+      standfirst="The Reference describes how a model is written and how its results are read, the Julia package, and every message that Helix prints. The last group of pages describes how Helix solves a model, with the papers it draws on."
     >
-      {/* Version A (Docs/lookfeel/LOOK_AND_FEEL.md): each group in the colour
-          order blue-green, oxblood, neutral; a row takes the group's tint on hover. */}
-      {groupedPages(ref).map((g, gi) => {
-        const tone = TONES[gi % TONES.length]
-        return (
-        <section key={g.group} className="mb-10">
-          <div className={`eyebrow-accent pb-2.5 border-b-2 ${tone.rule} ${tone.text} mb-1`}>{g.group}</div>
-          {g.pages.map(p => (
-            <div key={p.path} className={`grid grid-cols-1 rail:grid-cols-[240px_1fr] gap-x-6 gap-y-1 py-3.5 px-3 -mx-3 rounded-wp border-b border-paper-inner items-baseline transition-colors ${tone.hover}`}>
-              <div>
-                <Link to={p.path} className={`font-spectral text-[18px] ${p.stub ? 'text-paper-mute' : 'text-ink hover:text-oxblood'}`}>
-                  {p.label}
-                </Link>
-                {/* One page carries a tag (Vasudeva 2026-12-07). */}
-                {READ_FIRST === p.path && (
-                  <span className="block mt-1.5 w-fit font-plexmono text-[11px] uppercase tracking-[0.1em] text-sea bg-sea-tint border border-sea-border rounded-wp px-2 py-0.5">
-                    Read this first
-                  </span>
-                )}
-              </div>
-              <div className={`text-[15.5px] leading-[1.65] ${p.stub ? 'text-paper-mute' : 'text-ink-body'}`}>
-                {SUMMARY[p.path]}
-                {p.stub && <span className="font-plexmono text-[11.5px] uppercase tracking-[0.1em] ml-2">not yet written</span>}
-              </div>
-            </div>
+      <div className="sp refidx">
+        <div className="entry grid2 wide">
+          <Link className="card go" to="/reference/writing-a-model">
+            <p className="lab">Read this first</p>
+            <h3>Writing a model in Helix</h3>
+            <p>The ideas behind a Helix model. A model is a set of agents who interact in markets, and heterogeneity is one more state of an agent.</p>
+            <pre className="code mini"><span className="k">agents</span>:{'\n'}  - <span className="k">agent_name</span>: "Firm"{'\n'}    <span className="k">policies</span>:{'\n'}      - <span className="k">policy</span>: "Ld"{'\n'}        <span className="k">expression</span>: "w = (1-α) * Z * K̃^α * Ld^(-α)"</pre>
+            <div className="pair"><span>You write</span><span>the agents, their first-order conditions, the markets</span><span>Helix does</span><span>simplification of the model, the steady state, the Jacobians, the paths</span></div>
+          </Link>
+          <Link className="card go" to="/reference/the-method">
+            <p className="lab">How Helix works</p>
+            <h3>How Helix solves a model</h3>
+            <p>Each stage of a solve, the method used at that stage, and the papers that the method comes from.</p>
+            <ul className="algs">
+              <li><b>Model reduction</b><span>The equations that must be solved together, found with the algorithm of Tarjan (1972)</span></li>
+              <li><b>The heterogeneous agent problem</b><span>The endogenous grid method, with Anderson acceleration of the iteration</span></li>
+              <li><b>The steady state</b><span>Newton's method on the reduced system, and the Levenberg–Marquardt method if Newton's method fails</span></li>
+              <li><b>The Jacobian</b><span>Forward-mode automatic differentiation, and a backward pass over the distribution</span></li>
+              <li><b>Perturbation</b><span>One linear solve for each shock</span></li>
+              <li><b>Perfect foresight</b><span>Newton's method on the whole path, with GMRES for each step by default</span></li>
+              <li><b>Distribution dynamics</b><span>The lottery method of Young (2010)</span></li>
+            </ul>
+          </Link>
+        </div>
+
+        <div className="ridx wide">
+          {groupedPages(ref).map(g => (
+            <section key={g.group} className="rg">
+              <h2>{g.group}</h2>
+              <ul>
+                {g.pages.map(p => (
+                  <li key={p.path}>
+                    <Link to={p.path} className={p.stub ? 'stub' : undefined}>{p.label}</Link>
+                    <p>{SUMMARY[p.path]}{p.stub && ' Not yet written.'}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </section>
-        )
-      })}
+        </div>
+      </div>
     </SectionPage>
   )
 }

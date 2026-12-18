@@ -848,7 +848,17 @@ end
 # consumed by the sequential substitutions (so they don't leak into residuals).
 function _is_residual_trivial(residual)::Bool
     residual === 0                     && return true
-    residual isa Number                && return iszero(residual)
+    # A residual in which every name has been substituted away is a number. It is
+    # judged with the tolerance of the probe below (1e-8), not by `iszero`: a step's
+    # own equation can leave a rounding remainder. In the TANK tutorial with the
+    # shares [0.95, 0.05], the step s__S := (S − 0.05·s__H)/0.95 with S = 1 and
+    # s__H = 0 leaves 1 − 0.95·fl(1/0.95) = 1.1e-16 in its own equation, which
+    # `iszero` kept as an extra residual of the search (HX-SS-CHAIN-MISMATCH, then
+    # LM on a tall system; 13 of the shares 0.01, 0.02, …, 0.99; Vasudeva 2026-12-17).
+    if residual isa Number
+        v = Symbolics.value(residual)    # a Num holds its value; a number is itself
+        return v isa Number ? abs(v) <= 1e-8 : iszero(residual)
+    end
 
     # Numeric pre-screen (cheap, PRIMARY test). A residual that is identically zero
     # must vanish at every point, so we probe random points FIRST:
@@ -1153,11 +1163,12 @@ _mtk_zero_incidence_to_log(f) =
     Logging.with_logger(f, _MTKZeroIncidenceLogger(Logging.current_logger()))
 
 
-# "3", "3 and 12", "3, 12 and 24".
+# "3", "3 and 12", "3, 12, and 24" (the serial comma from three items on).
 function _and_list(xs)
     strs = string.(xs)
     length(strs) <= 1 && return join(strs)
-    return join(strs[1:end-1], ", ") * " and " * strs[end]
+    length(strs) == 2 && return strs[1] * " and " * strs[2]
+    return join(strs[1:end-1], ", ") * ", and " * strs[end]
 end
 
 # What HX-SS-REDUCE-FALLBACK says of the error that stopped the reduction. For a
@@ -1353,7 +1364,7 @@ function _mtk_structural_analysis_impl(
     # (no simplification rules, no algebraic inversion). MTK matches `_Σ_hk` to its
     # own definition; the inputs are then free to be sequenced via their own equations
     # rather than trapped inside the proxy. (This is the "typed household node"
-    # hand-built DAG solvers like shade-econ get for free.) `_Σ_hk` is pure structural
+    # that a solver written by hand as a graph of blocks has by construction.) `_Σ_hk` is pure structural
     # scaffolding — never genuine, never a runtime sequential step, filtered out of all
     # outputs. `HH_<hk>` is likewise scaffolding: never invoked at runtime (the actual
     # Σ values come from the household solve), and any seq-RHS that contains an
@@ -1865,7 +1876,10 @@ function _mtk_structural_analysis_impl(
     # Accounting tripwire (diagnostic, not load-bearing: acyclicity and
     # consumed-once are enforced structurally above). A shortfall here means an
     # MTK-provenance step's equation failed to annihilate symbolically — e.g. a
-    # `substitute` throw — leaving the LM system taller than intended; the
+    # `substitute` throw, or (until 2026-12-17) a rounding remainder of 1e-16 in a
+    # residual that is a number (`_is_residual_trivial`) — leaving the LM system
+    # taller than intended. Such an equation stays a residual, so none goes
+    # unenforced; the
     # downstream non-square @warn + least-squares degradation handles it.
     if length(assigned_orig) != length(seq_steps)
         helix_warn(:HX_SS_CHAIN_MISMATCH; n_steps = length(seq_steps),
@@ -2091,7 +2105,7 @@ end
                          tall_choice::Symbol = :numeric) -> SSStructure
 
 Perform compile-time structural analysis of the steady-state equation system
-and return a plan (`SSStructure`) that minimises the LM search dimension.
+and return a plan (`SSStructure`) that minimizes the LM search dimension.
 
 The heavy lifting is delegated to `_mtk_structural_analysis`, which routes the
 system through ModelingToolkit's `structural_simplify`. This function sets up the
@@ -2102,7 +2116,7 @@ params; deferred-param aliasing) and post-processes MTK's output into an
 ### Pipeline (in `_mtk_structural_analysis`)
 
 1. **Classify variables**: free endogenous (= endogenous − pinned), Σ-aggregated
-   (`:heterogeneous`) modelled as opaque household nodes, and the free STEADY()
+   (`:heterogeneous`) modeled as opaque household nodes, and the free STEADY()
    params (always forced genuine — calibrated by the outer LM solver).
 
 2. **Convert** each non-Σ equation to a Symbolics equation; drop equations that
@@ -2128,7 +2142,7 @@ params; deferred-param aliasing) and post-processes MTK's output into an
    rest as LM residuals (`genuine_eq_indices`).
 
 A genuinely non-square system (no clean redundancy to drop) is not an error: the
-non-square `@warn` below fires and the LM solver minimises ‖F‖² via least-squares.
+non-square `@warn` below fires and the LM solver minimizes ‖F‖² via least-squares.
 """
 function analyze_ss_structure(spec::ModelSpec, ss_spec::SteadyStateSpec;
                               tall_choice::Symbol = :numeric)::SSStructure
@@ -2214,7 +2228,7 @@ square system directly (bypassing the MTK structural reduction), so the reduced
 and unreduced solves can be compared without hand-written scripts.
 
 The `fixed:` pins, HH-output (Σ-aggregate) vars, and STEADY() params are carried
-over unchanged — those are economic/structural, not reduction artefacts. The
+over unchanged — those are economic/structural, not reduction artifacts. The
 result is square: the reduced system removed one equation per sequential step
 (`|lm_endog| + |steady| = n_eq - |seq|`), so re-adding both gives
 `(|lm_endog| + |seq|) + |steady| = n_eq`.

@@ -6,7 +6,7 @@ registry: true
 
 ## How to read a message
 
-When something needs your attention, Helix prints a short message with an id, such as `HX-SS-NOCONV`.
+When a run needs attention, Helix prints a short message with an id, such as `HX-SS-NOCONV`.
 On the screen, the id is on the last line of the message, as in `warning code: HX-SS-NOCONV`.
 In the log file, it is in brackets at the start of the message, as in `[HX-SS-NOCONV]`.
 The id is the same in the Julia REPL, in the log file, and in the Monitor of the workspace.
@@ -16,8 +16,8 @@ Searching the page for the id finds its entry.
 Each entry states how serious the message is:
 
 - **Stops the solve.** Helix cannot continue. The message says why, and the entry says what to change.
-- **Result not usable.** Helix continues and returns a result, but the result is not a solution. The result is kept only so that you can look at what went wrong.
-- **Advisory.** Helix continues, and the result is fine. The message reports something that Helix did, or something that you may want to check.
+- **Result not usable.** Helix continues and returns a result, but the result is not a solution. The result is kept only to show what went wrong.
+- **Advisory.** Helix continues, and the result is fine. The message reports something that Helix did, or something that may be worth checking.
 - **Progress.** The line reports how the solve is going. These lines are printed without an id.
 
 Some messages are written only to the log file, and not to the screen.
@@ -33,7 +33,7 @@ The same explanations are available in Julia:
 
 ```julia
 MESSAGE_REGISTRY["HX-SS-NOCONV"]["means"]     # what the message means
-MESSAGE_REGISTRY["HX-SS-NOCONV"]["do"]        # what you can do about it
+MESSAGE_REGISTRY["HX-SS-NOCONV"]["do"]        # what to do about it
 ```
 
 Not every message has these two entries.

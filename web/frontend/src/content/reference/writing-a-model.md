@@ -1,38 +1,32 @@
 ---
 title: Writing a model in Helix
-standfirst: This page explains the ideas behind a Helix model. It describes what you write and what Helix does, how a model is written as agents who interact in markets, and how Helix describes heterogeneity. It is a good page to read before the first tutorial.
+standfirst: "This page explains the ideas behind a Helix model: what you write and what Helix does, how a model is written as agents who interact in markets, and how Helix describes heterogeneity. It is a good page to read before the first tutorial."
 ---
 
-## You write the economics, and Helix does the numerical work
+## Focus on the economics. Let Helix handle the numerical work. {#you-write-the-economics}
 
 A DSGE model has two parts.
 The first part is the economics: who the agents are, what they choose, which constraints they face, and how markets bring their choices together.
 The second part is the numerical work: finding a steady state, computing derivatives, and solving for the path of every variable after a shock.
-
-Helix is designed so that you can *focus on the economics*.
 You write the first part, and Helix does the second.
 
-This is what you write:
+**What you write**
 
-- the agents of the model, with the equations that come from the problem of each agent;
-- the markets in which the agents meet;
-- the parameters, and what you know about the steady state;
-- the shock, or the change in policy, that you want to study.
+- The agents of the model, with the equations that come from the problem of each agent.
+- The markets in which the agents meet.
+- The parameters, and what you know about the steady state.
+- The shock, or the change in policy, that you want to study.
 
-This is what Helix does with it:
+**What Helix does with it**
 
-- it works out the order in which the equations can be solved;
-- it finds the steady state;
-- it computes the Jacobian of the model;
-- it solves for the path of every variable.
+- Works out the order in which the equations can be solved.
+- Finds the steady state.
+- Computes the Jacobian of the model.
+- Solves for the path of every variable.
 
 You write the model, and not the solution method.
 This holds for every model that Helix solves.
-An RBC model, a New Keynesian model, a model with heterogeneous households and a model with a life cycle are all written in the same way, and Helix solves them with the same steps.
-
-The rest of this page describes the two ideas that a Helix model is built on.
-The first idea is that a model is a set of agents who interact in markets.
-The second idea is a simple way to describe how agents differ from each other.
+An RBC model, a New Keynesian model, a model with heterogeneous households, and a model with a life cycle are all written in the same way, and Helix solves them with the same steps.
 
 ## A model is a set of agents who interact in markets {#agents-in-markets}
 
@@ -49,11 +43,11 @@ Each agent has its own part of the model, and that part holds everything that th
 
 The equations of an agent are written in a few lists:
 
-- **States** (`state_spec:`) are the state variables of the agent. Each state that the agent chooses is written with its envelope condition.
-- **Policies** (`policies:`) are the first-order conditions of the agent, one for each choice. Each policy determines one variable, which is the choice.
-- **Constraints** (`constraints:`) are the budget constraints, production constraints and inequality constraints of the problem. Each constraint determines its multiplier.
-- **Definitions** (`definitions:`) are identities that follow from the problem. Two examples are the Fisher equation, which follows from the nominal budget of a household, and `r = rk − δ`, which follows from the rental decision of a firm. Each definition determines one variable.
-- **Aggregates** (`aggregates:`) belong to a heterogeneous agent only. They are sums over the distribution of the agent, such as `K = Σ(a)`. The section on heterogeneity below describes them.
+- **States** (`state_spec:`). The state variables of the agent. Each state that the agent chooses is written with its envelope condition.
+- **Policies** (`policies:`). The first-order conditions of the agent, one for each choice. Each policy determines one variable, which is the choice.
+- **Constraints** (`constraints:`). The budget constraints, production constraints, and inequality constraints of the problem. Each constraint determines its multiplier.
+- **Definitions** (`definitions:`). Identities that follow from the problem, such as the Fisher equation, which follows from the nominal budget of a household, or `r = rk − δ`, which follows from the rental decision of a firm. Each definition determines one variable.
+- **Aggregates** (`aggregates:`). Sums over the distribution of a heterogeneous agent, such as `K = Σ(a)`. Only a heterogeneous agent has them. The section on heterogeneity below describes them.
 
 Not every agent optimizes.
 A central bank that follows a Taylor rule, a government that balances its budget, and a union that sets a wage all follow rules of behavior.
@@ -87,7 +81,7 @@ In the tutorials, the table of markets still names it, so that you can see which
 
 ### An example {#side-by-side}
 
-Here is the firm of the Krusell-Smith model, and the two markets in which it meets the household:
+The firm of the Krusell-Smith model, and the two markets in which it meets the household:
 
 ```yaml
 agents:
@@ -113,10 +107,11 @@ markets:
     expression: "K̃ = K(-1)"
 ```
 
-The firm chooses capital services and labor, so it has two policies, and each policy is the first-order condition for that choice.
-The interest rate is a definition.
-The wage clears the labor market, and the rental rate clears the market for capital services.
-Nothing in the file declares `K̃`, `Ld`, `w`, `rk` or `r`.
+- Lines 3–9. The firm chooses capital services and labor, so it has **two policies**, and each policy is the first-order condition for that choice.
+- Lines 10–13. The interest rate is a **definition**.
+- Lines 15–21. The wage clears the labor market, and the rental rate clears the market for capital services: **two markets**, each naming the variable it determines.
+
+Nothing in the file declares `K̃`, `Ld`, `w`, `rk`, or `r`.
 Each is introduced by the entry that determines it.
 
 ### Two things to know from the start
@@ -142,7 +137,7 @@ Two examples are a goods price of one in a real model, and output that is determ
 - A model has at least one agent ([HX-PARSE-NO-AGENTS](/reference/errors#HX-PARSE-NO-AGENTS)).
 - Every agent has a name, and no two agents have the same name ([HX-PARSE-AGENT-NAME](/reference/errors#HX-PARSE-AGENT-NAME)).
 - Every entry has both its variable and its equation ([HX-PARSE-ENTRY-HALF](/reference/errors#HX-PARSE-ENTRY-HALF)), and every equation has one `=` ([HX-PARSE-EQUATION-FORM](/reference/errors#HX-PARSE-EQUATION-FORM)).
-- The states, policies, multipliers, envelope variables and definitions of a heterogeneous agent can be read only in the entries of that agent. The other agents and the markets read its aggregates instead ([HX-PARSE-AGENT-SCOPE](/reference/errors#HX-PARSE-AGENT-SCOPE)).
+- The states, policies, multipliers, envelope variables, and definitions of a heterogeneous agent can be read only in the entries of that agent. The other agents and the markets read its aggregates instead ([HX-PARSE-AGENT-SCOPE](/reference/errors#HX-PARSE-AGENT-SCOPE)).
 
 In the workspace, the **Build** tab has a form with one section for each agent and one for the markets.
 The form writes the model file for you.
@@ -175,7 +170,7 @@ The rest of this section explains each answer.
 <div class="hx-flow" role="figure" aria-label="What Helix needs for each kind of agent and each kind of state">
 <div class="hx-flow-step"><div class="hx-flow-q">Is the agent a representative agent?</div><div class="hx-flow-yes"><span class="hx-flow-lab">Yes</span></div><div class="hx-flow-out">Only the equations of the agent are needed.</div></div>
 <div class="hx-flow-no"><span class="hx-flow-lab">No</span></div>
-<div class="hx-flow-step"><div class="hx-flow-q">Are the agents of each type all the same, as in the TANK model?</div><div class="hx-flow-yes"><span class="hx-flow-lab">Yes</span></div><div class="hx-flow-out">Provide the endogenous states without a grid. For each exogenous state, provide its types, the identity matrix and the equilibrium distribution.</div></div>
+<div class="hx-flow-step"><div class="hx-flow-q">Are the agents of each type all the same, as in the TANK model?</div><div class="hx-flow-yes"><span class="hx-flow-lab">Yes</span></div><div class="hx-flow-out">Provide the endogenous states without a grid. For each exogenous state, provide its types, the identity matrix, and the equilibrium distribution.</div></div>
 <div class="hx-flow-no"><span class="hx-flow-lab">No</span></div>
 <div class="hx-flow-act">Provide the states of each dimension of the agent, as a grid. The questions below are answered for each dimension.</div>
 <div class="hx-flow-down"></div>
@@ -200,7 +195,7 @@ The page [Agent blocks](/reference/agent-blocks#gridless-agents) describes gridl
 
 A transition matrix that contains variables of the model counts as ergodic when it is ergodic at the values where the steady-state search starts.
 A matrix that is leaky and contains variables of the model is not supported in this version of Helix.
-The page [Grids and distributions](/reference/grids-and-distributions#ergodic) explains ergodic, identity and leaky matrices, and what Helix does with each.
+The page [Grids and distributions](/reference/grids-and-distributions#ergodic) explains ergodic, frozen, and leaky matrices, and what Helix does with each.
 
 What you provide depends first on whether the state is endogenous or exogenous.
 
@@ -229,7 +224,7 @@ The matrix tells Helix what kind of state it is, and whether anything more is ne
 For productivity, a built-in function can give both the states and the matrix from two numbers, the persistence and the standard deviation of the process.
 The page [Agent blocks](/reference/agent-blocks#kinds-of-transition) describes each kind of state in full.
 
-A heterogeneous agent is written like any other agent, with policies, constraints and definitions.
+A heterogeneous agent is written like any other agent, with policies, constraints, and definitions.
 Two things are added.
 The first is the grid, and the transition matrix where one is needed, on each of its states.
 The second is a list of **aggregates**, which add up the choices of all agents over the distribution, as in $K = \Sigma(a)$ for the capital stock.
@@ -237,7 +232,7 @@ The other agents and the markets see only these aggregates.
 
 For this reason, heterogeneity can be added to a model one dimension at a time, and the rest of the model does not change.
 The Krusell-Smith model is the RBC model in which households differ in productivity and in assets.
-Its firm, its markets and its shock are the same as in the RBC model.
+Its firm, its markets, and its shock are the same as in the RBC model.
 A model with age adds one more state to the same household, and so does a model with employment status.
 Helix combines the dimensions of an agent, and builds the distribution over all of them together.
 
@@ -259,7 +254,6 @@ You do not need to read it to use Helix.
 
 ## Where to go next
 
-- The [tutorials](/tutorials) each work through one model, from its equations to its results. The [RBC tutorial](/tutorials/rbc) is the place to start, and the [Krusell-Smith tutorial](/tutorials/krusell-smith) comes next.
-- The page [Aggregate variables and equations](/reference/aggregates) is the full reference for representative agents, markets and equations.
-- The page [Agent blocks](/reference/agent-blocks) is the full reference for a heterogeneous agent and its dimensions.
-- The page [YAML reference](/reference/yaml) shows a complete model file and lists its parts.
+- **A first model.** The tutorial [RBC, nonlinear](/tutorials/rbc) writes a complete model in Helix, with a representative agent.
+- **The model file.** The [YAML reference](/reference/yaml) lists every key of the model file and the values it accepts.
+- **How a model is solved.** The page [Solution method](/reference/the-method) describes each stage of a solve and the method it uses.

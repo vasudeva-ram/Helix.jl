@@ -82,4 +82,30 @@
     # sequence; the no-argument call used to fail on it.)
     @test !isnothing(plot_var_irfs(solved))
     @test_throws "no declared aggregate" plot_var_irfs(solved; variables = :c)
+
+    # ── plot_var_irfs with a compared model (2026-12-15) ──────────────────────
+    # The compared model's path lies behind in gray: two series in a panel,
+    # the compared model's first. A model compared with itself has the same
+    # path twice.
+    v1 = first(k for k in keys(solved.sequences) if !startswith(String(k), "_") &&
+               haskey(NamedTuple(solved.steady_states.initial.vars), k))
+    pc = plot_var_irfs(solved; variables = [v1], rows = 1, cols = 1, compare = solved,
+                       labels = ("One", "Two"))
+    @test length(pc.series_list) == 2
+    @test pc.series_list[1][:label] == "Two" && pc.series_list[2][:label] == "One"
+    @test pc.series_list[1][:y] ≈ pc.series_list[2][:y]
+    # Without a compared model there is one series, as before.
+    p0 = plot_var_irfs(solved; variables = [v1], rows = 1, cols = 1)
+    @test length(p0.series_list) == 1
+    # percent = true: the same path as a percentage of the steady-state value.
+    ss_v = Float64(NamedTuple(solved.steady_states.initial.vars)[v1])
+    if abs(ss_v) > 1e-12
+        pp = plot_var_irfs(solved; variables = [v1], rows = 1, cols = 1, percent = true)
+        @test pp.series_list[1][:y] ≈ 100 .* p0.series_list[1][:y] ./ abs(ss_v)
+    end
+    # percent names the variables it applies to: another variable keeps its units.
+    pn = plot_var_irfs(solved; variables = [v1], rows = 1, cols = 1, percent = [:not_this_one])
+    @test pn.series_list[1][:y] ≈ p0.series_list[1][:y]
+    # The default list with a compared model draws every panel.
+    @test !isnothing(plot_var_irfs(solved; compare = solved, percent = true))
 end

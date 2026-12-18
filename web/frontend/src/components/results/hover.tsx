@@ -82,7 +82,7 @@ export function ChartCallout({
     <>
       {x != null && (
         <div
-          className="pointer-events-none absolute w-px bg-oxblood/40"
+          className="pointer-events-none absolute w-px bg-ink/30"
           style={{ left: x, top: top ?? 0, height: Math.max(0, (bottom ?? 0) - (top ?? 0)) }}
         />
       )}
@@ -101,7 +101,8 @@ export function ChartCallout({
 }
 
 export const fmtCallout = (v: number, digits = 3): string => {
-  if (v === 0) return '0'
+  // Below 1e-9 a number is shown as 0 (NEAR_ZERO in ss.tsx).
+  if (Math.abs(v) < 1e-9) return '0'
   const a = Math.abs(v)
   if (a >= 1e5 || a < 1e-4) return v.toExponential(2)
   return String(Number(v.toPrecision(digits + 1)))

@@ -157,6 +157,9 @@ end
                   variables = nothing,
                   cols::Int = 2,
                   rows::Int = 3,
+                  compare::Union{SolvedModel,Nothing} = nothing,
+                  labels = ("This model", "Compared model"),
+                  percent = false,
                   save_path::Union{String,Nothing} = nothing)
         -> Union{Plots.Plot, Vector{Plots.Plot}}
 
@@ -177,6 +180,25 @@ Plots impulse response functions for the scalar aggregate variables in `solved`.
   - A single `Symbol`, e.g. `:Y` or `:c`.
   - A `Vector{Symbol}` or `Tuple{Vararg{Symbol}}`
 - `cols`, `rows`: subplot grid dimensions per page (default 2×3 = 6 per page).
+- `compare`: a second solved model whose paths are drawn in gray behind those
+  of `solved`, for example the representative-agent model a heterogeneous-agent
+  model builds on. A variable is compared by its name: the gray path of `:Y` is
+  the compared model's `:Y`, as a deviation from the compared model's own
+  initial steady state. With the default `variables`, a variable the compared
+  model does not have is drawn without a gray path; a variable asked for by
+  name must exist in both models. The two models may have different numbers of
+  periods; each path is drawn for the periods it has, up to `periods`.
+- `labels`: the names of the two models in the legend, `solved` first. Used
+  only with `compare`. The legend is drawn in the first panel.
+- `percent`: `false` (default) draws the deviation from the initial steady
+  state in the units of the variable. `true` draws it as a percentage of the
+  initial steady-state value, for every variable. A `Symbol` or a collection
+  of `Symbol`s, e.g. `percent = [:Y, :C]`, does so for those variables only,
+  which suits a figure that mixes quantities with rates (the deviation of an
+  interest rate is usually read in its own units). A variable whose
+  steady-state value is zero (an inflation rate, for example) has no
+  percentage deviation, and its panel shows the deviation in its own units;
+  each panel's y axis says which it shows.
 - `save_path`: optional file path. If multiple pages are produced, the extension
   is stripped and pages are saved as `basename_1.ext`, `basename_2.ext`, etc.,
   with the same extension (`.pdf` when `save_path` has none).
@@ -191,6 +213,9 @@ function plot_var_irfs(solved::SolvedModel;
                        variables     = nothing,
                        cols::Int     = 2,
                        rows::Int     = 3,
+                       compare::Union{SolvedModel,Nothing} = nothing,
+                       labels::NTuple{2,AbstractString} = ("This model", "Compared model"),
+                       percent::Union{Bool,Symbol,AbstractVector{Symbol},Tuple{Vararg{Symbol}}} = false,
                        save_path::Union{String,Nothing} = nothing)
 
     mod = solved.model
@@ -230,8 +255,31 @@ function plot_var_irfs(solved::SolvedModel;
                     available = join(public_allowed, ", "))
     end
 
-    # SS reference NT for deviation computation (the initial SS).
-    ss_full_initial = NamedTuple(solved.steady_states.initial.vars)
+    # A variable asked for by name must exist in the compared model too; with
+    # the default list, a variable the compared model lacks has no gray path.
+    if !isnothing(compare) && !isnothing(variables)
+        for v in var_list
+            haskey(compare.sequences, v) && continue
+            public = sort([k for k in keys(compare.sequences) if !startswith(String(k), "_")])
+            helix_error(:HX_RES_VAR_NOTFOUND; name = v, where = :compare_sequences,
+                        available = join(public, ", "))
+        end
+    end
+
+    # The deviation of one variable from its model's own initial steady state,
+    # and whether it is in percent. Percent needs a steady-state value that is
+    # not zero; otherwise the deviation stays in the variable's units.
+    in_percent(v::Symbol) = percent isa Bool ? percent :
+                            percent isa Symbol ? v == percent : v in percent
+    any_percent = percent isa Bool ? percent : true
+    function deviation(s::SolvedModel, varname::Symbol)
+        ss  = NamedTuple(s.steady_states.initial.vars)
+        seq = s.sequences[varname]
+        haskey(ss, varname) || return (seq, false)
+        ss_v = Float64(ss[varname])
+        dev  = seq .- ss_v
+        (in_percent(varname) && abs(ss_v) > 1e-12) ? (100 .* dev ./ abs(ss_v), true) : (dev, false)
+    end
 
     # ── Time axis ─────────────────────────────────────────────────────────────
     n_plot = min(periods, mod.compspec.T - 1)
@@ -252,23 +300,40 @@ function plot_var_irfs(solved::SolvedModel;
             haskey(solved.sequences, varname) ||
                 helix_error(:HX_RES_VAR_NOTFOUND; name = varname, where = :sequences,
                             available = join(collect(keys(solved.sequences)), ", "))
-            seq    = solved.sequences[varname]
-            y_full = haskey(ss_full_initial, varname) ?
-                seq .- Float64(ss_full_initial[varname]) : seq
+            y_full, in_pct = deviation(solved, varname)
             y = y_full[t_axis]
             ttl = _var_description(mod, varname)
-            plot(t_axis, y;
-                 title         = ttl,
-                 xlabel        = "Period",
-                 ylabel        = "",
-                 legend        = false,
-                 linewidth     = 2,
-                 linecolor     = :black,
-                 framestyle    = :box,
-                 grid          = false,
-                 titlefontsize = 10,
-                 tickfontsize  = 8,
-                 labelfontsize = 9)
+            # The legend names the two models once, in the first panel of a page.
+            with_cmp = !isnothing(compare) && haskey(compare.sequences, varname)
+            show_legend = with_cmp && varname == first(v for v in chunk
+                                                       if haskey(compare.sequences, v))
+            p = plot(; title         = ttl,
+                       xlabel        = "Period",
+                       ylabel        = any_percent ? (in_pct ? "% deviation" : "deviation") : "",
+                       legend        = show_legend ? :best : false,
+                       framestyle    = :box,
+                       grid          = false,
+                       titlefontsize = 10,
+                       tickfontsize  = 8,
+                       labelfontsize = 9,
+                       legendfontsize = 8)
+            if with_cmp
+                # The compared model first, so that it lies behind. Its
+                # deviation is in the same units as this panel's.
+                c_full, c_pct = deviation(compare, varname)
+                if c_pct != in_pct
+                    c_ss   = NamedTuple(compare.steady_states.initial.vars)
+                    c_full = compare.sequences[varname] .-
+                             (haskey(c_ss, varname) ? Float64(c_ss[varname]) : 0.0)
+                end
+                n_c = min(n_plot, length(c_full))
+                plot!(p, 1:n_c, c_full[1:n_c];
+                      linewidth = 2, linecolor = RGB(0.62, 0.62, 0.62),
+                      label = String(labels[2]))
+            end
+            plot!(p, t_axis, y; linewidth = 2, linecolor = :black,
+                  label = String(labels[1]))
+            p
         end
 
         # Pad with blank plots if the last page is not full
@@ -566,8 +631,12 @@ function _gl_check(ag::GridlessAgent, role::Symbol, name::Symbol)
 end
 # Sums `f(k)` over the types k that sit at each value of `dimension` (and in
 # each group of `split_by`): the point masses of an agent without a grid.
+# −0.0 and 0.0 are one value: `unique` and `searchsortedfirst` tell them apart,
+# so a type at −0.0 (the bonds of a TANK saver) would be a second point at zero.
+_gl_one_zero(v) = iszero(v) ? zero(v) : v
+
 function _gl_profile(ag::GridlessAgent, vals, dimension::Symbol, split_by, f)
-    xk = _gl_coord(ag, vals, dimension)
+    xk = _gl_one_zero.(_gl_coord(ag, vals, dimension))
     x  = sort(unique(xk))
     at(k) = searchsortedfirst(x, xk[k])
     if split_by === nothing
@@ -575,7 +644,7 @@ function _gl_profile(ag::GridlessAgent, vals, dimension::Symbol, split_by, f)
         for k in eachindex(xk); y[at(k)] += f(k); end
         return x, y, nothing, nothing
     end
-    sk = _gl_coord(ag, vals, split_by)
+    sk = _gl_one_zero.(_gl_coord(ag, vals, split_by))
     sv = unique(sk)
     M  = zeros(length(x), length(sv))
     for k in eachindex(xk); M[at(k), findfirst(==(sk[k]), sv)] += f(k); end
@@ -762,7 +831,8 @@ state.
 Returns `(x, y, dimension, split_values, split_labels, steady_state, gridless)`:
 `x` is the dimension's grid; `y` a `Vector`, or a `Matrix` with one column per
 state of `split_by`. For an agent without a grid (TANK), each type is a point
-mass: `x` holds the values its types take, and `gridless = true`.
+mass: `x` holds the values its types take, types at the same value are one
+point with their masses added, and `gridless = true`.
 
 The web workspace's steady-state figures draw exactly this function's output.
 See also [`distribution_path`](@ref) for the same profiles along the
@@ -862,7 +932,7 @@ end
 The data behind [`plot_ss_lorenz`](@ref): for each policy (`y_values`, default
 every policy), the Lorenz curve over the whole population at a steady state —
 the agents ranked by the policy, from the lowest value — with its Gini
-coefficient and the shares held by the bottom 50%, the top 10% and the top 1%.
+coefficient and the shares held by the bottom 50%, the top 10%, and the top 1%.
 
 Each entry is `(p, L, gini, mean, bottom50, top10, top1, share_negative,
 share_zero, constant)`: `p` the cumulative share of the population, `L` the
@@ -919,10 +989,10 @@ Columns: `name`, `description`, `group` (the agent or market that determines
 the variable, `"Exogenous variables"`, `"Parameters"`), `kind` (`:variable` or
 `:parameter`), `type` (the agent's type for a per-type copy, else `""`),
 `written` (a parameter's text in the file), `fixed` (`:none`, `:initial`,
-`:ending` or `:both`: the steady states whose `fixed:` list holds it), then
+`:ending`, or `:both`: the steady states whose `fixed:` list holds it), then
 
 - `steady_state = :initial` or `:ending`: `value`;
-- `steady_state = :both`: `initial`, `ending`, `change` and `unit` — the change
+- `steady_state = :both`: `initial`, `ending`, `change`, and `unit` — the change
   in percent of the initial value, or in percentage points (`"pp"`) for a
   variable whose initial value is 0 (below the tolerance of the steady-state
   search, `ε`) or that the file writes as `1 + x`.
@@ -1046,7 +1116,7 @@ _ss_style(w::Symbol, both::Bool) =
     w === :initial ? (linewidth = 5, linealpha = 0.32, linestyle = :solid) :
                      (linewidth = 2, linealpha = 1.0, linestyle = :dash)
 # The key: each group once (from the first steady state shown), then the two
-# steady states as grey entries.
+# steady states as gray entries.
 _ss_glabel(pr, j, split_by, w, W) = split_by === nothing || w !== W[1] ? "" : pr.split_labels[j]
 function _ss_style_key!(p, both::Bool)
     both || return p

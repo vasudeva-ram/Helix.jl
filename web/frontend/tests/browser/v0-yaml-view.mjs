@@ -6,7 +6,7 @@
 //   node tests/browser/v0-yaml-view.mjs [base-url]     (default http://127.0.0.1:3002)
 //
 // Tutorials open with ?open=<path>; the coverage fixture is pasted on the
-// entry screen ("paste YAML", then "Open it"), which reads it as an uploaded
+// entry screen ("pasted directly", then "Open it"), which reads it as an uploaded
 // file is read (readModelFile).
 import { readFileSync } from 'node:fs'
 import { launch, YAML_VIEW_TEXT } from './cdp.mjs'
@@ -22,7 +22,7 @@ try {
       await b.goto(`${BASE}/workspace?open=${m.id}`)
     } else {
       await b.goto(`${BASE}/workspace`)
-      await b.click('button', 'paste YAML')
+      await b.click('button', 'pasted directly')
       await b.waitFor(`document.activeElement && document.activeElement.tagName === 'TEXTAREA'`)
       await b.insertText(readFileSync(m.source, 'utf8'))
       await b.click('button', 'Open it')

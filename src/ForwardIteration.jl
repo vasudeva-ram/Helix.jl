@@ -26,7 +26,7 @@
     make_endogenous_transition(policy_mat, dim::HeterogeneityDimension, n_exog::Int)  # N=1 convenience
 
 Constructs the endogenous transition matrix (Young 2010 non-stochastic simulation),
-block-diagonal in the exogenous state, generalised to **N endogenous dimensions**.
+block-diagonal in the exogenous state, generalized to **N endogenous dimensions**.
 
 `dims` is a `Vector` of the N endogenous `HeterogeneityDimension`s in canonical order
 (dim 1 varies fastest in the flattened endogenous-state index). `policies` is a `Vector`
@@ -166,7 +166,7 @@ The entry part of one period of the distribution:
 
 `S = Λ_exog·Λ_endog·D` is the survivors' distribution (the output of
 `transition_step`), `e` the entry distribution of `rule`, `b` the entry mass and `g`
-the normalisation.
+the normalization.
 
 - `mass = nothing` — the default, **replacement**: `b = g − 1ᵀS`, so that `D′` has
   mass 1 whatever `S` lost (DECIDED, Vasudeva, 2026-11-12: mass is reset to 1, not
@@ -438,7 +438,7 @@ form:
   `Λ_full` (KS/TANK bit-identical guarantee). With `g = 1` it is the leaked mass
   `r = 1 − colsums`;
 - `e` is the entry distribution of `step` (sparse, never densified);
-- `g` is the normalisation of `step`; with `step.growth === nothing` (`g = 1`)
+- `g` is the normalization of `step`; with `step.growth === nothing` (`g = 1`)
   nothing is divided and the arithmetic is exactly that of the former `M = Q + r·eᵀ`.
 
 `M_T·D` reproduces the default distribution step `apply_entry`,
@@ -567,7 +567,7 @@ them):
 2. **The default entry mass** (or no entry) — a single solve on the operator `M` of
    `build_M`: `invariant_dist(M')`. `M = Q` when nothing leaks, so KS / labor-search
    stay **bit-identical** to the prior `invariant_dist((Λ_exog·Λ_endog)')` path; with
-   entry (one or several leaky dims, frozen dims among them, a normalisation `g`)
+   entry (one or several leaky dims, frozen dims among them, a normalization `g`)
    the same solve applies, since exit and entry connect every state the entrants
    reach.
 3. **An explicit entry mass** — the linear solve `(g·I − A)·D = b·e`
@@ -735,8 +735,8 @@ A 2-tuple `(agg_seqs, D_seqs)` where:
   `(KD = [0.32, 0.31, …],)`. Consumed by `assemble_full_xMat`.
 - `D_seqs`: `Vector{Vector{Float64}}` of length T-1. `D_seqs[t]` is the
   BEGINNING-of-period-t distribution (`D_seqs[1] = ss_initial.D`), dated with
-  `policies_t` and `agg_seqs[t]` — the correct pairing per the 2026-07-17
-  shade-econ fix (aggregate first, then transition).
+  `policies_t` and `agg_seqs[t]`: the aggregate of period t is taken against
+  this distribution, and the transition comes after it.
 
 ## State-space ordering
 
@@ -773,7 +773,7 @@ policy); multiple exogenous dimensions via the Kronecker composition.
 ## AD compatibility
 
 When `policy_seqs` carries `ForwardDiff.Dual` element types, `D` is
-initialised from `ss_initial.D` (Float64) but immediately promoted to Dual
+initialized from `ss_initial.D` (Float64) but immediately promoted to Dual
 on the first matrix-vector multiply. The element type of `agg_seqs` matches
 the element type of the policy matrices.
 """
@@ -817,11 +817,11 @@ function ForwardIteration(policy_seqs::NamedTuple,
     for t in 1:T-1
         # Aggregate each heterogeneous variable against the BEGINNING-of-period
         # distribution: Σ_t = E_{D_t}[policy_t] (D_1 = initial SS). Aggregating
-        # against the post-transition D_{t+1} (the historical pairing) is
-        # value-identical at a stationary SS but double-counts the
-        # contemporaneous policy channel in derivatives (lottery preserves the
-        # mean, so ∂/∂policy flows once through the dot and once through the
-        # weights) — caught by the shade-econ external validation (2026-07-17).
+        # against the post-transition D_{t+1} (the pairing used until
+        # 2026-07-17) is value-identical at a stationary SS but double-counts the
+        # contemporaneous policy channel in derivatives (the lottery preserves
+        # the mean, so ∂/∂policy flows once through the dot product and once
+        # through the weights).
         for (j, varname) in enumerate(het_keys)
             agg_data[j][t] = dot(vec(policy_seqs[varname][t]), D)
         end
@@ -937,7 +937,7 @@ function ForwardIteration(policy_array::AbstractArray{<:Any,3},
         # Aggregate against the BEGINNING-of-period distribution D_t (D_1 = SS):
         # Σ_t = E_{D_t}[policy_t]. See the NamedTuple method for why aggregating
         # against the post-transition D_{t+1} double-counts the contemporaneous
-        # policy channel in derivatives (shade-econ external validation, 2026-07-17).
+        # policy channel in derivatives.
         for j in 1:n_agg
             agg_data[j, t] = dot(view(policy_array, :, t, j), D)
         end
@@ -1077,10 +1077,9 @@ respect to the driver policy.
 
 ## Math
 
-Forward at each step t (aggregation against the BEGINNING-of-period D_t —
-the correct pairing Σ_t = E_{D_t}[policy_t]; fixed 2026-07-17 after the
-shade-econ external validation caught the historical D_{t+1} pairing
-double-counting the contemporaneous policy channel):
+Forward at each step t (aggregation against the BEGINNING-of-period D_t,
+Σ_t = E_{D_t}[policy_t]; the pairing with D_{t+1}, used until 2026-07-17,
+double-counted the contemporaneous policy channel in derivatives):
     agg_data[j, t] = dot(policy_array[:, t, j], D_t)
     D_{t+1}        = Λ_exog * (Λ_endog_t(pm_t) * D_t)
 
@@ -1198,7 +1197,7 @@ the non-Dual method).
 analytically via the Implicit Function Theorem. For the k-th partial direction:
 
     (I − Λ) ΔD = ΔΛ D₀     (IFT tangent equation)
-    1ᵀ ΔD = 0              (differentiated normalisation)
+    1ᵀ ΔD = 0              (differentiated normalization)
 
 Eliminating `ΔD[1] = −sum(ΔD[2:end])` from the second equation and substituting
 `u = Λ[2:end, 1]` turns this into a rank-1 update of the primal matrix
@@ -1213,7 +1212,7 @@ once and reused across all N partials):
         y1 = Mfac \\ rhs_k      (rhs_k = (ΔΛ_k D₀)[2:end], O(nnz) SpMV)
         y2 = Mfac \\ u          (= unnormalised primal tail; already available)
 
-Note: `1 + sum(y2) = s`, the primal normalisation factor, so no extra work.
+Note: `1 + sum(y2) = s`, the primal normalization factor, so no extra work.
 
 The formulas above are written for the pinned state 1. The pinned state is the
 one the non-Dual method ends on (`_stationary_pinned`: state `pin` if it holds

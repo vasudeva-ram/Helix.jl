@@ -465,7 +465,7 @@ function validateEntry(block: HetBlock, ctx: SymbolContext): HetIssue[] {
     const x = Number(v)
     if (isNaN(x)) { checkRefs(key, v); continue }
     if (key === 'mass' && !(x >= 0)) err(`the entry mass \`mass\` is ${v}. It must be a finite number of at least zero.`)
-    if (key === 'growth' && !(x > 0)) err(`the normalisation \`growth\` is ${v}. It must be a finite number above zero.`)
+    if (key === 'growth' && !(x > 0)) err(`the normalization \`growth\` is ${v}. It must be a finite number above zero.`)
   }
 
   // Entry where no agent leaves (HX-PARSE-ENTRY, no_exit): only when the form

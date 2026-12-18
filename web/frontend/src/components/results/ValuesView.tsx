@@ -7,10 +7,11 @@
 // The data are steady_state_values(solved)'s.
 
 import { Fragment } from 'react'
-import { AboutPlotsLink, CallLine, VIEW_GRID, VIEW_PANEL, downloadText } from './ui'
+import { CallLine, VIEW_GRID, VIEW_PANEL, downloadText } from './ui'
 import {
-  Downloads, Failure, FigHead, Num, Waiting, WhichControl, apiUrl, plain, ssArg, toCsv, toLatex,
+  Downloads, Failure, FigHead, Num, VarName, Waiting, WhichControl, apiUrl, plain, ssArg, toCsv, toLatex,
   useJson, whichList, whichWords, type SSChoices, type SSOptions,
+  NEAR_ZERO,
 } from './ss'
 
 interface ValueRow {
@@ -34,7 +35,7 @@ function Change({ r }: { r: ValueRow }) {
   if (x == null || !isFinite(x)) return <>—</>
   const small = (r.initial ?? 0) === 0 ? Math.abs((r.ending ?? 0) - (r.initial ?? 0)) <= 1e-10 :
     Math.abs((r.ending ?? 0) - (r.initial ?? 0)) <= 1e-10 * Math.max(1, Math.abs(r.initial ?? 0))
-  if (small || Math.abs(x) < 1e-12) return <>{r.unit === 'pp' ? '0 pp' : '0%'}</>
+  if (small || Math.abs(x) < NEAR_ZERO) return <>{r.unit === 'pp' ? '0 pp' : '0%'}</>
   const a = Math.abs(x)
   return (
     <span className={x < 0 ? 'neg' : ''}>
@@ -86,7 +87,7 @@ export default function ValuesView({
 
   const varRow = (r: ValueRow) => (
     <tr key={r.name}>
-      <td className="nm">{r.name}</td>
+      <td className="nm"><VarName name={r.name} /></td>
       <td className="ds">{plain(r.description)}{tag(r)}</td>
       {both ? (
         <>
@@ -101,7 +102,7 @@ export default function ValuesView({
   )
   const parRow = (r: ValueRow) => (
     <tr key={r.name}>
-      <td className="nm">{r.name}</td>
+      <td className="nm"><VarName name={r.name} /></td>
       <td className="ds">{plain(r.description)}<span className="ss-tag">{r.written}</span></td>
       {both ? (
         <>
@@ -188,7 +189,6 @@ export default function ValuesView({
         <CallLine call={call} />
       </section>
       <aside className={VIEW_PANEL}>
-        <AboutPlotsLink />
         <WhichControl o={o} value={ch.which} onChange={w => setCh({ which: w })} />
         <Downloads items={[
           { label: 'CSV', onClick: () => downloadText('steady_state_values.csv', toCsv(header, flat), 'text/csv') },

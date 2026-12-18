@@ -105,7 +105,7 @@ n_endog*(T-1) x n_endog*(T-1). A model without a household block takes the
 direct Jacobian alone.
 
 `ss` should be the ending steady state (the point around which the
-transition path is linearised).
+transition path is linearized).
 
 Raises `HX_JAC_NONSQUARE` unless length(model.equations) == model.compspec.n_endog,
 i.e. the system is square, as required for Newton-Raphson.
@@ -617,7 +617,7 @@ Computes the two intermediate Jacobians needed for the indirect
 
 d(flattened policy sequences)/dx_{T-1}. Perturbs each of the n_endog
 variables at the last transition period. By time-translation invariance the
-resulting column blocks characterise the full Toeplitz structure.
+resulting column blocks characterize the full Toeplitz structure.
 
 Two construction modes (`solution.jbi_mode`, override `HELIX_JBI_MODE`):
 `:ad` (default) — ForwardDiff Duals through BackwardIteration, exact

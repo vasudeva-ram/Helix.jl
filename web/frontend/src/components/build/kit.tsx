@@ -89,31 +89,21 @@ export function Switch<T extends string | number>({ value, onChange, options, di
   size?: string   // text size; the Results pickers are a step smaller
   pad?: string    // padding of each option
 }) {
+  // The one switch of the site (round 2 of the look, 6.3; index.css,
+  // .hx-seg): no radio dots; the chosen side has the oxblood tint and ring.
+  // `size` and `pad` are kept for the callers and no longer change the look.
+  void size; void pad
   return (
-    <div role="radiogroup" className={`inline-flex border border-paper-field rounded-wp overflow-hidden font-plexmono ${size} ${className}`}>
+    <div role="radiogroup" className={`hx-seg ${className}`}>
       {options.map(o => {
         const on = value === o.value
         return (
-          <button key={String(o.value)} type="button" role="radio" aria-checked={on} disabled={disabled} onClick={() => onChange(o.value)}
-            className={`inline-flex items-center gap-[7px] ${pad} disabled:cursor-not-allowed ${
-              on ? 'bg-oxblood-tint text-oxblood font-semibold' : disabled ? 'bg-paper text-paper-mute' : 'bg-paper text-ink-muted hover:text-ink'}`}>
-            <RadioDot on={on} muted={disabled && !on} />
+          <button key={String(o.value)} type="button" role="radio" aria-checked={on} disabled={disabled} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         )
       })}
     </div>
-  )
-}
-
-/** The radio dot of a switch option: a ring, with a dot inside when chosen. */
-function RadioDot({ on, muted }: { on: boolean; muted?: boolean }) {
-  return (
-    <span aria-hidden="true"
-      className={`inline-flex items-center justify-center shrink-0 w-[12px] h-[12px] rounded-full border bg-paper ${
-        on ? 'border-oxblood' : muted ? 'border-paper-inner2' : 'border-paper-mute'}`}>
-      {on && <span className="w-[6px] h-[6px] rounded-full bg-oxblood" />}
-    </span>
   )
 }
 

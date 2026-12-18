@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/frontend/public/logo/helix-mark-dark.svg">
+  <img src="web/frontend/public/logo/helix-mark.svg" width="64" height="64" alt="The Helix logo">
+</picture>
+
 # Helix
 
 Helix is a free, open-source platform for solving dynamic stochastic general
@@ -95,15 +100,17 @@ how to report a fault, and the contributor agreement.
 ## Citing Helix
 
 If you use Helix in your research, please cite it. The file `CITATION.cff`
-has the reference, and GitHub shows it under "Cite this repository".
+has the reference, and GitHub shows it under "Cite this repository". The DOI
+of Helix is [10.5281/zenodo.25215930](https://doi.org/10.5281/zenodo.25215930).
+It names Helix as a whole; each version has a DOI of its own on the same page.
 
-## Licence
+## License
 
 Helix is licensed under the GNU Affero General Public License, version 3. The
 tutorial models are under the MIT License, so that a model which starts from
 one of them can be used on any terms. The documentation text is under the
-Creative Commons Attribution-ShareAlike 4.0 licence. Your own model files,
-function files and results are not covered by the licence of Helix. The file
+Creative Commons Attribution-ShareAlike 4.0 license. Your own model files,
+function files and results are not covered by the license of Helix. The file
 `NOTICE` has the details.
 
 Copyright (C) 2024–2026 Vasudeva Ramaswamy.

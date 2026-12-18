@@ -6,7 +6,7 @@
 // steady-state figure draws with, the colour rules, the keys, the panel's
 // controls and the downloads.
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChartCallout } from './hover'
 import { downloadText } from './ui'
 import { Switch } from '../build/kit'
@@ -86,9 +86,16 @@ export const apiUrl = (path: string, params: Record<string, string | undefined |
 
 // ── Numbers ─────────────────────────────────────────────────────────────────
 
+/** Below this size a number in a figure or a table of Results is shown as 0
+    (Vasudeva 2026-12-16): such values are what is left of the solver's
+    tolerance, such as an inflation rate of 1.26 × 10⁻¹¹ in a steady state with
+    no inflation. The downloads keep the numbers as Helix computed them. */
+export const NEAR_ZERO = 1e-9
+export const snap = (v: number) => (Math.abs(v) < NEAR_ZERO ? 0 : v)
+
 export const pct = (v: number, d = 1) => `${(100 * v).toFixed(d)}%`
 /** A share: one decimal, or two significant digits when it is below 0.1%. */
-export const share = (v: number, d = 1) => (v > 0 && v < 0.001 ? `${(100 * v).toPrecision(2)}%` : pct(v, d))
+export const share = (v: number, d = 1) => (v >= NEAR_ZERO && v < 0.001 ? `${(100 * v).toPrecision(2)}%` : pct(v, d))
 /** A tick in percent with as many decimals as the step needs (0.5%, 1.0%, 1.5%). */
 export const pctTick = (t: number, step: number) =>
   `${(t * 100).toFixed(Math.max(0, Math.ceil(-Math.log10(step * 100) - 1e-9)))}%`
@@ -98,16 +105,18 @@ export const fmtTick = (v: number) => {
   if (a >= 1e4 || a < 1e-3) return v.toExponential(0).replace('-', '−')
   return String(Number(v.toPrecision(3))).replace('-', '−')
 }
+const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export function fmtStep(v: number, step: number) {
   if (step > 0 && Math.abs(v) < step * 1e-9) return '0'
   if (step < 1e-4 || Math.abs(v) >= 1e6) return v.toExponential(1).replace('-', '−')
   return v.toFixed(Math.max(0, Math.ceil(-Math.log10(step) - 1e-9))).replace('-', '−')
 }
-/** A value to six significant digits; very small or very large ones with a power of ten. */
+/** A value to four significant digits (Vasudeva 2026-12-14; six before); very
+    small or very large ones with a power of ten. The downloads keep every digit. */
 export function Num({ v }: { v: number | null | undefined }) {
   if (v == null || !isFinite(v)) return <>—</>
   const a = Math.abs(v)
-  if (a < 1e-12) return <>0</>
+  if (a < NEAR_ZERO) return <>0<span className="fp" /></>
   if (a < 1e-4 || a >= 1e7) {
     const [m, e] = v.toExponential(2).split('e')
     return (
@@ -116,7 +125,10 @@ export function Num({ v }: { v: number | null | undefined }) {
       </>
     )
   }
-  return <>{String(Number(v.toPrecision(6))).replace('-', '−')}</>
+  // The whole part and the decimals apart, so that a column of values lines
+  // up on the decimal point (workspace review 3.6; index.css, .ss-t .fp).
+  const [whole, dec] = String(Number(v.toPrecision(4))).replace('-', '−').split('.')
+  return <>{whole}<span className="fp">{dec ? `.${dec}` : ''}</span></>
 }
 export const num6 = (v: number | null | undefined) => {
   if (v == null || !isFinite(v)) return ''
@@ -137,8 +149,16 @@ export function niceTicks(lo: number, hi: number, n = 4): number[] {
 // light to dark in the order of the grid, even steps in OKLab); it never marks
 // the steady state. The ramp passes the dataviz ordinal check at 7 steps.
 
-export const SERIES = ['#8c2f28', '#1f6f9a', '#a8781a', '#3a352e']
-const RAMP_A = ['#d98a5c', '#8c2f28', '#2b0d0a']
+// The data palette (round 2 of the look, approved 2026-12-14; PORTING.md
+// 6.3): oxblood marks what can be clicked, so it is not a colour of data. A
+// single line is blue-green; unordered series are blue-green, ochre, deep
+// blue, then ink; a histogram is ochre; the groups of a split run from ochre
+// through blue-green to deep blue (seven even steps in OKLCh, interpolated
+// for other counts).
+export const SERIES = ['#1f5c58', '#b07d1a', '#33517a', '#23201c']
+/** One series of bars (a histogram) with its edge, and the ending steady state drawn over it. */
+export const BAR = '#d9ab55', BAR_EDGE = '#b88a35', OVER = '#23201c'
+const RAMP_A = ['#dcb55e', '#a3a854', '#69985a', '#2f8364', '#006a67', '#004f62', '#033353']
 const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 const srgb = (c: number) => {
   c = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055
@@ -236,13 +256,13 @@ export function GroupKey({
 
 export const lowerFirst = (s: string) =>
   s.length > 1 && s[1] === s[1].toUpperCase() && s[1] !== s[1].toLowerCase() ? s : s.charAt(0).toLowerCase() + s.slice(1)
-/** A description without its equation tag: "Consumption (TANK-3)" → "Consumption". */
+/** A description without its equation tag: "Consumption (TANK-4)" → "Consumption". */
 export const plain = (d: string) => String(d || '').replace(/\s*\([A-Za-z0-9]+-[A-Za-z0-9]+\)\s*$/, '').trim()
 
 // ── The copies of a variable, one per type of an agent without a grid ───────
 // Helix gives an agent without a grid (TANK's households) one copy of each of
 // its variables per type: the copy of `c` for the type labelled `R` is
-// `c__R`, and its description begins "[Household · R]", the agent's name
+// `c__S`, and its description begins "[Household · S]", the agent's name
 // and the label (src/ModelParser.jl, the expansion of an agent without a
 // grid). The label is the one written under `labels:`, or s1, s2, … when the
 // file gives none; an agent with two or more exogenous dimensions has types
@@ -265,10 +285,10 @@ export function typeCopy(name: string, description: string | undefined): TypeCop
 }
 
 /** The description of a copy: the variable's own description, then its type
-    ("Consumption, type R"), the same for every model (Vasudeva, 2026-11-29:
+    ("Consumption, type S"), the same for every model (Vasudeva, 2026-11-29:
     the subscript already names the type, so the description stays short).
     The equation tag goes at the end, where `plain` takes it off for a panel
-    title: "Consumption, type R (TANK-3)". */
+    title: "Consumption, type S (TANK-4)". */
 export function typeCopyDescription(c: TypeCopy, o: SSOptions | null): string {
   const raw = o?.descriptions[c.base] ?? ''
   const own = plain(raw)
@@ -278,8 +298,13 @@ export function typeCopyDescription(c: TypeCopy, o: SSOptions | null): string {
 
 /** A variable's name as drawn: a copy's base name with its type label as a subscript. */
 export function VarName({ name, copy }: { name: string; copy?: TypeCopy | null }) {
-  if (!copy) return <>{name}</>
-  return <>{copy.base}<sub className="text-[0.72em]">{copy.label}</sub></>
+  if (copy) return <>{copy.base}<sub className="text-[0.72em]">{copy.label}</sub></>
+  // A name written with one underscore (ε_m, tau_L) is drawn with a
+  // subscript, as the form draws it. The name itself is not changed: the
+  // downloads and the Julia calls use it as written.
+  const m = /^([^_]+)_([^_]+)$/.exec(name)
+  if (!m) return <>{name}</>
+  return <>{m[1]}<sub className="text-[0.72em]">{m[2]}</sub></>
 }
 
 // ── The chart ───────────────────────────────────────────────────────────────
@@ -323,6 +348,7 @@ export interface HoverRead {
 export interface ChartProps {
   H: number
   padL?: number
+  padR?: number
   xlim: [number, number]
   ylim: [number, number]
   xticks?: number[]
@@ -380,14 +406,16 @@ export function Chart(p: ChartProps) {
   const [box, width] = useWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
   const [hov, setHov] = useState<{ r: HoverRead; cy: number } | null>(null)
-  const W = Math.max(280, width || 600), H = p.H
-  const PAD = { l: p.padL ?? 58, r: 14, t: 12, b: 44 }
+  const W = Math.max(200, width || 600), H = p.H
+  const PAD = { l: p.padL ?? 58, r: p.padR ?? 14, t: p.ylabel ? 30 : 12, b: 44 }
   const [xlo, xhi] = p.xlim, [ylo, yhi] = p.ylim
   const px = (x: number) => PAD.l + ((x - xlo) / (xhi - xlo || 1)) * (W - PAD.l - PAD.r)
   const py = (y: number) => PAD.t + (1 - (y - ylo) / (yhi - ylo || 1)) * (H - PAD.t - PAD.b)
   const yt = p.yticks ?? niceTicks(ylo, yhi, 4)
   const ys = yt.length > 1 ? yt[1] - yt[0] : yhi - ylo
-  const xt = (p.xticks ?? niceTicks(xlo, xhi, Math.max(3, Math.floor((W - PAD.l) / 90)))).filter(
+  // Each tick once: the points of an agent without a grid may share a value
+  // (the two household types of the TANK model both hold b = 0).
+  const xt = [...new Set(p.xticks ?? niceTicks(xlo, xhi, Math.max(3, Math.floor((W - PAD.l) / 90))))].filter(
     t => t >= xlo - 1e-9 * Math.abs(xhi - xlo) && t <= xhi + 1e-9 * Math.abs(xhi - xlo),
   )
   useEffect(() => {
@@ -440,21 +468,20 @@ export function Chart(p: ChartProps) {
           </g>
         ))}
         {p.xlabel && <T x={(PAD.l + W - PAD.r) / 2} y={H - 6}>{p.xlabel}</T>}
-        {p.ylabel && (
-          <T x={13} y={(PAD.t + H - PAD.b) / 2} tr={`rotate(-90 13 ${(PAD.t + H - PAD.b) / 2})`}>{p.ylabel}</T>
-        )}
+        {/* The title of the y axis: horizontal, above the axis (workspace review 3.5). */}
+        {p.ylabel && <T x={4} y={13} a="start" ff="Public Sans, system-ui, sans-serif" fs={12.5}>↑ {upFirst(p.ylabel)}</T>}
         {(p.bars ?? []).map((b, k) =>
           b.v.map((v, i) => {
             if (!(v > 0)) return null
             const x = px(b.x0 + i * b.wd), x2 = px(b.x0 + (i + 1) * b.wd)
             return (
               <rect key={`b${k}-${i}`} x={(x + 1).toFixed(1)} width={Math.max(0.5, x2 - x - 2).toFixed(1)}
-                y={py(v).toFixed(1)} height={(py(ylo) - py(v)).toFixed(1)} rx={1.5} fill={b.col} fillOpacity={b.op ?? 1} />
+                y={py(v).toFixed(1)} height={(py(ylo) - py(v)).toFixed(1)} rx={1.5} fill={b.col} fillOpacity={b.op ?? 1} stroke={b.col === BAR ? BAR_EDGE : undefined} strokeWidth={b.col === BAR ? 1 : undefined} />
             )
           }),
         )}
         {(p.refs ?? []).map((r, k) => (
-          <line key={`r${k}`} x1={px(r.a[0])} y1={py(r.a[1])} x2={px(r.b[0])} y2={py(r.b[1])} stroke="#b9ada0" strokeDasharray="3 3" />
+          <line key={`r${k}`} x1={px(r.a[0])} y1={py(r.a[1])} x2={px(r.b[0])} y2={py(r.b[1])} stroke="#a09484" strokeDasharray="4 3" />
         ))}
         {(p.stems ?? []).map((s, k) => (
           <g key={`s${k}`} opacity={fade(s.g)}>
@@ -538,7 +565,7 @@ export const Failure = ({ error }: { error: string }) => (
 // ── The options panel ───────────────────────────────────────────────────────
 
 export const RailHead = ({ children, first }: { children: ReactNode; first?: boolean }) => (
-  <div className={`font-plexmono text-[12px] uppercase tracking-[0.08em] text-oxblood ${first ? 'mt-[18px]' : 'mt-[20px]'} mb-[8px]`}>
+  <div className={`font-ui text-[13.5px] font-medium text-ink-label ${first ? 'mt-0' : 'mt-[20px]'} mb-[8px]`}>
     {children}
   </div>
 )
@@ -579,6 +606,20 @@ export function Radios<V extends string>({
             disabled={op.disabled} onChange={() => onChange(op.value)} />
           <span>{op.label}</span>
         </label>
+      ))}
+    </div>
+  )
+}
+
+/** A choice among two or three, as one segmented control across the panel. */
+export function Seg<V extends string>({ value, onChange, options, disabled }: {
+  value: V; onChange: (v: V) => void; options: { value: V; label: string; disabled?: boolean }[]; disabled?: boolean
+}) {
+  return (
+    <div className={`ss-seg ${disabled ? 'off' : ''}`} role="group">
+      {options.map(op => (
+        <button key={op.value} type="button" aria-pressed={value === op.value} disabled={disabled || op.disabled}
+          onClick={() => onChange(op.value)}>{op.label}</button>
       ))}
     </div>
   )
@@ -649,10 +690,10 @@ export function RangeControl({ value, onChange, disabled }: { value: 'grid' | 's
   return (
     <>
       <RailHead>Range</RailHead>
-      <Radios name="ss-range" value={value} onChange={onChange}
+      <Seg<'grid' | 'support'> value={value} onChange={onChange} disabled={disabled}
         options={[
-          { value: 'grid', label: 'Full grid', disabled },
-          { value: 'support', label: '99.9% support', disabled },
+          { value: 'grid', label: 'Full grid' },
+          { value: 'support', label: '99.9% support' },
         ]} />
     </>
   )
@@ -748,14 +789,53 @@ export function toLatex(header: string[], rows: unknown[][], align: string) {
   ].join('\n')
 }
 
-export function Downloads({ items }: { items: { label: string; onClick: () => void }[] }) {
+/** The id of the solve, for the files of the whole result (ResultsTab provides it). */
+export const SessionContext = createContext('')
+
+/** The one place to download from (workspace review 3.2): a quiet menu at the
+    foot of the options panel with the files of this view, then the files of
+    the whole result; under it, the link to the Figures page. */
+export function Downloads({ items }: { items: { label: string; onClick: () => void; disabled?: boolean }[] }) {
+  const id = useContext(SessionContext)
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [open])
+  const all = [
+    { format: 'csv', label: 'All results, CSV' },
+    { format: 'json', label: 'All results, JSON' },
+    { format: 'helixss', label: 'The steady states', title: 'The steady states of this solve, as a file that use: loads where Helix runs on your computer' },
+  ]
   return (
-    <div className="flex gap-[14px] mt-[22px] pt-[14px] border-t border-paper-rule">
-      {items.map(it => (
-        <button key={it.label} type="button" onClick={it.onClick} className="font-plexmono text-[12.5px] text-oxblood hover:underline">
-          {it.label}
+    <div className="mt-[22px] pt-[14px] border-t border-paper-rule">
+      <div ref={ref} className="relative">
+        <button type="button" className="btn-quiet w-full justify-between" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+          Download
+          <svg width="9" height="6" viewBox="0 0 9 6" aria-hidden="true"><path d="M0 0h9L4.5 6z" fill="currentColor" /></svg>
         </button>
-      ))}
+        {open && (
+          <div role="menu" className="ws-menu ss-dl-menu left-0 right-0 bottom-[calc(100%+6px)]">
+            {items.length > 0 && <div className="ss-menu-lab">This view</div>}
+            {items.map(it => (
+              <button key={it.label} type="button" role="menuitem" disabled={it.disabled} onClick={() => { setOpen(false); it.onClick() }}>{it.label}</button>
+            ))}
+            <div className="ss-menu-lab">The whole result</div>
+            {all.map(f => (
+              <a key={f.format} role="menuitem" href={`/api/download/results?id=${id}&format=${f.format}`} title={f.title} onClick={() => setOpen(false)}>{f.label}</a>
+            ))}
+          </div>
+        )}
+      </div>
+      <a href="/reference/figures" target="_blank" rel="noreferrer"
+        className="block mt-[14px] font-ui text-[13.5px] text-oxblood hover:underline whitespace-nowrap">
+        About Helix plots →
+      </a>
     </div>
   )
 }

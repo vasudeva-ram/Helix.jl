@@ -211,7 +211,7 @@ export function CallLine({ call }: { call: string }) {
   const copy = () => navigator.clipboard?.writeText(call)
   return (
     <div className="flex items-center gap-3 border-t border-paper-rule mt-4 pt-3">
-      <span className="font-plexmono text-[12px] text-paper-mute whitespace-nowrap">
+      <span className="font-plexmono text-[12px] text-ink-muted whitespace-nowrap">
         Helix Julia function call:
       </span>
       <code className="font-plexmono text-[13px] text-ink overflow-x-auto whitespace-nowrap min-w-0">{call}</code>
@@ -235,17 +235,3 @@ export const VIEW_GRID = 'view-grid'
 // The panel takes the Monitor's Stages rail shade (MonitorTab: bg-paper-ground),
 // for continuity between the tabs (Vasudeva, 2026-11-06).
 export const VIEW_PANEL = 'bg-paper-ground rounded-wp-lg px-[18px] pt-[18px] pb-[22px] self-start'
-
-// "About Helix plots →" at the top of every view's panel (Vasudeva,
-// 2026-11-06): the Figures page of the Reference, in a new tab so the
-// results stay open.
-export function AboutPlotsLink() {
-  return (
-    <div className="pb-[14px] border-b border-paper-rule">
-      <a href="/reference/figures" target="_blank" rel="noreferrer"
-        className="font-spectral text-[15px] text-oxblood hover:underline whitespace-nowrap">
-        About Helix plots →
-      </a>
-    </div>
-  )
-}

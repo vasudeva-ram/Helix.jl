@@ -532,9 +532,11 @@ function _build_model_from_yaml(yaml, dir::AbstractString, ns::ModelNamespace;
                 push!(taken, name)
             end
             for name in sort!(collect(gl.sigma_names))
+                # A model file declares an aggregate by its entry, so this holds for
+                # every model file (a fault here is a fault of the translation).
                 haskey(declared_vars, name) ||
-                    helix_error(:HX_PARSE_AGG_UNDECLARED;
-                                b = get(gb, "agent_name", "?"), name)
+                    error("internal: the agent without a grid '$(get(gb, "agent_name", "?"))' " *
+                          "aggregates `$name`, which the parser's inner form does not declare")
             end
             union!(gridless_sigma_names, gl.sigma_names)
             append!(get!(agg0, "equations", []), gl.eq_dicts)
@@ -616,8 +618,8 @@ function _build_model_from_yaml(yaml, dir::AbstractString, ns::ModelNamespace;
     declared_sigma    = Set{Symbol}(a.name for a in hh_aggregates)
     for a in hh_aggregates
         haskey(declared_vars, a.name) ||
-            helix_error(:HX_PARSE_AGG_UNDECLARED;
-                        b = get(het_block, "agent_name", "Household"), name = a.name)
+            error("internal: the agent '$(get(het_block, "agent_name", "Household"))' " *
+                  "aggregates `$(a.name)`, which the parser's inner form does not declare")
     end
     # Het-block `definitions:` are in-system EGM intermediates — not present in
     # the value_fn result — so `aggregates:` expressions referencing them are
@@ -655,7 +657,9 @@ function _build_model_from_yaml(yaml, dir::AbstractString, ns::ModelNamespace;
     seen_decl = Set{Symbol}()
     for v in declared_raw
         sym = Symbol(v["variable"])
-        sym in seen_decl && helix_error(:HX_PARSE_VAR_DUPLICATE; name = sym)
+        # A model file that declares a name twice stops earlier, at
+        # HX-PARSE-DECLARED-TWICE; a duplicate here is a fault of the translation.
+        sym in seen_decl && error("internal: the parser's inner form declares `$sym` twice")
         push!(seen_decl, sym)
     end
     sigma_order = Symbol[]
@@ -2189,7 +2193,7 @@ Supports two forms:
 2. String with optional bounds (e.g. `"0.04, (0, 1.0)"`). Either bracket may be
    written on either side, `(` or `[` and `)` or `]`, and both mean the same:
    the search may sit on a bound (it clamps its starting point into `[lb, ub]`
-   and penalises a point outside). A bound that must not be reached, such as a
+   and penalizes a point outside). A bound that must not be reached, such as a
    zero under a logarithm, is written a little inside the limit, as in
    `(1e-6, 1.0)`. `Inf` or `-Inf` are allowed as bound values. (Until 2026-11-29
    this docstring said that `(` made a bound exclusive; the code never did so.)
@@ -2684,7 +2688,7 @@ symbolic and reaches `compile_het_block` via the normal Symbolics-variable path.
 The motivation is that Symbolics' simplifier can leak `gensym` intermediates
 (e.g. `##318`) into the generated RuntimeGeneratedFunction body when a symbolic
 parameter sits in a transcendental position such as a `^` exponent. Substituting
-as much as possible at compile time minimises the surface where this happens.
+as much as possible at compile time minimizes the surface where this happens.
 See also `_scan_symbolic_exponents` for the targeted warning.
 """
 function _build_compile_known_params(known_params::NamedTuple,

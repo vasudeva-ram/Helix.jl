@@ -2,8 +2,9 @@
 # the transition twin of F-12 invariant (d). The reducer certifies an isolation
 # symbolically; the guard evaluates the inversion coefficient numerically, at
 # the F-12 reference point when the reduction is derived and at the solved
-# steady state before the Jacobian is built. The Phase B TANK file is the
-# repro: the goods condition shifted the matching so output was derived from
+# steady state before the Jacobian is built. The Phase B TANK file was the
+# repro (the TANK tutorial file, with the same Rotemberg definition, is
+# checked below): the goods condition shifted the matching so output was derived from
 # the Rotemberg definition `Ψ = c·log(1+π)²·Y`, dividing by log(1+π)² = 0 at
 # the zero-inflation steady state (reduced Jacobian entries of 6.8e29).
 using Test, LinearAlgebra, SparseArrays

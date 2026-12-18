@@ -121,8 +121,8 @@ const SOLVER_WARMUP_SECONDS  = Ref{Union{Nothing, Float64}}(nothing)
 # (`settings().results_warmup`); its seconds once done.
 const RESULTS_WARMUP_SECONDS = Ref{Union{Nothing, Float64}}(nothing)
 
-# What this server lets a workspace do, in /api/health: the site greys a control
-# because the server says so, not because it recognised a mode by name. The
+# What this server lets a workspace do, in /api/health: the site grays a control
+# because the server says so, not because it recognized a mode by name. The
 # front (web/front) answers the same for our servers.
 server_capabilities() = Dict(
     "function_files"         => settings().is_local,   # a model's Julia function file runs

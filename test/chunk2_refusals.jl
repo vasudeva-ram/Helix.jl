@@ -456,7 +456,7 @@
             @test_throws "is not a vector" parse_only(path)
         end
         variant(arp => "    path: true\n") do path
-            @test_throws "`path:` takes a number, a vector or a function call" parse_only(path)
+            @test_throws "`path:` takes a number, a vector, or a function call" parse_only(path)
         end
         # the arguments of `ar1_path`: named, its own, all three
         for (bad, what) in (("ar1_path(1.0, 0.9, 0.01)", "are written with their names"),

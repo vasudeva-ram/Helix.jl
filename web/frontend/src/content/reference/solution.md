@@ -1,6 +1,6 @@
 ---
 title: Solution and solver options
-standfirst: This page describes the solution method, the solvers, the horizon and the tolerance. It also describes the switches that change how Helix solves a model.
+standfirst: This page describes the solution method, the solvers, the horizon, and the tolerance. It also describes the switches that change how Helix solves a model.
 ---
 
 ## The `solution` block
@@ -69,10 +69,11 @@ A perturbation solve does not use it.
 | `"gmres"` | GMRES, using the Jacobian at the current iterate and the steady-state Jacobian $\bar{J}$ as a preconditioner. |
 | `"adaptive_richardson"` | The adaptive Richardson iteration of @boehl2025, preconditioned with $\bar{J}$. |
 | `"chord"` | $\bar{J}$ in every step. |
-| `"lm"` | A damped least-squares step with $\bar{J}$, for a Jacobian that is singular or nearly singular. |
+| `"lm"` | A damped least-squares step with $\bar{J}$, for a Jacobian that is nearly singular. |
 
 *Default:* `"gmres"`.
-If $\bar{J}$ is singular, the other solvers switch to `"lm"` automatically, and Helix prints a message ([HX-TR-LM-SWITCH](/reference/errors#HX-TR-LM-SWITCH)).
+If $\bar{J}$ is singular by the measure of [How Helix solves a model](/reference/the-method#perturbation), the solve stops before Newton's method starts ([HX-TR-PERT-SINGULAR](/reference/errors#HX-TR-PERT-SINGULAR)).
+If the other solvers find a direction in which $\bar{J}$ is nearly singular, they switch to `"lm"` automatically, and Helix prints a message ([HX-TR-LM-SWITCH](/reference/errors#HX-TR-LM-SWITCH)).
 Newton's method uses a backtracking line search.
 It stops after 100 iterations ([HX-TR-NOCONV](/reference/errors#HX-TR-NOCONV)).
 The search also ends early when the norm of the residual, $\lVert f \rVert$, has fallen by less than half over the last 20 iterations ([HX-TR-GRIND](/reference/errors#HX-TR-GRIND)).
@@ -92,8 +93,8 @@ The returned `SolvedModel` then holds the path that the search reached, with `co
 *Default:* `"newton"`.
 The search proceeds in up to three steps:
 
-1. The search starts with the method chosen here. When the system has more equations than unknowns, `newton`, `broyden` and `anderson` cannot be used, and the search starts with the Levenberg–Marquardt method ([HX-SS-SOLVER-NONSQUARE](/reference/errors#HX-SS-SOLVER-NONSQUARE)).
-2. If `newton`, `broyden` or `anderson` stops making progress, fails, or leaves the bounds of the guesses, Helix continues with the Levenberg–Marquardt method from the best point found so far. It prints a message when it does so ([HX-SS-LM-FALLBACK](/reference/errors#HX-SS-LM-FALLBACK)).
+1. The search starts with the method chosen here. When the system has more equations than unknowns, `newton`, `broyden`, and `anderson` cannot be used, and the search starts with the Levenberg–Marquardt method ([HX-SS-SOLVER-NONSQUARE](/reference/errors#HX-SS-SOLVER-NONSQUARE)).
+2. If `newton`, `broyden`, or `anderson` stops making progress, fails, or leaves the bounds of the guesses, Helix continues with the Levenberg–Marquardt method from the best point found so far. It prints a message when it does so ([HX-SS-LM-FALLBACK](/reference/errors#HX-SS-LM-FALLBACK)).
 3. If that search does not converge either, Helix runs the Levenberg–Marquardt method once more, from the guesses of the model file. This step is left out when the second step already started from the guesses. After this step, the search ends.
 
 A search stops making progress when its best $\lVert F \rVert$ has fallen by less than half over 50 evaluations.
@@ -121,7 +122,7 @@ The ending steady state is the terminal condition of the path.
 If `T` is too short, the path is forced to the ending steady state too early.
 The path is then distorted.
 A longer `T` costs more computation.
-To check that `T` is long enough, increase it, for example from 150 to 300, and confirm that the paths do not change.
+`T` is long enough when a longer horizon, for example 300 instead of 150, leaves the paths unchanged.
 
 ### `ε`
 
@@ -137,7 +138,7 @@ For example, the value-function iteration of the household uses $\varepsilon/10^
 These keys change how Helix solves the model.
 They do not change the model itself.
 They are mostly useful when a solve fails or gives unexpected results.
-`ss_reduction`, `transition_reduction` and `vfi_acceleration` take `true` or `false` only ([HX-PARSE-COMP-PARAM](/reference/errors#HX-PARSE-COMP-PARAM)).
+`ss_reduction`, `transition_reduction`, and `vfi_acceleration` take `true` or `false` only ([HX-PARSE-COMP-PARAM](/reference/errors#HX-PARSE-COMP-PARAM)).
 
 ### `ss_reduction`
 
@@ -171,7 +172,7 @@ It is `"ad"` or `"fd_secant"`.
 
 ### `ordered_backward`
 
-`"auto"`, `"on"` or `"off"`. *Default:* `"auto"`.
+`"auto"`, `"on"`, or `"off"`. *Default:* `"auto"`.
 For a household with an age dimension, the steady-state household problem can be solved one age at a time, from the oldest to the youngest.
 This is much faster.
 With `"auto"`, Helix does this whenever the model allows it.

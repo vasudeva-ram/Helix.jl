@@ -97,7 +97,7 @@ export const SECTIONS: SiteSection[] = [
   },
 ]
 
-export const GITHUB_URL = 'https://github.com/vasudeva-ram/helix'
+export const GITHUB_URL = 'https://github.com/vasudeva-ram/Helix.jl'
 
 /** Which section a path belongs to. Tutorials pages nest under /tutorials;
     the workspace also answers to the legacy /build. */

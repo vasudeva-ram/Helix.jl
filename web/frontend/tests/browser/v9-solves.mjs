@@ -140,7 +140,7 @@ async function solveIn(b, form, base, m) {
   if (job.status === 'done') {
     await b.waitFor(`[...document.querySelectorAll('button')].some(e => e.textContent.includes('View results'))`, { timeout: 60000, what: `${label}: View results` })
     await b.click('button', 'View results')
-    await b.waitFor(`[...document.querySelectorAll('button')].some(e => e.textContent.trim() === 'Download results')`, { timeout: 60000, what: `${label}: the Results page` })
+    await b.waitFor(`!!document.querySelector('.ss-tab')`, { timeout: 60000, what: `${label}: the Results page` })
     await sleep(2500)   // the figures draw
     await b.shot(join(OUT, `${tagOf(m.id)}.${form}.results.png`))
     const r = await fetch(`${BACKEND}/api/download/results?id=${encodeURIComponent(sent.session_id)}&format=json`)

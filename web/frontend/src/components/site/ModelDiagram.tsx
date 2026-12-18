@@ -51,7 +51,7 @@ export default function ModelDiagram() {
   return (
     <figure className="m-0">
       <svg viewBox="0 0 420 352" className="w-full h-auto" role="img"
-           aria-label="A model drawn as agents and markets: heterogeneous households with a life cycle, firms of two types, and a representative government, connected to the labor, asset and goods markets.">
+           aria-label="A model drawn as agents and markets: heterogeneous households with a life cycle, firms of two types, and a representative government, connected to the labor, asset, and goods markets.">
         <text x={CARD_X} y={26} className="fill-paper-mute font-plexmono" fontSize={10.5} letterSpacing="0.12em">AGENTS</text>
         <text x={PILL_X} y={26} className="fill-paper-mute font-plexmono" fontSize={10.5} letterSpacing="0.12em">MARKETS</text>
 

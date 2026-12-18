@@ -9,27 +9,18 @@ import ValuesView from './ValuesView'
 import DistributionView from './DistributionView'
 import PoliciesView from './PoliciesView'
 import InequalityView from './InequalityView'
-import DownloadAllButton from './DownloadAllButton'
-import { apiUrl, useJson, type SSChoices, type SSOptions } from './ss'
+import { SessionContext, apiUrl, useJson, type SSChoices, type SSOptions } from './ss'
 
-// The Results tab (redesign of 2026-11-22, Docs/results_redesign_spec.md §4.1):
-// the views chosen with tiles in two groups — TRANSITION (Paths) and STEADY
-// STATE (Values, Distribution, Policies, Inequality) — each tile a small
-// drawing above its name, the group names in the options panel's
-// section-label style. A model whose agent has no distribution shows Paths and
-// Values only. Download results at the right of the row. The distribution
+// The Results tab (redesign of 2026-11-22, Docs/results_redesign_spec.md §4.1;
+// look round of 2026-12-14): the views chosen in one row of text tabs, in two
+// groups, Transition (Paths) and Steady state (Values, Distribution,
+// Policies, Inequality). A model whose agent has no distribution shows Paths
+// and Values only. The downloads are in each view's options panel. The distribution
 // through time (DistributionsView.tsx) stays off the tabs (Vasudeva,
 // 2026-11-06); the file is kept.
 
 type View = 'paths' | 'values' | 'dist' | 'pol' | 'ineq'
 
-const GLYPH: Record<View, JSX.Element> = {
-  paths: (<><path d="M2 8 H40" strokeDasharray="2 2.5" strokeWidth="1" /><path d="M2 8 C6 8 7 20 12 20 S20 13 26 10.5 S36 8.6 40 8.3" /></>),
-  values: (<><path d="M2 4 H40 M2 11 H40 M2 18 H40" strokeWidth="1" /><path d="M2 4 H14 M2 11 H11 M2 18 H16 M30 4 H40 M27 11 H40 M32 18 H40" strokeWidth="2" /></>),
-  dist: (<><path d="M2 21 H40" strokeWidth="1" /><path d="M4 21 V7 M10 21 V5 M16 21 V9 M22 21 V12 M28 21 V15 M34 21 V17.5 M39 21 V19" strokeWidth="3.2" strokeLinecap="butt" /></>),
-  pol: (<><path d="M2 21 H40" strokeWidth="1" /><path d="M3 18 C12 16 22 11 39 3" /><path d="M3 20 C14 19 24 16 39 10" strokeOpacity=".55" /></>),
-  ineq: (<><path d="M3 21 L39 3" strokeDasharray="2 2.5" strokeWidth="1" /><path d="M3 21 C20 20.5 31 16 39 3" /></>),
-}
 const LABEL: Record<View, string> = { paths: 'Paths', values: 'Values', dist: 'Distribution', pol: 'Policies', ineq: 'Inequality' }
 
 export default function ResultsTab({
@@ -100,30 +91,26 @@ export default function ResultsTab({
   const current: View = view !== 'paths' && !steady.includes(view) ? 'values' : view
   const groups: [string, View[]][] = [['Transition', ['paths']], ['Steady state', steady]]
 
+  // One row of text tabs (workspace review 3.1): the plots start higher.
   const chooser = (
-    <div className="flex flex-wrap gap-x-[30px] gap-y-4 items-end mb-6 pb-[22px] border-b border-paper-rule">
+    <div className="ss-tabs">
       {groups.map(([g, vs]) => (
-        <div key={g} role="tablist" aria-label={g}>
-          <div className="font-plexmono text-[12px] uppercase tracking-[0.08em] text-oxblood mb-[9px]">{g}</div>
-          <div className="ss-tiles flex flex-wrap gap-[10px]">
+        <div key={g} role="tablist" aria-label={g} className="grp">
+          <span className="lab">{g}</span>
+          <div className="vs">
             {vs.map(v => (
-              <button key={v} type="button" role="tab" aria-selected={current === v} className="ss-tile" onClick={() => setView(v)}>
-                <svg width="42" height="24" viewBox="0 0 42 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-                  {GLYPH[v]}
-                </svg>
+              <button key={v} type="button" role="tab" aria-selected={current === v} className="ss-tab" onClick={() => setView(v)}>
                 {LABEL[v]}
               </button>
             ))}
           </div>
         </div>
       ))}
-      <span className="ml-auto self-end">
-        <DownloadAllButton sessionId={sessionId} />
-      </span>
     </div>
   )
 
   return (
+    <SessionContext.Provider value={sessionId}>
     <div className="bg-paper rounded-lg border border-paper-rule p-6 [container-type:inline-size] [container-name:results]">
       {chooser}
 
@@ -147,5 +134,6 @@ export default function ResultsTab({
       {o && hasDist && current === 'pol' && <PoliciesView sessionId={sessionId} o={o} ch={ch} setCh={setCh} />}
       {o && hasDist && current === 'ineq' && <InequalityView sessionId={sessionId} o={o} ch={ch} setCh={setCh} />}
     </div>
+    </SessionContext.Provider>
   )
 }

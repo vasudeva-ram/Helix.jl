@@ -1,6 +1,6 @@
 ---
 title: Agent blocks
-standfirst: This page describes how to write a heterogeneous agent, with its states, policies, constraints, definitions and aggregates. It also describes how Helix builds the solver and the distribution of the agent from them.
+standfirst: This page describes how to write a heterogeneous agent, with its states, policies, constraints, definitions, and aggregates. It also describes how Helix builds the solver and the distribution of the agent from them.
 ---
 
 ## Representative and heterogeneous agents {#representative-or-heterogeneous}
@@ -91,7 +91,7 @@ The name of the state stands for the values of the grid in the equations.
 A grid has to cover the part of the state space that the agents occupy.
 A grid that is too coarse near a borrowing constraint gives an inaccurate mass of constrained agents.
 A `grid_max` that is too small truncates the top of the wealth distribution.
-To check a grid, make it finer and larger, and confirm that the results do not change.
+A grid is checked by making it finer and larger, and confirming that the results do not change.
 
 An exogenous state may carry several vectors on one dimension.
 Each vector is written under `grid:` with its name:
@@ -121,11 +121,12 @@ It is written in the file, or returned by a function of the function file:
 
 ```yaml
       - description: "Household type"
-        state: "is_R"
+        state: "is_S"
         type: "exogenous"
         grid: "[1.0, 0.0]"
         transition: "[1.0 0.0; 0.0 1.0]"
-        equilibrium_distribution: [0.7, 0.3]
+        labels: ["S", "H"]
+        equilibrium_distribution: "[1 - sH, sH]"
 ```
 
 An entry of a matrix that is written in the file is a number, or an expression in parameters and variables of the model.
@@ -164,10 +165,9 @@ end
 When the matrix is the identity matrix, the named tuple also gives `equilibrium_distribution`, a vector of shares.
 Several named vectors are returned as a named tuple under `grid`, as in `grid = (ηj = [0.6, 1.4, 1.0], ret = [0.0, 0.0, 1.0])`.
 
-### How a vector, a matrix and a function call are written {#writing-values}
+### How a vector, a matrix, and a function call are written {#writing-values}
 
-The same rules hold in `grid:`, `transition:` and `process:`, in the [`entry` section](#entry), and in the `path:` of an exogenous variable.
-`equilibrium_distribution:` is the exception: it takes a YAML list of numbers or a function call only.
+The same rules hold in `grid:`, `transition:`, `process:`, and `equilibrium_distribution:`, in the [`entry` section](#entry), and in the `path:` of an exogenous variable.
 
 - **A vector** is written as Julia writes it, with commas between its entries: `"[0.0, 0.5, 1.0]"`. A vector may also be a YAML list. An entry is a number or an expression in parameters.
 - **A matrix** is written as Julia writes it. Rows are separated by `;`, and the entries of a row are separated by spaces: `"[1-f f; s 1-s]"`. A matrix may also be a YAML list of rows. Julia reads `1-s` and `1 - s` as one entry, and `1 -s` as two entries.
@@ -176,7 +176,7 @@ The same rules hold in `grid:`, `transition:` and `process:`, in the [`entry` se
 - **An argument** is a number, or an expression in parameters that have a value in the model file. A parameter that the steady state calibrates cannot be used, because Helix calls the function once, when it reads the model file.
 
 Helix checks what a function returns in the same way as a value written in the file.
-[Your own functions](/reference/user-functions) describes the function file.
+[Custom functions](/reference/user-functions) describes the function file.
 
 ### `envelope_var` and `envelope_condition`
 
@@ -191,14 +191,15 @@ For this reason, it is written together with its state:
 
 The condition must read `<envelope_var> = <expression>` ([HX-PARSE-WELLPOSED](/reference/errors#HX-PARSE-WELLPOSED)).
 In the first-order conditions, `Va(+1)` stands for the *expected* marginal value in the next period.
-Helix takes the expectation over the exogenous states for you.
+Helix takes the expectation over the exogenous states.
 
 ### `equilibrium_distribution`, `labels`
 
 Whether `equilibrium_distribution` is needed depends on the kind of transition matrix, as described in [Kinds of transition](#kinds-of-transition).
 `labels` gives a name to each state of a gridless agent, and is read for such an agent only ([Gridless agents](#gridless-agents)).
 `equilibrium_distribution` is a probability vector.
-It is written as a YAML list of numbers, or as a call to a function of the function file that returns the vector ([How a vector, a matrix and a function call are written](#writing-values)).
+It is written as a vector, such as `[0.7, 0.3]` or `"[1 - sH, sH]"`, or as a call to a function of the function file that returns the vector ([How a vector, a matrix, and a function call are written](#writing-values)).
+An entry is a number, or an expression in parameters that have a value in the model file. A parameter that the steady state calibrates cannot be used, because Helix fixes the shares when it reads the model file ([HX-PARSE-PROBVEC](/reference/errors#HX-PARSE-PROBVEC)).
 It is given only when the transition matrix is the identity matrix; for any other matrix, Helix computes the distribution, and a given one stops the build ([HX-PARSE-REGIME-CONFLICT](/reference/errors#HX-PARSE-REGIME-CONFLICT)).
 Where new agents enter is not a field of a state.
 It is written once for the agent, in the [`entry` section](#entry).
@@ -208,23 +209,23 @@ It is written once for the agent, in the [`entry` section](#entry).
 Helix reads the kind of an exogenous state from its transition matrix.
 The kind is not declared in the file.
 
-| Kind | The matrix | Example | What you supply |
+| Kind | The matrix | Example | What the model file adds |
 |---|---|---|---|
 | Ergodic | rows sum to one, not the identity | productivity | nothing more |
 | Frozen | the identity | a permanent type | `equilibrium_distribution` |
 | Leaky | some rows sum to less than one | age, with death | the shares of new agents, in the [`entry` section](#entry) |
 | Dynamic | contains model variables | employment | nothing more |
 
-**Ergodic.** The long-run distribution follows from the matrix, and Helix computes it.
+Under an **ergodic** matrix, the long-run distribution follows from the matrix, and Helix computes it.
 The matrix must be a valid Markov matrix.
 Its entries must be non-negative, its rows must sum to one, and it must be irreducible and aperiodic ([HX-PARSE-MARKOV-REDUCIBLE](/reference/errors#HX-PARSE-MARKOV-REDUCIBLE), [HX-PARSE-MARKOV-PERIODIC](/reference/errors#HX-PARSE-MARKOV-PERIODIC)).
 If an `equilibrium_distribution` is given for an ergodic state, the build stops, because the field would have no effect ([HX-PARSE-REGIME-CONFLICT](/reference/errors#HX-PARSE-REGIME-CONFLICT)).
 
-**Frozen.** Under the identity matrix, any split of the population across the states stays as it is.
+A **frozen** matrix is the identity matrix, under which any split of the population across the states stays as it is.
 The matrix therefore does not determine the split.
 The split is given in `equilibrium_distribution`, for example `[0.5, 0.5]`.
 
-**Leaky.** A row that sums to less than one loses mass.
+A **leaky** matrix has a row that sums to less than one, and that row loses mass.
 In an age dimension, the lost mass represents the oldest agents, who die.
 For expectations, Helix uses the matrix as it is written.
 The continuation value of an agent who dies is therefore zero.
@@ -232,7 +233,7 @@ For the distribution, new agents enter every period.
 Where they enter is written in the [`entry` section](#entry) of the agent, which must name every leaky state.
 The [OLG HANK tutorial](/tutorials/olg) has a worked example of a leaky dimension.
 
-**Dynamic.** A matrix that contains model variables is rebuilt in every period from the values of that period.
+A **dynamic** matrix contains model variables, and it is rebuilt in every period from the values of that period.
 Its derivative with respect to those variables is included in the Jacobian.
 The [labor-search tutorial](/tutorials/labor-search) has an example.
 
@@ -302,7 +303,7 @@ In this version of Helix, the `entry:` section is for agents with a leaky state.
 
 In the workspace form, this section is the Entry section of the agent, under the table of its states.
 The Entry section shows the leaky states first, because each of them must be named.
-The other states, `mass`, `growth` and the function for the joint array are under **Additional specifications**.
+The other states, `mass`, `growth`, and the function for the joint array are under **Additional specifications**.
 
 ## `policies`
 
@@ -358,7 +359,7 @@ An **inequality** constraint may bind at some points of the grid and not at othe
 Helix considers every combination of binding and slack constraints.
 With $M$ inequality constraints, there are $2^M$ such combinations, called branches.
 Each point of the grid is solved on the branch whose complementary-slackness conditions hold at that point.
-You do not write the Karush-Kuhn-Tucker conditions yourself.
+The model file gives only the constraint, and Helix derives the Karush-Kuhn-Tucker conditions from it.
 An inequality must be written as a lower bound on the policy of an endogenous state, `a >= bound`.
 The name of the policy stands alone on the left, and the bound is a number or a parameter.
 The sign may be written `>=` or `≥`.
@@ -386,7 +387,7 @@ The expression must read `<defined_var> = …` ([HX-PARSE-SCHEMA-KEY](/reference
 A definition is a household-level quantity, so it is not an aggregate variable.
 Aggregate equations cannot use it.
 A quantity that is the same for every household, such as the interest rate, is defined by a representative agent instead.
-To make an aggregate from a definition, add it up with $\Sigma(\cdot)$.
+An aggregate is made from a definition by adding the definition up with $\Sigma(\cdot)$.
 
 ## `aggregates`
 
@@ -403,7 +404,7 @@ To make an aggregate from a definition, add it up with $\Sigma(\cdot)$.
 ```
 
 The expression must read `<aggregate_var> = Σ(<expression>)`, with a single $\Sigma$ as the whole right-hand side ([HX-PARSE-AGG-MALFORMED](/reference/errors#HX-PARSE-AGG-MALFORMED)).
-Inside $\Sigma$, the expression may use policies, definitions, exogenous states and the vectors named under their `grid:`, parameters, the current values of aggregate variables, and the lagged endogenous state, `a(-1)`.
+Inside $\Sigma$, the expression may use policies, definitions, exogenous states, and the vectors named under their `grid:`, parameters, the current values of aggregate variables, and the lagged endogenous state, `a(-1)`.
 Other time shifts are not allowed ([HX-BUILD-HET-AUX-SHIFT](/reference/errors#HX-BUILD-HET-AUX-SHIFT)).
 An indicator vector is 1 for the households in a group and 0 for all other households.
 With an indicator vector, $\Sigma$ gives the total for that group.
@@ -422,13 +423,13 @@ Every exogenous state of a gridless agent has the identity matrix as its transit
 Within each exogenous state, all agents are the same.
 The distribution is therefore concentrated at one point in each state, and no grid is needed.
 The TANK model is the standard example.
-It has two types of household, savers and spenders, in fixed proportions.
+It has two types of household, savers and hand-to-mouth households, in fixed proportions.
 
 Helix writes a gridless agent into the aggregate system, with one copy of each equation for each state.
 The copies are named after the state labels.
-For example, with `labels: ["R", "K"]`, the consumption policy `c` becomes `c__R` and `c__K`.
-Without `labels:`, the types are labelled `s1`, `s2`, and so on.
-The Results tab of the workspace shows the copies with the type label as a subscript, as $c_R$ and $c_K$.
+For example, with `labels: ["S", "H"]`, the consumption policy `c` becomes `c__S` and `c__H`.
+Without `labels:`, the types are labeled `s1`, `s2`, and so on.
+The Results tab of the workspace shows the copies with the type label as a subscript, as $c_S$ and $c_H$.
 The population weights come from `equilibrium_distribution`.
 $\Sigma$ becomes the weighted sum over the states.
 

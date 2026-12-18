@@ -167,7 +167,7 @@ function LoadPanel({ which, spec, capabilities, sessionId, onChange }: {
           {error
             ? error
             : !fileAllowed
-            ? 'A saved file is read by the computer that solves the model, so it cannot be used on our servers. To load one, run Helix on your own computer.'
+            ? 'A saved file is read by the computer that solves the model, so it cannot be used on Helix servers. To load one, run Helix on your own computer.'
             : 'Every variable and every calibrated parameter is taken from the saved steady state, and the point is checked against every equation of the model. If the check fails, the solve stops.'}
         </p>
       )}
@@ -198,10 +198,10 @@ function GuessPicker({ names, onPick, onOther }: {
     <span ref={wrap} className="ft-add">
       <button type="button" className="link-ox" aria-haspopup="menu" aria-expanded={open}
         onClick={() => names.length ? setOpen(o => !o) : onOther()}>
-        + Add guess
+        + Add a guess
       </button>
       {open && (
-        <div ref={menu} role="menu" className="ws-menu ws-picker right-0 top-[calc(100%+6px)] w-[300px]">
+        <div ref={menu} role="menu" className="ws-menu ws-picker left-0 top-[calc(100%+6px)] w-[300px]">
           <p className="font-ui text-[12.5px] leading-[1.45] text-ink-muted px-[10px] pt-[6px] pb-[4px]">
             Variables and STEADY() parameters that are not fixed and have no guess yet
           </p>

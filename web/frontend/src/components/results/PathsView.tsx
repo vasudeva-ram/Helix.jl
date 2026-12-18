@@ -3,9 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ResultVariable } from '../../types/model'
-import { AboutPlotsLink, Segmented, VIEW_GRID, VIEW_PANEL, downloadText, downloadSvgAsPng, niceTicks } from './ui'
+import { VIEW_GRID, VIEW_PANEL, downloadText, downloadSvgAsPng, niceTicks } from './ui'
 import { fmtCallout } from './hover'
-import { Chart, VarName, fmtStep, plain, typeCopy, typeCopyDescription, type SSOptions, type TypeCopy } from './ss'
+import { Chart, Downloads, SERIES, Seg, VarName, fmtStep, plain, snap, typeCopy, typeCopyDescription, type SSOptions, type TypeCopy } from './ss'
 
 // Results · paths (canvas 14a — 13d's small multiples under the Results tab).
 // Layout (Vasudeva, 2026-11-06): the panels at the left, two per row (one
@@ -21,7 +21,7 @@ type Mode = 'dev' | 'level'
 
 interface Series {
   name: string
-  /** A copy of a variable, one per type of an agent without a grid (c__R). */
+  /** A copy of a variable, one per type of an agent without a grid (c__S). */
   copy: TypeCopy | null
   description: string
   values: number[]      // what is plotted, already in the chosen mode
@@ -37,11 +37,11 @@ const isRate = (name: string, baseline: number, onePlus: string[], zeroTol: numb
   Math.abs(baseline) < Math.max(1e-12, zeroTol) || onePlus.includes(name)
 
 // The options panel: a heading per group, and the period boxes.
-const RAIL_HEAD = 'font-plexmono text-[12px] uppercase tracking-[0.08em] text-oxblood mb-2'
+const RAIL_HEAD = 'font-ui text-[13.5px] font-medium text-ink-label mb-2'
 const NUM = 'w-16 rounded-sm border border-paper-rule bg-paper px-1.5 py-0.5 font-plexmono text-[13px] text-center'
 
 /** What the reader sees for a variable: a copy of a variable of an agent
-    without a grid (TANK's c__R) is drawn as its base name with the type label
+    without a grid (TANK's c__S) is drawn as its base name with the type label
     as a subscript, and described as the variable, then its type. */
 function shownAs(v: ResultVariable, o: SSOptions | null): { copy: TypeCopy | null; description: string } {
   const d = o?.descriptions[v.name] ?? v.description
@@ -106,11 +106,13 @@ const unitLine = (s: Series) =>
 // A panel: the shared chart (ss.tsx), drawn at the width it is shown at so
 // that its text is 12 px on screen (S4).
 function Panel({
-  s, mode, from, register, onRemove,
+  s, mode, from, small, register, onRemove,
 }: {
   s: Series
   mode: Mode
   from: number
+  /** Three panels a row: a lower chart. */
+  small: boolean
   register: (name: string, el: SVGSVGElement | null) => void
   onRemove: () => void
 }) {
@@ -121,24 +123,32 @@ function Panel({
   }, [s.name, register])
   useEffect(() => () => register(s.name, null), [s.name, register])
 
+  // What the panel draws: every value below NEAR_ZERO as 0, so that what is
+  // left of the solver's tolerance is not scaled up into a line that moves.
+  // The CSV keeps the values as they are.
+  const shown = useMemo(() => s.values.map(snap), [s.values])
   const { lo, hi, base } = useMemo(() => {
-    const base = mode === 'dev' ? 0 : s.baseline
-    let lo = Math.min(base, ...s.values)
-    let hi = Math.max(base, ...s.values)
+    const base = mode === 'dev' ? 0 : snap(s.baseline)
+    let lo = Math.min(base, ...shown)
+    let hi = Math.max(base, ...shown)
     if (!(hi - lo > 1e-12 * Math.max(1, Math.abs(hi)))) {
       lo -= Math.max(1e-6, Math.abs(lo) * 0.01)
       hi += Math.max(1e-6, Math.abs(hi) * 0.01)
     }
     const margin = (hi - lo) * 0.08
     return { lo: lo - margin, hi: hi + margin, base }
-  }, [s.values, s.baseline, mode])
+  }, [shown, s.baseline, mode])
 
   const fmtHover = (v: number) =>
     mode === 'dev'
       ? `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(Math.abs(v) >= 10 ? 1 : 2)}${s.unit === 'pp' ? ' pp' : '%'}`
       : fmtCallout(v)
   const last = from + Math.max(s.values.length - 1, 1)
-  const xticks = niceTicks(from, last, 5).map(t => Math.round(t)).filter((t, i, arr) => t >= from && t <= last && arr.indexOf(t) === i)
+  // The first period shown always has a tick with its number, so that the
+  // response on impact stands on a labelled line (workspace review 3.3). A
+  // round tick too near it is left out.
+  const round = niceTicks(from, last, small ? 4 : 5).map(t => Math.round(t)).filter((t, i, arr) => t > from && t <= last && arr.indexOf(t) === i)
+  const xticks = [from, ...round.filter(t => t - from >= (last - from) * 0.09)]
 
   const downloadCsv = () => {
     const header = `period,${s.name}${s.unit === 'pp' ? ' (percentage points from the steady state)' : s.unit ? ' (% deviation from the steady state)' : ''}`
@@ -151,22 +161,22 @@ function Panel({
   }
 
   return (
-    <div className="group relative rounded border border-paper-rule bg-paper px-4 pt-3 pb-2 min-w-0">
+    <div className={`group relative rounded border border-paper-rule bg-paper ${small ? 'px-3' : 'px-4'} pt-3 pb-2 min-w-0`}>
       <div className="mb-1">
-        <div className="font-user text-[16px] text-ink truncate pr-[90px]"
+        <div className={`font-user text-[16px] text-ink truncate ${small ? '' : 'pr-[90px]'}`}
              title={s.description ? plain(s.description) : undefined}>
           <VarName name={s.name} copy={s.copy} />
           {s.description && <span className="text-ink-muted"> — {plain(s.description)}</span>}
         </div>
         <div className="font-plexmono text-[12px] text-ink-label mt-[2px]">{unitLine(s)}</div>
       </div>
-      <Chart H={210} padL={mode === 'level' ? 64 : 52} xlim={[from, last]} ylim={[lo, hi]} xticks={xticks}
+      <Chart H={small ? 176 : 210} padL={mode === 'level' ? 64 : 52} xlim={[from, last]} ylim={[lo, hi]} xticks={xticks}
         xlabel="periods" yfmt={(t, step) => fmtStep(t, step)} onSvg={onSvg}
         refs={[{ a: [from, base], b: [last, base] }]}
-        series={[{ pts: s.values.map((v, i) => [from + i, v] as [number, number]), col: '#8c2f28', w: 1.8 }]}
+        series={[{ pts: shown.map((v, i) => [from + i, v] as [number, number]), col: SERIES[0], w: 1.6 }]}
         hover={x => {
           const i = Math.max(0, Math.min(s.values.length - 1, Math.round(x) - from))
-          return { x: from + i, body: <>t = {from + i} · {fmtHover(s.values[i])}</> }
+          return { x: from + i, body: <>t = {from + i} · {fmtHover(shown[i])}</> }
         }} />
       <div className="absolute top-2 right-3 hidden group-hover:flex gap-2 bg-paper/90 rounded px-1">
         <button onClick={downloadPng} className="font-plexmono text-[11.5px] text-oxblood hover:underline">
@@ -304,15 +314,16 @@ export default function PathsView({
   // readable titles (a tutorial's pane, a small window). No chooser
   // (Vasudeva, 2026-11-06).
   const panelsRef = useRef<HTMLElement>(null)
-  const [narrow, setNarrow] = useState(false)
+  // Three a row when the column is wide enough (workspace review 3.3).
+  const [colW, setColW] = useState(900)
   useEffect(() => {
     const el = panelsRef.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 680))
+    const ro = new ResizeObserver(([e]) => setColW(e.contentRect.width))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const perRow = narrow ? 1 : 2
+  const perRow = colW < 680 ? 1 : colW < 790 ? 2 : 3
 
   const clampFrom = (v: number) => Math.max(1, Math.min(v, to))
   const clampTo = (v: number) => Math.max(from, Math.min(v, T))
@@ -346,7 +357,7 @@ export default function PathsView({
     [variables, selected, sequences, ssValues, from, to, mode, options],
   )
 
-  const gridCols = perRow === 1 ? 'grid-cols-1' : 'paths-two'
+  const gridCols = perRow === 1 ? 'grid-cols-1' : perRow === 2 ? 'paths-two' : 'paths-two paths-three'
 
   // "Download all as PNG" (13d): every plotted panel composited into one
   // raster, laid out as on screen (perRow columns), each with its name drawn
@@ -422,7 +433,7 @@ export default function PathsView({
               {(method ?? 'perfect_foresight').replace(/_/g, ' ')} · {T} periods
               {shocks.length > 0 && (
                 <> · shock to {shocks.map((v, i) => (
-                  <span key={v.name}>{i ? ', ' : ''}{v.name} <span className="font-user text-[13.5px] text-ink-muted">({plain(options?.descriptions[v.name] ?? v.description)})</span></span>
+                  <span key={v.name}>{i ? ', ' : ''}<span className="font-user text-[13.5px]"><VarName name={v.name} /></span> <span className="font-user text-[13.5px] text-ink-muted">({plain(options?.descriptions[v.name] ?? v.description)})</span></span>
                 ))}</>
               )}
             </div>
@@ -435,15 +446,14 @@ export default function PathsView({
         ) : (
           <div className={`grid grid-cols-1 ${gridCols} gap-4`}>
             {plotted.map(s => (
-              <Panel key={s.name} s={s} mode={mode} from={from} register={register} onRemove={() => toggle(s.name)} />
+              <Panel key={s.name} s={s} mode={mode} from={from} small={perRow === 3} register={register} onRemove={() => toggle(s.name)} />
             ))}
           </div>
         )}
       </section>
 
       {/* Options */}
-      <aside className={`space-y-6 ${VIEW_PANEL}`}>
-        <AboutPlotsLink />
+      <aside className={`space-y-5 ${VIEW_PANEL}`}>
 
         <div>
           <div className={RAIL_HEAD}>Variables</div>
@@ -469,30 +479,22 @@ export default function PathsView({
             <span className="text-paper-mute">–</span>
             <input type="number" value={to} min={from} max={T}
               onChange={e => setTo(clampTo(Number(e.target.value)))} className={NUM} />
-            <span className="font-plexmono text-[12.5px] text-paper-mute">of {T}</span>
+            <span className="font-plexmono text-[12.5px] text-ink-muted">of {T}</span>
           </div>
         </div>
 
         <div>
           <div className={RAIL_HEAD}>Show as</div>
-          <Segmented<Mode>
+          <Seg<Mode> value={mode} onChange={setMode}
             options={[
-              { value: 'dev', label: 'deviation' },
-              { value: 'level', label: 'level' },
-            ]}
-            value={mode}
-            onChange={setMode}
-          />
+              { value: 'dev', label: 'Deviation' },
+              { value: 'level', label: 'Level' },
+            ]} />
         </div>
 
-        <button
-          onClick={downloadAllPng}
-          disabled={plotted.length === 0}
-          className="font-plexmono text-[12.5px] text-oxblood hover:underline disabled:text-paper-mute disabled:no-underline"
-          title="One image of every plotted panel, laid out as on screen"
-        >
-          Download all as PNG
-        </button>
+        <Downloads items={[
+          { label: 'Every panel, as one PNG', onClick: downloadAllPng, disabled: plotted.length === 0 },
+        ]} />
       </aside>
     </div>
   )

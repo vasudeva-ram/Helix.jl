@@ -211,7 +211,7 @@ Damped least-squares (Levenberg–Marquardt) step operator. The minimizer of
 `‖J̄y − F‖² + λ‖y‖²` responds to each singular mode with `σ/(σ²+λ)` instead of
 `1/σ`: healthy modes (σ ≫ √λ) are solved essentially exactly, while machine-
 zero modes (σ ≪ √λ) map to ~0 instead of ~∞ — no 1/σ_min junk is ever
-CREATED, so nothing has to be cancelled in Float64 afterwards. Computed
+CREATED, so nothing has to be canceled in Float64 afterwards. Computed
 stably as ordinary least squares on the AUGMENTED stack `[J̄; √λI]·y ≈ [F; 0]`
 (never forms J̄ᵀJ̄, whose conditioning is the SQUARE of J̄'s): the √λ·I block
 guarantees every direction at least √λ of grip, so the sparse QR has no tiny
@@ -332,7 +332,7 @@ Finds `x` such that `f(x) = 0`, where `f` is the full model pipeline
   `:reset`. `:keep` reinstates the state find_ss recorded at the steady state
   (or the entry state when none was recorded) before the first evaluation and
   after every throw / NaN trial; `:reset` goes cold (pre-2026-08-28
-  behaviour; escape hatch `HELIX_TR_WARMSTART=reset`). See
+  behavior; escape hatch `HELIX_TR_WARMSTART=reset`). See
   [`_restore_ss_warmstart!`](@ref) for why cold is wrong on two-asset.
 - `λ_tikhonov::Union{Float64,Symbol}`: structural-null handling, default `:auto`.
   `:auto` scans J̄ for all-zero columns (a purely forward-looking variable whose

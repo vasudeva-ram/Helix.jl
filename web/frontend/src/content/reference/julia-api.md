@@ -1,14 +1,13 @@
 ---
 title: Julia API
-standfirst: The functions of the Helix package, for building, solving, saving and plotting a model from Julia.
+standfirst: This page lists the functions of the Helix package, for building, solving, saving, and plotting a model from Julia.
 ---
 
 The functions on this page are the interface of the package.
 Helix also exports other names.
 Those names are internal and may change without notice.
-To see the full documentation of a function in the Julia REPL, type `?` and then its name.
-For example, `?solve_model`.
-To install Helix, see [Ways to run Helix](/ways-to-run#install).
+In the Julia REPL, `?` followed by the name of a function shows its full documentation, as in `?solve_model`.
+The page [Ways to run Helix](/ways-to-run#install) describes how to install Helix.
 
 ## Building and solving
 
@@ -126,7 +125,7 @@ solve_transition(model, solved::SolvedModel; kwargs...) -> SolvedModel
 
 The second form reuses the steady states and the Jacobian of an earlier solve, so that only the transition runs again.
 If `solved` is a perturbation solve, Newton's method starts from its path.
-To give more iterations to a solve that did not converge:
+A solve that did not converge can be given more iterations:
 
 ```julia
 solved = solve_transition(model, solved; max_iter = 200);
@@ -267,11 +266,11 @@ Compiles the code that every solve shares, using a small built-in model.
 The first solve of a session is then faster.
 In an interactive session (the REPL, VS Code, Jupyter) with more than one thread, Helix starts `prewarm` in the background as soon as the package is loaded.
 It prints a notice when it does so.
-To turn this off, set the environment variable `HELIX_PREWARM=0`.
+The environment variable `HELIX_PREWARM=0` turns this off.
 With one thread, Helix does not start it, because the compilation would block the REPL.
 A script does not start it either.
 In a script, the first solve follows at once, and the two would compete for the processor.
-Call `prewarm()` in a script only where the session waits before its first solve.
+In a script, `prewarm()` helps only where the session waits before its first solve.
 
 ```julia
 prewarm()

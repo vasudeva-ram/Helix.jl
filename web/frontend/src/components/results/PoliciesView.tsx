@@ -7,12 +7,13 @@
 // ss_policies's.
 
 import { useRef, useState } from 'react'
-import { AboutPlotsLink, CallLine, VIEW_GRID, VIEW_PANEL, downloadText } from './ui'
+import { CallLine, VIEW_GRID, VIEW_PANEL, downloadText } from './ui'
 import {
-  AcrossControl, BandKey, Chart, Failure, FigHead, GroupKey, KeyItem, KeyLine, Legend, MANY, Missing, RailHead,
+  AcrossControl, BandKey, Chart, Downloads, Failure, FigHead, GroupKey, KeyItem, KeyLine, Legend, MANY, Missing, RailHead,
   RangeControl, SERIES, SplitControl, Waiting, WhichControl, apiUrl, downloadPngOf, downloadSvgOf, fmtTick,
   lowerFirst, nearest, nearestGroup, plain, ramp, ssArg, styleOf, toCsv, useJson, useWidth, whichList,
   whichWords, type SSChoices, type SSName, type SSOptions, type Series,
+  snap,
 } from './ss'
 
 interface PolResult {
@@ -24,7 +25,7 @@ interface PolResult {
   gridless: boolean
 }
 
-const show6 = (v: number | null | undefined) => (v == null || !isFinite(v) ? '—' : String(Number(v.toPrecision(6))).replace('-', '−'))
+const show6 = (v: number | null | undefined) => (v == null || !isFinite(v) ? '—' : String(Number(snap(v).toPrecision(6))).replace('-', '−'))
 
 export default function PoliciesView({
   sessionId, o, ch, setCh,
@@ -80,6 +81,8 @@ export default function PoliciesView({
     const span = xs[xs.length - 1] - xs[0]
     const xlim: [number, number] = gridless ? [xs[0] - (span || 1) * 0.12, xs[xs.length - 1] + (span || 1) * 0.12] : [xs[0], xs[iEnd]]
     const two = colW >= 680 && names.length > 1
+    // Direct labels: a split with few groups (a colour bar is the key of many).
+    const direct = !!sp && labels.length > 0 && labels.length <= MANY
 
     const panel = (y: string) => {
       const lines = res.flatMap(r =>
@@ -103,17 +106,37 @@ export default function PoliciesView({
         ? [{ a: [Math.max(xs[0], ylim[0]), Math.max(xs[0], ylim[0])] as [number, number], b: [Math.min(xs[iEnd], ylim[1]), Math.min(xs[iEnd], ylim[1])] as [number, number] }]
         : []
       const onSvg = (el: SVGSVGElement | null) => { if (el) svgs.current.set(y, el); else svgs.current.delete(y) }
+      // The name of each group at the right end of its curve, in place of a
+      // key above the panels (workspace review 3.4). Names that would overlap
+      // are moved apart; with many groups the key is a colour bar instead.
+      const ends = direct ? lines.filter(l => l.w === W[0]).map(l => {
+        let i = iEnd
+        while (i > 0 && (l.c[i] == null || !isFinite(l.c[i] as number))) i--
+        return { l, v: l.c[i] as number | null }
+      }).filter((e): e is { l: typeof lines[number]; v: number } => e.v != null && isFinite(e.v)) : []
+      const labW = direct ? Math.max(...labels.map(t => t.length)) * 7.3 + 12 : 14
       return (
         <div key={y} className="rounded border border-paper-rule bg-paper px-4 pt-3 pb-2 min-w-0">
           <div className="font-user text-[16px] text-ink truncate">
             {y}<span className="text-ink-muted"> — {plain(o.descriptions[y] ?? '')}</span>
           </div>
           <Chart H={230} padL={56} xlim={xlim} ylim={ylim} xlabel={`${d} — ${lowerFirst(dimDesc(d))}`} series={series}
-            refs={refs} highlight={many} onSvg={onSvg} xticks={gridless ? xs : undefined}
-            marks={(px, py) => refs.length ? (() => {
-              const q = Math.min(xs[iEnd], ylim[1]) * 0.7
-              return <text x={px(q) + 8} y={py(q) + 18} fontSize={13} fontFamily="Spectral, Georgia, serif" fontStyle="italic" fill="#8f8879">45° line</text>
-            })() : null}
+            refs={refs} highlight={many} onSvg={onSvg} xticks={gridless ? xs : undefined} padR={labW}
+            marks={(px, py) => (<>
+              {refs.length ? (() => {
+                const q = Math.min(xs[iEnd], ylim[1]) * 0.7
+                return <text x={px(q) + 8} y={py(q) + 18} fontSize={13} fontFamily="Spectral, Georgia, serif" fontStyle="italic" fill="#6b6459">45° line</text>
+              })() : null}
+              {(() => {
+                const at = ends.map(e => ({ e, y: py(e.v) })).sort((a, b) => a.y - b.y)
+                for (let k = 1; k < at.length; k++) if (at[k].y - at[k - 1].y < 13) at[k].y = at[k - 1].y + 13
+                const over = at.length ? at[at.length - 1].y - py(ylim[0]) : 0
+                if (over > 0) { at[at.length - 1].y -= over; for (let k = at.length - 2; k >= 0; k--) if (at[k + 1].y - at[k].y < 13) at[k].y = at[k + 1].y - 13 }
+                return at.map(a => (
+                  <text key={a.e.l.j} x={px(xlim[1]) + 6} y={a.y + 4} fontSize={12} fontFamily="Public Sans, system-ui, sans-serif" fill={a.e.l.col}>{a.e.l.label}</text>
+                ))
+              })()}
+            </>)}
             hover={(x, yy) => {
               const i = nearest(xs.slice(0, iEnd + 1), x)
               const g = many ? nearestGroup(lines.filter(l => l.w === W[0]).map(l => [l.j, l.c[i]]), yy) : undefined
@@ -133,7 +156,7 @@ export default function PoliciesView({
       )
     }
     const items: React.ReactNode[] = []
-    if (sp) {
+    if (sp && !direct) {
       const sv = res[0].split_values ?? []
       items.push(
         <GroupKey key="g" split={sp} description={dimDesc(sp)} values={sv}
@@ -177,7 +200,6 @@ export default function PoliciesView({
         </>)}
       </section>
       <aside className={VIEW_PANEL}>
-        <AboutPlotsLink />
         <WhichControl o={o} value={ch.which} onChange={w => setCh({ which: w })} />
         <RailHead>Policies</RailHead>
         <div className="space-y-[5px]">
@@ -192,11 +214,11 @@ export default function PoliciesView({
         <AcrossControl o={o} value={d} onChange={v => setCh({ across: v })} />
         <SplitControl o={o} across={d} value={split} onChange={setSplit} />
         {!gridless && <RangeControl value={ch.range} onChange={v => setCh({ range: v })} />}
-        <div className="flex gap-[14px] mt-[22px] pt-[14px] border-t border-paper-rule">
-          <button type="button" onClick={() => downloadPngOf(figs(), 'ss_policies.png')} className="font-plexmono text-[12.5px] text-oxblood hover:underline">PNG</button>
-          <button type="button" onClick={() => downloadSvgOf(figs(), 'ss_policies.svg')} className="font-plexmono text-[12.5px] text-oxblood hover:underline">SVG</button>
-          <button type="button" onClick={() => downloadText('ss_policies.csv', toCsv(csv.header, csv.rows), 'text/csv')} className="font-plexmono text-[12.5px] text-oxblood hover:underline">CSV</button>
-        </div>
+        <Downloads items={[
+          { label: 'PNG', onClick: () => downloadPngOf(figs(), 'ss_policies.png') },
+          { label: 'SVG', onClick: () => downloadSvgOf(figs(), 'ss_policies.svg') },
+          { label: 'CSV', onClick: () => downloadText('ss_policies.csv', toCsv(csv.header, csv.rows), 'text/csv') },
+        ]} />
       </aside>
     </div>
   )

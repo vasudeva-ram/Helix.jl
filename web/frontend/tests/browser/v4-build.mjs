@@ -71,8 +71,8 @@ async function fillExpr(b, sel, text) {
 // ── Agents ────────────────────────────────────────────────────────────────────
 
 const KINDS = [
-  { list: 'policies',    add: '+ Policies',    table: 'Policies',    h: ['Policy', 'Determined by'],               sym: 'variable',      expr: 'foc' },
-  { list: 'constraints', add: '+ Constraints', table: 'Constraints', h: ['Multiplier', 'Constraint'],              sym: 'multiplier',    expr: 'expression' },
+  { list: 'policies',    add: '+ Policies',    table: 'Policies',    h: ['Policy', 'FOC/Policy equation'],               sym: 'variable',      expr: 'foc' },
+  { list: 'constraints', add: '+ Constraints', table: 'Constraints', h: ['Multiplier', 'Constraint'],              sym: 'multiplier',    expr: 'expression', exprFirst: true },
   { list: 'definitions', add: '+ Definitions', table: 'Definitions', h: ['Defines', 'Definition'],                 sym: 'defined_var',   expr: 'expression' },
   { list: 'aggregates',  add: '+ Aggregates',  table: 'Aggregates',  h: ['Aggregate', 'Sum over the distribution'], sym: 'aggregate_var', expr: 'expression' },
 ]
@@ -173,8 +173,9 @@ async function enterAgents(b, agents) {
       for (const [i, r] of a[k.list].entries()) {
         if (i === 0) await b.click('.ws-add-groups button', k.add)
         else await b.click(`[role=group][aria-label=${q(`${k.table} of ${of}`)}] .ft-add`)
-        await focusIs(b, k.h[0])
-        await b.insertText(r[k.sym])
+        // The constraints show the equation first: the new row opens on it.
+        if (k.exprFirst) { await focusIs(b, k.h[1]); await fill(b, `${OPEN} input[aria-label=${q(k.h[0])}]`, r[k.sym]) }
+        else { await focusIs(b, k.h[0]); await b.insertText(r[k.sym]) }
         await fillExpr(b, `${OPEN} input[aria-label=${q(k.h[1])}]`, r[k.expr])
         if (r.description) await fill(b, `${OPEN} input[aria-label="Description"]`, r.description)
         await b.key('Enter')
@@ -308,11 +309,17 @@ async function enterSolution(b, f) {
 
 async function build(b, base, f) {
   await b.goto(`${base}/workspace`)
-  await b.click('input[placeholder="my model"]')
+  await b.click('input[placeholder="My model"]')
   await b.insertText(f.model_name)
   await b.click('button', 'Start building')
   await b.waitFor(`document.querySelector('.ws-root .ws-seg')`, { what: 'the new model' })
   if (f.function_file) {
+    // The row opens from More (Vasudeva 2026-12-15: it is not shown until asked for).
+    if (!(await b.eval(`!!document.querySelector('input[type=file][accept=".jl"]')`))) {
+      await b.click('button', 'More')
+      await b.click('[role=menuitem]', 'Add function file')
+      await b.waitFor(`!!document.querySelector('input[type=file][accept=".jl"]')`, { what: 'the function file row' })
+    }
     await b.setFiles('input[type=file][accept=".jl"]', [fileNamed(f.function_file)])
     await b.waitFor(`document.getElementById('ws-ff-value')?.textContent === ${q(f.function_file)}`, { what: 'the function file' })
   }

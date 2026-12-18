@@ -1,6 +1,6 @@
 ---
 title: Aggregate variables and equations
-standfirst: This page describes how the aggregate part of a model is written. It also describes how equations, time shifts and exogenous paths are written, and which functions an equation may use.
+standfirst: This page describes how the aggregate part of a model is written. It also describes how equations, time shifts, and exogenous paths are written, and which functions an equation may use.
 ---
 
 ## Agents in markets
@@ -79,7 +79,7 @@ In Helix models, the goods market is the one that is left out, and every asset m
 
 When Helix reads the file, it checks the following:
 
-- **A name from inside the problem of a heterogeneous agent**, read by another agent or by a market, stops the build ([HX-PARSE-AGENT-SCOPE](/reference/errors#HX-PARSE-AGENT-SCOPE)). The names inside the problem are the states, policies, multipliers, envelope variables and definitions of the agent. The other agents and the markets read the aggregates of the agent.
+- **A name from inside the problem of a heterogeneous agent**, read by another agent or by a market, stops the build ([HX-PARSE-AGENT-SCOPE](/reference/errors#HX-PARSE-AGENT-SCOPE)). The names inside the problem are the states, policies, multipliers, envelope variables, and definitions of the agent. The other agents and the markets read the aggregates of the agent.
 - **A variable that is determined twice** stops the build ([HX-PARSE-DECLARED-TWICE](/reference/errors#HX-PARSE-DECLARED-TWICE)).
 - **A symbol that is used but not determined**, and that is not a parameter or an exogenous variable, produces an advisory ([HX-PARSE-UNDETERMINED](/reference/errors#HX-PARSE-UNDETERMINED)). The cause is usually a missing entry or a misspelling. If the model declares the name nowhere, the build then stops at that name ([HX-PARSE-EXPR-UNKNOWN](/reference/errors#HX-PARSE-EXPR-UNKNOWN)).
 - **An unknown key** in an entry stops the build ([HX-PARSE-SCHEMA-KEY](/reference/errors#HX-PARSE-SCHEMA-KEY)).
@@ -89,7 +89,7 @@ When Helix reads the file, it checks the following:
 
 ## Exogenous variables
 
-An exogenous variable is a path that you give, with a value for each period of the transition.
+An exogenous variable is a path given in the model file, with a value for each period of the transition.
 
 ```yaml
 exogenous_vars:
@@ -113,7 +113,7 @@ exogenous_vars:
 | The built-in function `ar1_path` | `path: "ar1_path(z_0 = 1.0, z_1 = 0.9, σ_e = 0.01)"` | A path made by Helix, from the arguments of the call. |
 | A function of the function file | `path: "reform_path(level = 0.21)"` | A path made by a function in the function file of the model. |
 
-`path:` takes a number, a vector or a function call, and a function is called with its parentheses ([HX-PARSE-EXOGPATH](/reference/errors#HX-PARSE-EXOGPATH)).
+`path:` takes a number, a vector, or a function call, and a function is called with its parentheses ([HX-PARSE-EXOGPATH](/reference/errors#HX-PARSE-EXOGPATH)).
 A vector has one number for each period of the path, which is $T-1$ numbers.
 It is written as the grid of a state is written, as a YAML list or as a vector in quotes.
 The page [Agent blocks](/reference/agent-blocks#writing-values) gives the rules for a function call and its arguments.
@@ -134,7 +134,7 @@ An argument is a number, or an expression in parameters that have a value in the
 
 **A function of the function file** is called with its arguments, and returns a function of the number of periods.
 That function returns the path as a vector, with one number for each period.
-The [Your own functions](/reference/user-functions#paths-of-exogenous-variables) page gives an example.
+The [Custom functions](/reference/user-functions#paths-of-exogenous-variables) page gives an example.
 
 Helix evaluates every path once while it reads the model file ([HX-PARSE-PATH-EVAL](/reference/errors#HX-PARSE-PATH-EVAL)).
 A path ends at the value of its variable in the ending steady state, which is the initial steady state when the file writes no `ending:`.
@@ -182,8 +182,8 @@ These are the functions an expression may use, in every equation and every stage
 `+`, `-`, `*`, `/`, `^`, `exp`, `log` (also `ln`), `log10`, `log2`, `sqrt`, `cbrt`, `abs`, `sign`
 
 Functions from the function file of the model can also be used.
-The [Your own functions](/reference/user-functions#aggregate-equations) page describes how.
-Any other function, such as `max`, `min` or `sin`, stops the build ([HX-PARSE-EXPR-FN](/reference/errors#HX-PARSE-EXPR-FN)).
+The [Custom functions](/reference/user-functions#aggregate-equations) page describes how.
+Any other function, such as `max`, `min`, or `sin`, stops the build ([HX-PARSE-EXPR-FN](/reference/errors#HX-PARSE-EXPR-FN)).
 
 Helix reads a model file as mathematics.
 It never runs the file as Julia code.
@@ -195,7 +195,7 @@ Other Julia syntax, such as indexing, text in quotes, or a name with a dot, stop
 Variables and parameters are referred to by name, and names are case-sensitive.
 Parameters are written by their name alone.
 `STEADY(…)` cannot be used inside an equation.
-To use a steady-state value, declare a parameter with the value `STEADY(Y)`, as described on [Parameters](/reference/parameters#steadyvar-steady-state-values-of-variables).
+A steady-state value enters an equation through a parameter with the value `STEADY(Y)`, as described on [Parameters](/reference/parameters#steadyvar-steady-state-values-of-variables).
 
 ### Where $\Sigma(\cdot)$ is allowed
 

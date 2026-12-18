@@ -45,7 +45,7 @@ import { SummaryText, ChecksRunContext } from '../build/kit'
 //     (Solve runs the checks first; its arrow runs them alone), and under the
 //     row a status line for the checks it ran (W3);
 //   - on Build, a toolbar: Form | YAML, Download YAML (both views), the Greek
-//     letters hint, and More (Reset form, Start over), each asking first (W2);
+//     letters hint, and More (Reset form), asking first (W2);
 //   - the sections, one open at a time: a dot (empty ring, filled when the
 //     section holds something, red only after the checks found a problem in
 //     it, W4), the name, and a one-line summary;
@@ -219,10 +219,10 @@ type CheckOutcome =
   | { kind: 'found'; finding: Finding; section: SectionKey | null }
   | { kind: 'own'; count: number; section: SectionKey; messages: string[] }
 
-/** "01:12" — the elapsed clock while a solve runs. */
+/** "1:12" — the elapsed clock while a solve runs (m:ss, as every clock time; look round 2026-12-13). */
 const fmtElapsed = (secs: number) => {
   const t = Math.max(0, Math.floor(secs))
-  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
 }
 
 const CARET = (
@@ -342,7 +342,7 @@ export default function Workspace({
   const [pickedAgent, setPickedAgent]     = useState<string | null>(null)
   const [activeTab, setActiveTab]         = useState<WorkspaceTab>('build')
   const [moreOpen, setMoreOpen]           = useState(false)
-  const [confirm, setConfirm]             = useState<'reset' | 'start' | null>(null)
+  const [confirm, setConfirm]             = useState<'reset' | 'start' | 'leave' | null>(null)
   const [ownSessionId] = useState(() => crypto.randomUUID())
   const sessionId = givenSessionId ?? ownSessionId
   const moreRef = useRef<HTMLDivElement>(null)
@@ -371,6 +371,10 @@ export default function Workspace({
   // refusal shows as soon as the model is loaded or edited, before Solve.
   const serverMode = useServerMode()
   const capabilities = useServerCapabilities()
+  // The function-file row: in the header when the server runs function files
+  // (Helix on the reader's own computer) or the model names one; on the
+  // Helix servers it is asked for from More (look round, 2026-12-13).
+  const [functionFileAsked, setFunctionFileAsked] = useState(false)
   const [refusal, setRefusal] = useState<AdmitRefusal | null>(null)
   useEffect(() => {
     let dead = false
@@ -681,9 +685,7 @@ export default function Workspace({
       onSolve={() => { handleSolve(origin) }}
       solveDisabled={refusal !== null || checking}
       solveTitle={refusal !== null ? refusal.title : ''}
-      onRunChecks={() => { runChecks(origin) }}
       checking={checking && checkOrigin === origin}
-      up={origin === 'foot'}
       label={origin === 'top' ? 'Solve' : 'Solve, at the foot of the form'}
     />
   )
@@ -723,6 +725,11 @@ export default function Workspace({
     </div>
   ) : null
 
+  const functionFilesAllowed = capabilities?.function_files ?? true
+  // The row is shown once a model has a function file, or once "Add function
+  // file" is chosen under More, on Helix servers and on an installed copy
+  // alike (Vasudeva 2026-12-15; before, an installed copy always showed it).
+  const showFunctionFile = !!formState.function_file || functionFileAsked
   const method = formState.solution.method === 'perturbation' ? 'Perturbation' : 'Perfect foresight'
   const where = serverMode === 'local' ? 'solved on your own computer' : 'solved on Helix servers'
 
@@ -730,19 +737,65 @@ export default function Workspace({
     <ChecksRunContext.Provider value={checksRun}>
     <div className="ws-root" ref={rootRef}>
     <div className={`ws-pad ${compact ? 'compact' : ''}`}>
-      {/* Header: the model's name, edited in place, and where it runs (W1). */}
-      <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[10px] pt-[2px] pb-[8px]">
-        <input className="ws-name" aria-label="Name of the model" placeholder="Untitled model"
-          value={formState.model_name} onChange={e => set('model_name', e.target.value)} />
-        <span className="inline-flex items-center gap-[7px] bg-paper-2 border border-paper-inner2 rounded-[3px] px-[9px] py-[3px] font-plexmono text-[12px] text-ink-muted">
-          <span className={`inline-block w-[6px] h-[6px] rounded-full ${serverMode === 'local' ? 'bg-status-complete' : 'bg-paper-mute'}`} />
-          {serverMode === 'local' ? 'Running on user hardware' : 'Running on Helix servers'}
-        </span>
+      {/* Header, row 1 (look round, 2026-12-13): the model's name, edited in
+          place, and where it runs; at the right More, Check model and Solve.
+          Row 2 is the tabs, with Download YAML and Form | YAML on Build. */}
+      {/* The way back to the first screen of the workspace, on every tab
+          (round 2, 6.3). It asks first when there are changes that were not
+          downloaded, and while a solve runs (leaving stops the solve). Not shown where there is no first screen to go back to
+          (the pane of a tutorial). */}
+      {onStartOver && (
+        <p className="ws-crumb">
+          <button type="button" onClick={() => { if (live) setConfirm('leave'); else if (currentYaml !== cleanYaml) setConfirm('start'); else onStartOver() }}>← Workspace</button>
+        </p>
+      )}
+      <div className="ws-top">
+        <div className="ws-top-l">
+          <input className="ws-name" aria-label="Name of the model" placeholder="Model Name"
+            value={formState.model_name} onChange={e => set('model_name', e.target.value)} />
+          <span className="ws-where">
+            <span className={`dot ${serverMode === 'local' ? 'local' : ''}`} />
+            {serverMode === 'local' ? 'Runs on your own computer' : 'Runs on Helix servers'}
+          </span>
+        </div>
+        <div className="ws-acts">
+          {activeTab === 'build' && !live && (
+            <>
+              <div ref={moreRef} className="relative">
+                <button type="button" className="btn-quiet" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)}>
+                  More
+                  <svg width="9" height="6" viewBox="0 0 9 6" aria-hidden="true"><path d="M0 0h9L4.5 6z" fill="currentColor" /></svg>
+                </button>
+                {moreOpen && (
+                  <div role="menu" className="ws-menu ws-menu-more top-[calc(100%+6px)]">
+                    <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setConfirm('reset') }}>
+                      Reset form<span className="sub">Go back to the model as it was opened</span>
+                    </button>
+                    {!showFunctionFile && (
+                      <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setFunctionFileAsked(true) }}>
+                        Add function file<span className="sub">Only with Helix on your own computer</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              <button type="button" className="btn-quiet" disabled={checking} onClick={() => { runChecks('top') }}
+                title="Runs the checks that Solve runs first. Nothing is solved.">
+                Check model
+              </button>
+            </>
+          )}
+          <div className="ws-solve-wrap">{solveControls('top')}</div>
+        </div>
       </div>
-      <FunctionFileField value={formState.function_file} sessionId={sessionId}
-        allowed={capabilities?.function_files ?? true}
-        onChange={name => set('function_file', name)}>
-      </FunctionFileField>
+      {/* The function file: in the header when Helix runs on the reader's own
+          computer or the model names one; otherwise behind More. */}
+      {showFunctionFile && (
+        <FunctionFileField value={formState.function_file} sessionId={sessionId}
+          allowed={functionFilesAllowed}
+          onChange={name => set('function_file', name)}>
+        </FunctionFileField>
+      )}
 
       {/* The server will not solve this model (canvas 10a, the red refusal). */}
       {refusal && (
@@ -765,59 +818,41 @@ export default function Workspace({
           monitorFailed={failed}
           resultsEnabled={resultsOpen}
         />
-        <div className="ws-solve-wrap full">{solveControls('top')}</div>
-      </div>
-      {activeTab === 'build' && <div className="pt-[10px] empty:hidden">{status('top')}</div>}
-      {activeTab === 'build' && errorBox}
-
-      {/* The Build toolbar (W2): Form | YAML, Download YAML, the Greek
-          letters hint, and More with Reset form and Start over. */}
-      {activeTab === 'build' && (
-        <>
-          <div className="ws-toolbar">
+        {activeTab === 'build' && (
+          <div className="ws-tabs-right">
+            <button type="button" className="btn-quiet" onClick={downloadYaml}>{DOWNLOAD}Download YAML</button>
             <div className="ws-seg" role="group" aria-label="View as">
               <button type="button" aria-pressed={view === 'form'} onClick={() => switchView('form')}>Form</button>
               <button type="button" aria-pressed={view === 'yaml'} onClick={() => switchView('yaml')}>YAML</button>
             </div>
-            <button type="button" className="btn-quiet" onClick={downloadYaml}>{DOWNLOAD}Download YAML</button>
-            <div className="ws-tool-right">
-              <span className="ws-hint">Greek letters: <kbd>\sigma</kbd> then <kbd>Tab</kbd> gives σ</span>
-              <div ref={moreRef} className="relative">
-                <button type="button" className="btn-quiet" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)}>
-                  More
-                  <svg width="9" height="6" viewBox="0 0 9 6" aria-hidden="true"><path d="M0 0h9L4.5 6z" fill="currentColor" /></svg>
-                </button>
-                {moreOpen && (
-                  <div role="menu" className="ws-menu right-0 top-[calc(100%+6px)]">
-                    <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setConfirm('reset') }}>
-                      Reset form<span className="sub">Go back to the model as it was opened</span>
-                    </button>
-                    {onStartOver && (
-                      <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); setConfirm('start') }}>
-                        Start over<span className="sub">Close this model and choose another</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
-          {confirm && (
-            <InlineConfirm className="mb-[14px]"
-              message={confirm === 'reset'
-                ? 'Discard the changes and go back to the model as it was opened?'
-                : 'Close this model? Changes that were not downloaded are lost.'}
-              confirmLabel="Discard changes"
-              onDownload={downloadYaml}
-              onConfirm={() => {
-                const what = confirm
-                setConfirm(null)
-                if (what === 'reset') resetForm()
-                else onStartOver?.()
-              }}
-              onCancel={() => setConfirm(null)} />
-          )}
-        </>
+        )}
+      </div>
+      {activeTab === 'build' && <div className="pt-[10px] empty:hidden">{status('top')}</div>}
+      {activeTab === 'build' && errorBox}
+
+      {/* The question before a model is closed or reset: under the header, on
+          any tab (the way back is on every tab; round 2, 6.3). */}
+      {(activeTab === 'build' || confirm) && <div className="pt-[14px]" />}
+      {confirm && (
+        <InlineConfirm className="mb-[14px]"
+          message={confirm === 'reset'
+            ? 'Discard the changes and go back to the model as it was opened?'
+            : confirm === 'leave'
+              // Leaving closes the workspace, which stops the solve (useSolveStream).
+              ? (currentYaml !== cleanYaml
+                ? 'A solve is running. Leaving this model stops the solve, and changes that were not downloaded are lost.'
+                : 'A solve is running. Leaving this model stops the solve.')
+              : 'Close this model? Changes that were not downloaded are lost.'}
+          confirmLabel={confirm === 'leave' ? 'Stop the solve and leave' : 'Discard changes'}
+          onDownload={confirm === 'leave' && currentYaml === cleanYaml ? undefined : downloadYaml}
+          onConfirm={() => {
+            const what = confirm
+            setConfirm(null)
+            if (what === 'reset') resetForm()
+            else onStartOver?.()
+          }}
+          onCancel={() => setConfirm(null)} />
       )}
 
       {activeTab === 'monitor' && (
@@ -862,6 +897,11 @@ export default function Workspace({
 
       {activeTab === 'build' && view === 'form' && (
         <>
+          <div className="ws-legend">
+            <span aria-hidden="true"><span className="ws-dot has" />Has content</span>
+            <span aria-hidden="true"><span className="ws-dot empty" />Empty</span>
+            <span aria-hidden="true"><span className="ws-dot problem" />A problem was found by the checks</span>
+          </div>
           <div className="grid gap-[12px]">
             {visibleSections.map(k => {
               const s = summaries[k]
@@ -960,7 +1000,15 @@ export default function Workspace({
               {method} · <span className="helix-expr">T</span> = {formState.computational.T} · <span className="where">{where}</span>
             </p>
             <div className="right">
-              <div className="ws-solve-wrap">{solveControls('foot')}</div>
+              <div className="ws-foot-acts">
+                {!live && (
+                  <button type="button" className="btn-quiet" disabled={checking} onClick={() => { runChecks('foot') }}
+                    title="Runs the checks that Solve runs first. Nothing is solved.">
+                    Check model
+                  </button>
+                )}
+                <div className="ws-solve-wrap">{solveControls('foot')}</div>
+              </div>
               {status('foot')}
             </div>
           </div>

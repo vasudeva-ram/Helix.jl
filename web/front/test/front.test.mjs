@@ -745,7 +745,7 @@ test('a worker lost in the middle of a solve ends the job with HX-SITE-WORKER-LO
   f.close()
 })
 
-test('a solve ended by a restart of our servers ends the job with HX-SITE-RESTARTED, not memory', async () => {
+test('a solve ended by a restart of Helix servers ends the job with HX-SITE-RESTARTED, not memory', async () => {
   const f = await makeFront()
   const s = await f.api('POST', '/api/solve', { session: 'd2', body: { yaml: RBC, session_id: 'd2' } })
   f.backend.workers[0].restartMidStream = true
@@ -823,7 +823,7 @@ test('a solve ended past the time limit ends with the limit\'s own message', asy
   const s = await f.api('POST', '/api/solve', { session: 'k4', body: { yaml: RBC, session_id: 'k4' } })
   f.backend.workers[0].timeLimitMidStream = true
   const r = await f.api('GET', `/api/jobs/${s.json.job_id}/events?session=k4`)
-  assert.match(r.text, /event: error\ndata: .*time limit on our servers \(30 minutes\).*HX-SITE-TIME-LIMIT/)
+  assert.match(r.text, /event: error\ndata: .*time limit on Helix servers \(30 minutes\).*HX-SITE-TIME-LIMIT/)
   assert.match(r.text, /event: status\ndata: \{"status":"failed"\}/)
   assert.doesNotMatch(r.text, /HX-SITE-WORKER-LOST/)
   assert.equal(f.sessions.peek('k4').state, 'none')

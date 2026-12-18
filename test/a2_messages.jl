@@ -61,7 +61,7 @@
         many = helix_msg(:HX_SS_TALL_DROP; eq = :many, be = :many, them = :many, hold = :many,
                          list = Helix._and_list([3, 12, 24]), kept = 16, unk = 16)
         @test occursin("Equation 3 is set aside", one)
-        @test occursin("Equations 3, 12 and 24 are set aside", many)
+        @test occursin("Equations 3, 12, and 24 are set aside", many)
         @test occursin("16 equations for 16 unknowns", one)
         for m in (one, many)
             @test !occursin('{', m) && !occursin("(s)", m) && !occursin('[', replace(m, "[HX-SS-TALL-DROP]" => ""))

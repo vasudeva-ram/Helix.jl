@@ -40,7 +40,7 @@ const SOLVERS: { value: SolverType; label: string; description: string }[] = [
   { value: 'gmres',               label: 'GMRES (default)',     description: 'The generalized minimal residual method. It uses little memory, and it is reliable for large sparse systems.' },
   { value: 'adaptive_richardson', label: 'Adaptive Richardson', description: 'Richardson iteration with an adaptive step length (Boehl 2025).' },
   { value: 'chord',               label: 'Chord',               description: 'Each step is a direct solve with the factorized steady-state Jacobian. It is simple, and fast when the Jacobian is well conditioned.' },
-  { value: 'lm',                  label: 'Levenberg-Marquardt', description: 'Damped least squares. Recommended when the Jacobian is singular or nearly singular.' },
+  { value: 'lm',                  label: 'Levenberg-Marquardt', description: 'Damped least squares. Recommended when the Jacobian is nearly singular.' },
 ]
 
 const SS_SOLVERS: { value: SSSolverType; label: string; description: string }[] = [

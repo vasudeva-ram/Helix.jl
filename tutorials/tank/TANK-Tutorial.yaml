@@ -1,165 +1,177 @@
-# TANK — the NK model with two agents: savers and hand-to-mouth spenders,
-# agents-in-markets layout.
+# TANK: the NK model with two types of households, savers and hand-to-mouth
+# households, after Bilbiie (2008), "Limited asset markets participation,
+# monetary policy and (inverted) aggregate demand logic", Journal of
+# Economic Theory 140, 162–196. Agents-in-markets layout.
 #
-# In Helix, TANK is a special case of the
-# heterogeneous-agent approach: ONE household agent whose distribution is
-# two point masses. Two things are absent from its `state_spec:`, and their
-# absence is the lesson:
+# In Helix, a TANK model is a special case of the heterogeneous agent:
+# ONE household agent whose distribution is two point masses. Two things
+# are absent from its `state_spec:`, and their absence is what makes it a
+# TANK model:
 #
-# 1. The endogenous state b has NO grid (no `grid:`). With no
-#    within-type risk, every household of a type makes the same choice, so
-#    there is no distribution over b to track. The absence of the grid is
-#    how Helix knows.
+# 1. The endogenous states b (bonds) and s (equity shares) have NO grid.
+#    Within a type every household makes the same choice, so there is no
+#    distribution over b or s to track.
 #
 # 2. The type dimension has no movement: the identity transition (nobody
-#    changes type), so the population split must be supplied via
-#    `equilibrium_distribution` — as in the two-beta model.
+#    changes type), so the population shares are supplied by
+#    `equilibrium_distribution`, as in the two-beta model.
 #
-# Helix compiles this agent into per-type copies of its equations inside
-# the aggregate system, with Σ(·) becoming the population-weighted sum.
-# The type difference lives in the CONSTRAINT SET, not in the FOCs: spenders
-# cannot participate in the bond market, carried as the constraint
-# (1 − is_R)·b = 0 with multiplier μ (TANK-2). For savers that copy is
-# vacuous (0 = 0); Helix replaces it with μ = 0.
+# The two types differ only in their constraint sets: hand-to-mouth
+# households hold neither bonds nor equity, (1 − is_S)·b = 0 and
+# (1 − is_S)·s = 0, with multipliers μb and μs (TANK-2, TANK-3). For savers
+# both constraints read 0 = 0, and Helix replaces them with μb = μs = 0.
+# Savers therefore own all the firms: equity clears at S = 1 (TANK-18), so
+# each saver holds 1/(share of savers) shares.
 #
-# Everything else — the firm, the central bank, the government, the
-# markets, the shock — is the NK model, character for character, with
-# dividends and taxes lump-sum on both types. The Fisher equation (TANK-7)
-# sits with the central bank (a heterogeneous agent's `definitions:` are
-# per-household objects).
+# As in Bilbiie (2008), firms pay a fixed cost F equal to the net markup
+# times output, so steady-state profits are zero, and the two types have
+# the same consumption and hours in the steady state. There is no
+# government, and bonds are in zero net supply.
 #
-# Equation tags (TANK-1 … TANK-18, definition TANK-A1, shock TANK-X1) match
-# the derivations in TANK-Tutorial.md.
+# Names and parameter values follow the two-asset RANK tutorial (NK2).
+#
+# Equation tags (TANK-1 … TANK-22, definition TANK-A1, shock TANK-X1)
+# match the derivations in TANK-Tutorial.md.
 #
 # Pure-YAML model: no companion .jl file is required.
 # Documentation: tutorials/tank/TANK-Tutorial.md
 
-name: "TANK (two-agent NK: savers and hand-to-mouth spenders)"
+name: "TANK (savers and hand-to-mouth households, Bilbiie 2008)"
 
 agents:
 
   - agent_name: "Household"
     state_spec:
-      # The endogenous state with NO `grid:`: this is the routing signal
-      # for a gridless agent. Within-type households are identical, so the
-      # "distribution" over b is a point.
+      # The endogenous states have NO `grid:`: this is how Helix knows the
+      # agent has no distribution over them.
       - description: "Bond holdings"
         state: "b(-1)"
         type: "endogenous"
         envelope_var: "Vb"
-        envelope_condition: "Vb = λ * (1 + r)"   # W.r.t. bond holdings (TANK-6)
-      # The type dimension: frozen (identity transition), split supplied.
-      # Its grid is the Ricardian indicator is_R itself — 1 for savers,
-      # 0 for hand-to-mouth spenders — which switches the market-access
-      # condition below.
-      - description: "Household type"   # is_R = 1: Ricardian saver, is_R = 0: hand-to-mouth spender
-        state: "is_R"
+        envelope_condition: "Vb = λ * (1 + r)"   # W.r.t. bond holdings (TANK-8)
+      - description: "Equity shares held"
+        state: "s(-1)"
+        type: "endogenous"
+        envelope_var: "Vs"
+        envelope_condition: "Vs = λ * (D + p_e)"   # W.r.t. equity shares (TANK-9)
+      # The type dimension: identity transition, shares supplied.
+      - description: "Household type"   # is_S = 1: saver, is_S = 0: hand-to-mouth household
+        state: "is_S"
         type: "exogenous"
         grid: "[1.0, 0.0]"
         transition: "[1.0 0.0; 0.0 1.0]"
-        labels: ["R", "K"]
-        equilibrium_distribution: [0.7, 0.3]   # [share savers, share spenders]
+        labels: ["S", "H"]
+        equilibrium_distribution: "[1 - sH, sH]"   # [share of savers, share of hand-to-mouth households]
     policies:
-      - description: "Consumption (TANK-3)"
+      - description: "Consumption (TANK-4)"
         policy: "c"
         expression: "λ = c^(-γ)"
-      - description: "Bond holdings (TANK-4)"
+      - description: "Bond holdings (TANK-5)"
         policy: "b"
-        expression: "β*Vb(+1) - λ - (1 - is_R)*μ = 0"
-      - description: "Labor hours (TANK-5)"
+        expression: "β*Vb(+1) - λ - (1 - is_S)*μb = 0"
+      - description: "Equity shares held (TANK-6)"
+        policy: "s"
+        expression: "β*Vs(+1) - λ*p_e - (1 - is_S)*μs = 0"
+      - description: "Hours worked (TANK-7)"
         policy: "n"
-        expression: "ω * (n^ν) = λ * w"
+        expression: "ω * n^ν = λ * w"
     constraints:
       - description: "Budget-constraint multiplier (TANK-1)"
         multiplier: "λ"
-        expression: "c + b = (1 + r)*b(-1) + w*n + D - Tax"
-      - description: "Market-access multiplier (TANK-2)"
-        multiplier: "μ"
-        expression: "(1 - is_R)*b = 0"
+        expression: "c + b + p_e*s = (1 + r)*b(-1) + (D + p_e)*s(-1) + w*n"
+      - description: "Bond-market access multiplier (TANK-2)"
+        multiplier: "μb"
+        expression: "(1 - is_S)*b = 0"
+      - description: "Equity-market access multiplier (TANK-3)"
+        multiplier: "μs"
+        expression: "(1 - is_S)*s = 0"
     aggregates:
-      - description: "Aggregate bond demand (TANK-16)"
+      - description: "Aggregate bond holdings (TANK-19)"
         aggregate_var: "B"
         expression: "B = Σ(b)"
-      - description: "Aggregate consumption (TANK-17)"
+      - description: "Aggregate equity shares held (TANK-20)"
+        aggregate_var: "S"
+        expression: "S = Σ(s)"
+      - description: "Aggregate consumption (TANK-21)"
         aggregate_var: "C"
         expression: "C = Σ(c)"
-      - description: "Aggregate labor supply (TANK-18)"
-        aggregate_var: "Ls"
-        expression: "Ls = Σ(n)"
+      - description: "Aggregate hours supplied (TANK-22)"
+        aggregate_var: "Ns"
+        expression: "Ns = Σ(n)"
 
   - agent_name: "Firm"
     policies:
-      - description: "Labor demand (TANK-9)"
-        policy: "Ld"
+      - description: "Aggregate labor demand (TANK-12)"
+        policy: "Nd"
         expression: "w = mc * Z"
-      - description: "Net inflation rate (TANK-10)"
+      - description: "Net price inflation rate (TANK-13)"
         policy: "π"
-        expression: "log(1 + π) = κ * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1))"
+        expression: "log(1 + π) = κp * (mc - 1/μp) + (Y(+1)/Y) * log(1 + π(+1)) / (1 + r(+1))"
     constraints:
-      - description: "Real marginal cost (TANK-8)"
+      - description: "Real marginal cost (TANK-11)"
         multiplier: "mc"
-        expression: "Y = Z * Ld"
+        expression: "Y = Z * Nd - F"
     definitions:
-      - description: "Dividends (TANK-11)"
+      - description: "Dividends (TANK-14)"
         defined_var: "D"
-        expression: "D = Y - w*Ld - Ψ"
+        expression: "D = Y - w*Nd - ψp"
       - description: "Price-adjustment cost (TANK-A1)"
-        defined_var: "Ψ"
-        expression: "Ψ = (μp/(μp - 1)) * (1/(2*κ)) * (log(1 + π)^2) * Y"
+        defined_var: "ψp"
+        expression: "ψp = (μp/(μp - 1)) * (1/(2*κp)) * (log(1 + π)^2) * Y"
 
   - agent_name: "Central bank"
     policies:
-      - description: "Nominal interest rate (TANK-12)"
+      - description: "Nominal interest rate (TANK-15)"
         policy: "i"
         expression: "i = r_ss + φ*π + ε_m"
     definitions:
-      - description: "Net real interest rate (TANK-7)"
+      - description: "Net real interest rate (TANK-10)"
         defined_var: "r"
         expression: "1 + r = (1 + i(-1)) / (1 + π)"
 
-  - agent_name: "Government"
-    policies:
-      - description: "Lump-sum taxes (TANK-13)"
-        policy: "Tax"
-        expression: "Tax = r * Bg"
-
 markets:
-  - description: "Real wage (TANK-14)"
+  - description: "Real wage (TANK-16)"
     clearing_var: "w"
-    expression: "Ld = Ls"
-  - description: "Aggregate output (TANK-15)"
+    expression: "Nd = Ns"
+  - description: "Aggregate output (TANK-17)"
     clearing_var: "Y"
-    expression: "B = Bg"
+    expression: "B = 0"
+  - description: "Equity price (TANK-18)"
+    clearing_var: "p_e"
+    expression: "S = 1"
 
 calibration:
   parameters:
+    - param: "sH"
+      description: "Share of hand-to-mouth households"
+      value: 0.3
     - param: "β"
-      description: "Household discount factor (chosen so that the steady-state real interest rate is r = 0.005)"
-      value: "1 / 1.005"
+      description: "Household discount factor (chosen so that the steady-state real interest rate is r = 0.0125; note the expression value)"
+      value: "1 / 1.0125"
     - param: "γ"
       description: "Coefficient of relative risk aversion"
       value: 2.0
     - param: "ν"
       description: "Inverse Frisch elasticity of labor supply"
-      value: 2.0
+      value: 1.0
     - param: "ω"
-      description: "Labor disutility weight"
-      value: "1 / 1.2"
+      description: "Labor disutility weight (chosen so that steady-state output is Y = 1; note the expression value)"
+      value: "0.985^2"
     - param: "μp"
       description: "Steady-state gross price markup"
-      value: 1.2
-    - param: "κ"
-      description: "Slope parameter of the Phillips curve (price-adjustment cost)"
+      value: "1 / 0.985"
+    - param: "κp"
+      description: "Slope parameter of the price Phillips curve (price-adjustment cost)"
       value: 0.1
+    - param: "F"
+      description: "Fixed cost of production (the net markup times steady-state output, so that steady-state profits are zero; note the expression value)"
+      value: "1/0.985 - 1"
     - param: "φ"
       description: "Taylor rule inflation coefficient"
       value: 1.5
     - param: "r_ss"
       description: "Taylor rule intercept: the steady-state real interest rate"
-      value: 0.005
-    - param: "Bg"
-      description: "Government bond supply (fixed)"
-      value: 5.6
+      value: 0.0125
     - param: "Z"
       description: "Aggregate productivity (constant; the shock in this model is monetary)"
       value: 1.0
@@ -171,10 +183,12 @@ calibration:
       guesses:
         Y: 1.0, (0.0, Inf)
         C: 1.0, (0.0, Inf)
-        w: 0.83, (0.0, Inf)
-        B: 5.6, (0.0, Inf)
+        w: 0.985, (0.0, Inf)
+        B: 0.0, (-Inf, Inf)
+        S: 1.0, (0.0, Inf)
+        p_e: 0.0, (-Inf, Inf)
         π: 0.0, (-0.5, 0.5)
-        i: 0.005, (-0.5, 0.5)
+        i: 0.0125, (-0.5, 0.5)
 
 exogenous_vars:
   - variable: "ε_m"

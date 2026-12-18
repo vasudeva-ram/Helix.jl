@@ -129,8 +129,8 @@ solution:
 | Key | Holds | Page |
 |---|---|---|
 | `name` | the name of the model | — |
-| `function_file` | a Julia file of functions that the model uses (optional) | [Your own functions](/reference/user-functions) |
-| `agents` | the agents, each with its states, policies, constraints, definitions and aggregates | [Agent blocks](/reference/agent-blocks), [Aggregate variables and equations](/reference/aggregates#representative-agents) |
+| `function_file` | a Julia file of functions that the model uses (optional) | [Custom functions](/reference/user-functions) |
+| `agents` | the agents, each with its states, policies, constraints, definitions, and aggregates | [Agent blocks](/reference/agent-blocks), [Aggregate variables and equations](/reference/aggregates#representative-agents) |
 | `markets` | the markets, each with its clearing variable | [Aggregate variables and equations](/reference/aggregates#markets) |
 | `calibration` | `parameters` and `steady_states` | [Parameters](/reference/parameters), [Steady state](/reference/steady-state) |
 | `exogenous_vars` | the exogenous variables and their paths | [Aggregate variables and equations](/reference/aggregates#exogenous-variables) |
@@ -142,9 +142,9 @@ The page [Writing a model in Helix](/reference/writing-a-model#agents-in-markets
 
 ### Names
 
-Variables, parameters and states are named with Julia identifiers.
+Variables, parameters, and states are named with Julia identifiers.
 Names are case-sensitive, so `e` and `E` are different names.
-Unicode names such as `β`, `π` or `ε_m` are encouraged, because they keep the file close to the equations as they are written on paper.
+Unicode names such as `β`, `π`, or `ε_m` are encouraged, because they keep the file close to the equations as they are written on paper.
 In the workspace and in the Julia REPL, a Greek letter is typed as its LaTeX name followed by Tab.
 For example, `\beta` followed by Tab gives `β`.
 A letter with an accent is typed in the same way.
@@ -157,7 +157,7 @@ This works in an expression, as in `"Y = Z * K\u0303^α * Ld^(1-α)"`, and in a 
 A file that passes through the form is written with `K̃` itself.
 `K̃` is a name of its own, different from `K`.
 
-The names `T`, `ε`, `dx` and `n_v` are reserved for Helix's own use, and a variable cannot have one of them ([HX-PARSE-RESERVED-NAME](/reference/errors#HX-PARSE-RESERVED-NAME)).
+The names `T`, `ε`, `dx`, and `n_v` are reserved for Helix's own use, and a variable cannot have one of them ([HX-PARSE-RESERVED-NAME](/reference/errors#HX-PARSE-RESERVED-NAME)).
 Every name that an expression uses must be declared in the model.
 The only exceptions are `Inf` and `NaN`, and the constants defined in the function file of the model.
 Helix does not fall back on the names that Julia defines.
@@ -209,7 +209,8 @@ The sections of the form correspond to the parts of the file:
 
 | Form section | File |
 |---|---|
-| The name and the function file, at the top | `name`, `function_file` |
+| The name, at the top | `name` |
+| The function file, shown when the model has one, or added with **Add function file** under **More** | `function_file` |
 | Agents | `agents` |
 | Markets | `markets` |
 | Exogenous variables | `exogenous_vars` |

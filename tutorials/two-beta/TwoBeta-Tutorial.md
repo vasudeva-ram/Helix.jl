@@ -1,4 +1,4 @@
-# The Two-Beta HANK Model
+# The two-beta HANK model
 
 **Files:** [`TwoBeta-Tutorial.yaml`](TwoBeta-Tutorial.yaml) (fully parameterized model)
 
@@ -9,7 +9,7 @@
 ## 1. What this example teaches
 
 This is the first of four examples that show other dimensions of heterogeneity.
-So far, every heterogeneous agent has had the same shape: an asset grid, plus an idiosyncratic productivity process.
+So far, every heterogeneous agent has had the same shape: one or two asset grids, plus an idiosyncratic productivity process.
 However, the construct is more general than that.
 A dimension of heterogeneity in Helix is a set of states and a rule for moving between them, and that description fits many things that do not look like an asset grid at all: a household *type*, an *age*, or an *employment status*.
 Each of the four examples applies the same construct to a new case, and each requires only a few new lines of YAML.
@@ -88,17 +88,19 @@ L_{S,t} &= \Sigma(n \cdot e) \tag{TB-18}
 \end{align}
 $$
 
-One line is new.
+Three lines are new.
 The type dimension carries a second state vector, the **patient-type indicator** $is_P$: it equals 1 for patient households and 0 for impatient ones.
 Multiplying by an indicator before aggregating picks out one group's total, so
 
 $$
 \begin{align}
-B_{P,t} &= \Sigma(is_P \cdot b) \tag{TB-19}
+B_{P,t} &= \Sigma(is_P \cdot b) \tag{TB-19}\\
+C_{P,t} &= \Sigma(is_P \cdot c) \tag{TB-20}\\
+C_{I,t} &= \Sigma((1 - is_P) \cdot c) \tag{TB-21}
 \end{align}
 $$
 
-is the bond holdings of the patient type alone.
+are the bond holdings and the consumption of the patient type alone, and the consumption of the impatient type alone ($1 - is_P$ is the indicator of the impatient type).
 This is a general and useful pattern: whatever expression you can write at the household level, you can aggregate, and indicator vectors turn `Σ(·)` into a within-group total.
 Wealth held by each type, consumption of the unemployed, assets of retirees — all of them are one line of this form, with no post-processing of the distribution required.
 
@@ -106,7 +108,7 @@ Wealth held by each type, consumption of the unemployed, assets of retirees — 
 
 ## 3. Accounting: the model is square
 
-**Aggregate level.** The thirteen rows of the one-asset HANK table, plus one:
+**Aggregate level.** The thirteen rows of the one-asset HANK table, plus three:
 
 | Agent | Variable | Variable Type | Equation | Equation Type | In the YAML |
 |---|---|---|---|---|---|
@@ -114,6 +116,8 @@ Wealth held by each type, consumption of the unemployed, assets of retirees — 
 |Household|$C$|Distributional aggregate|TB-17|Aggregation|`aggregates`|
 |Household|$L_S$|Distributional aggregate|TB-18|Aggregation|`aggregates`|
 |Household|$B_P$|Distributional aggregate|TB-19|Aggregation|`aggregates`|
+|Household|$C_P$|Distributional aggregate|TB-20|Aggregation|`aggregates`|
+|Household|$C_I$|Distributional aggregate|TB-21|Aggregation|`aggregates`|
 |Firm|$L_D$|Choice|TB-8|FOC|`policies`|
 |Firm|$\pi$|Choice + State Env.|TB-9|FOC + Envelope|`policies`|
 |Firm|$mc$|Lagrangian mult.|TB-7|Constraint|`constraints`|
@@ -155,6 +159,7 @@ The index `h` itself never appears in any equation; only its attributes do.
 (One vector is the special case: a lone `grid:` is just a dimension whose only attribute is itself.)
 
 **The identity transition.** The transition matrix is the 2×2 identity matrix: from each type, the probability of being the same type next period is 1.
+The Reference calls a state with this matrix *frozen* ([Agent blocks](/reference/agent-blocks#kinds-of-transition)).
 This is the matrix representation of our modeling assumption that "patient households stay patient, and impatient households stay impatient, for life". 
 It is still a valid expectations operator: $\mathbb{E}[V'(h')\,|\,h] = V'(h)$, because the household correctly expects to keep its type.
 
@@ -175,13 +180,20 @@ The last new piece is in `aggregates:`, where the indicator is put to use:
 
 ```yaml
     aggregates:
-      # … B, C and Ls, as in the one-asset HANK …
+      # … B, C, and Ls, as in the one-asset HANK …
       - description: "Patient-type bond holdings (TB-19)"
         aggregate_var: "Bp"
         expression: "Bp = Σ(is_P*b)"
+      - description: "Patient-type consumption (TB-20)"
+        aggregate_var: "Cp"
+        expression: "Cp = Σ(is_P*c)"
+      - description: "Impatient-type consumption (TB-21)"
+        aggregate_var: "Ci"
+        expression: "Ci = Σ((1 - is_P)*c)"
 ```
 
-`Bp` is introduced by its `aggregate_var` entry, like any other aggregate, and can be plotted, referenced in equations, or targeted in calibration like any other variable.
+`Bp`, `Cp`, and `Ci` are each introduced by an `aggregate_var` entry, like any other aggregate, and can be plotted, referenced in equations, or targeted in calibration like any other variable.
+The paths of `Cp` and `Ci` show how the consumption of each type responds to the shock.
 
 ---
 
@@ -219,7 +231,7 @@ A check of this kind is worth doing whenever you extend a model. Every extension
 
 The stages are the same as in the one-asset HANK model:
 
-- **Model setup.** 14 equations in 14 unknowns, plus the shock $\varepsilon_m$. The household block now has three dimensions: bond holdings (500 grid points), productivity (7 states), and the type $h$ (2 states). That makes 7,000 states in all.
+- **Model setup.** 16 equations in 16 unknowns, plus the shock $\varepsilon_m$. The household block now has three dimensions: bond holdings (500 grid points), productivity (7 states), and the type $h$ (2 states). That makes 7,000 states in all.
 - **Initial steady state.** Helix reduces the system before it searches, and the Monitor reports the size of the system that remains.
 - **Jacobian.** The same reduction applies: the Jacobian is computed for a system with fewer unknowns per period, and the Monitor reports its size.
 

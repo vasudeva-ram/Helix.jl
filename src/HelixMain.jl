@@ -405,7 +405,7 @@ diagnostics), so the failure can be inspected directly (`ss_svd(result)`,
 around a non-steady point would be meaningless, so no Jacobian is computed.
 
 Ctrl+C stops the solve: one line is printed and `solve_model` returns `nothing`.
-The same holds for `build_model`, `get_steady_state`, `get_jacobian` and
+The same holds for `build_model`, `get_steady_state`, `get_jacobian`, and
 `solve_transition`.
 """
 function solve_model(@nospecialize(spec::ModelSpec);

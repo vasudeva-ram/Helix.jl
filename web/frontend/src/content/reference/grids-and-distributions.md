@@ -1,11 +1,11 @@
 ---
 title: Grids and distributions
-standfirst: This page describes how Helix builds the grids, the transition matrices and the distribution of a heterogeneous agent.
+standfirst: This page describes how Helix builds the grids, the transition matrices, and the distribution of a heterogeneous agent.
 ---
 
 Helix describes each dimension of heterogeneity by three things: a vector of states, a transition matrix, and an equilibrium distribution.
-You provide some of them, and Helix builds the rest.
-The [Agent blocks](/reference/agent-blocks#kinds-of-transition) page lists what you provide for each kind of dimension.
+The model file gives some of them, and Helix builds the rest.
+The [Agent blocks](/reference/agent-blocks#kinds-of-transition) page lists what the model file gives for each kind of dimension.
 This page describes the methods that Helix uses.
 
 The notation is close to that of the [Krusell-Smith tutorial](/tutorials/krusell-smith#41-states-the-dimensions-of-heterogeneity).
@@ -97,7 +97,7 @@ A state with no mass cannot be set to one, so Helix checks the result.
 If the first state holds less than a hundred-millionth of the mass of the heaviest state, Helix solves the system again with the heaviest state set to one.
 Helix computes the joint distribution below in the same way.
 
-## The identity matrix and the equilibrium distribution {#identity}
+## Frozen matrices and the equilibrium distribution {#identity}
 
 Some exogenous states never change.
 A patient household stays patient, and a household without access to credit never gains it.
@@ -107,6 +107,7 @@ $$
 \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}.
 $$
 
+A matrix of this kind is called _frozen_, because no agent ever leaves its state.
 The identity matrix is not ergodic, because no state can be reached from another state.
 It also leaves every distribution unchanged.
 A split of $[0.5, 0.5]$ across the two states stays as it is, and so does a split of $[0.2, 0.8]$.
@@ -210,7 +211,7 @@ At the steady state, the savings policy is the same in every period, and so is t
 The equilibrium distribution is the distribution that this matrix leaves unchanged.
 Helix computes it with the same linear system as the distribution of an ergodic matrix.
 Two cases differ.
-When a state of the agent has the identity matrix, Helix solves the system for each population separately, as in the section [The identity matrix and the equilibrium distribution](#identity).
+When a state of the agent has the identity matrix, Helix solves the system for each population separately, as in the section [Frozen matrices and the equilibrium distribution](#identity).
 When agents leave a state and new agents enter, Helix solves the system with the new agents added, as in the section [Leaky matrices and the entry of new agents](#leaky).
 
 Adding up $D_t$ over the asset levels gives the distribution of productivity.

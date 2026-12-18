@@ -8,14 +8,14 @@ WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE.
 
 
-The licences
+The licenses
 
 1. Helix, the Julia package and the website (everything in this repository
    that is not named in points 2 and 3), is licensed under the GNU Affero
    General Public License, version 3 only (SPDX: AGPL-3.0-only). The text is
    in the file LICENSE. A person who runs a modified version of Helix for
    others to use over a network must offer those users the source of that
-   version (section 13 of the licence).
+   version (section 13 of the license).
 
 2. The tutorial models in tutorials/ (the .yaml model files and the .jl
    function files) are licensed under the MIT License. The text is in
@@ -23,7 +23,7 @@ The licences
    used and shared on any terms.
 
 3. The documentation text and its figures are licensed under the Creative
-   Commons Attribution-ShareAlike 4.0 International licence (SPDX:
+   Commons Attribution-ShareAlike 4.0 International license (SPDX:
    CC-BY-SA-4.0). This covers the pages in web/frontend/src/content/, and
    the tutorials (.md) and figures in tutorials/. The text is in
    LICENSES/CC-BY-SA-4.0.txt.
@@ -34,19 +34,19 @@ A user's own models and results
 Additional permission under section 7 of the GNU Affero General Public
 License, version 3: a model file, a function file that a model file names,
 and the results that Helix produces from them are not covered by Helix's
-licence merely because Helix reads them, runs them or produces them. Their
+license merely because Helix reads them, runs them or produces them. Their
 author may keep them private, or share them on any terms.
 
 
 The name
 
-The licences above give no right to use the name "Helix" or the Helix logo,
+The licenses above give no right to use the name "Helix" or the Helix logo,
 except to say truthfully where the software comes from.
 
 
 Third-party software
 
-Helix uses other open-source software, each under its own licence. The file
+Helix uses other open-source software, each under its own license. The file
 THIRD_PARTY_NOTICES.md lists what the built website carries. The Julia
 packages that Helix depends on are named in Project.toml and are installed
 separately by Julia's package manager.

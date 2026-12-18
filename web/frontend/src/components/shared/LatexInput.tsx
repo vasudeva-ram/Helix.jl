@@ -78,7 +78,7 @@ interface LatexInputProps {
 /**
  * A controlled text input that adds:
  * 1. A Ω button that opens a Greek symbol keyboard popover.
- * 2. Tab-key conversion: typing `\beta` then Tab inserts β.
+ * 2. Conversion by Tab: typing `\beta` then Tab inserts β.
  */
 export default function LatexInput({
   value,
@@ -115,15 +115,20 @@ export default function LatexInput({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     onKeyDownExtra?.(e)
+    // Tab converts only when the caret follows a backslash command, and
+    // moves to the next field otherwise. Only Tab converts (Vasudeva
+    // 2026-12-14: the conversion is the user's deliberate act).
     if (e.key !== 'Tab') return
+    if (e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) return
     const pos    = e.currentTarget.selectionStart ?? value.length
     const result = detectLatexCommand(value, pos)
     if (!result) return
     e.preventDefault()
-    const newVal = value.slice(0, result.start) + result.replacement + value.slice(result.end)
+    const put = result.replacement
+    const newVal = value.slice(0, result.start) + put + value.slice(result.end)
     onChange(newVal)
     requestAnimationFrame(() => {
-      const newPos = result.start + result.replacement.length
+      const newPos = result.start + put.length
       inputRef.current?.setSelectionRange(newPos, newPos)
     })
   }

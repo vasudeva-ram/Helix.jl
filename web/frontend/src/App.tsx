@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024–2026 Vasudeva Ramaswamy
 
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { lazy, Suspense, useLayoutEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
 import TopBar from './components/site/TopBar'
 import StubPage from './components/site/StubPage'
 import LandingPage from './pages/LandingPage'
@@ -33,6 +33,20 @@ function Redirect({ to }: { to: string }) {
   return <Navigate to={to + hash} replace />
 }
 
+/** A page opened by a link starts at its top. Without this the new page
+    keeps the scroll position of the page the reader came from. A link to a
+    place within a page (a hash) is left to that page, and Back and Forward
+    return to where the reader was, as the browser does. */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation()
+  const how = useNavigationType()
+  useLayoutEffect(() => {
+    if (how === 'POP' || hash) return
+    window.scrollTo(0, 0)
+  }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
 /** Every Reference page written as Markdown. */
 function docRoutes() {
   return SECTIONS.flatMap(s =>
@@ -59,6 +73,7 @@ function stubRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <div className="min-h-screen flex flex-col">
         <TopBar />
         <main className="flex-1">

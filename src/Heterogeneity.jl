@@ -17,7 +17,7 @@
 #                     block's `entry:` section)
 #   §4 validation   — _resolve_dist_layer (per dim), _validate_markov_transition!,
 #                     _validate_distribution_layer! (model level)
-#   §5 small parsers — _parse_numeric_vector, _parse_state_var_name
+#   §5 small parsers — _parse_state_var_name
 #   §6 HetSpace     — the facts of a block's state space, computed once (layout,
 #                     regime and `dynamic` per dimension, entry rule, forcing specs)
 #
@@ -149,7 +149,7 @@ never read off the joint solve. Or the section gives `e` whole, as an array.
 
 - `mass` — the entry mass `b`, a function `(params, vars) -> number`; `nothing` is
   the default, replacement, `b = g − 1ᵀS`;
-- `growth` — the normalisation `g`, likewise; `nothing` is `1`, and then no
+- `growth` — the normalization `g`, likewise; `nothing` is `1`, and then no
   division is performed;
 - `reform` — `nothing` when `e` is the same at every point; otherwise a function
   `(params, vars, where) -> (indices, weights)` that forms `e` again, with every
@@ -179,7 +179,7 @@ struct EntryRule
     reads_vars      :: Bool
 end
 
-"An entry rule with the default mass and normalisation and a fixed `e`."
+"An entry rule with the default mass and normalization and a fixed `e`."
 EntryRule(idx::Vector{Int}, w::Vector{Float64}) =
     EntryRule(idx, w, nothing, nothing, nothing, 1.0, false)
 
@@ -878,7 +878,7 @@ function _parse_prob_vector(raw, n::Int, dim_name::AbstractString, key::Abstract
                     owner = "Dimension '$dim_name'", key,
                     name = strip(String(raw)))
     end
-    v = _parse_numeric_vector(raw, "$dim_name.$key")
+    v = _prob_vector_entries(raw, dim_name, key, param_context)
     length(v) == n ||
         helix_error(:HX_PARSE_PROBVEC; issue = :len,
                     owner = "Dimension '$dim_name'", key, got = length(v), n)
@@ -890,6 +890,46 @@ function _parse_prob_vector(raw, n::Int, dim_name::AbstractString, key::Abstract
                     owner = "Dimension '$dim_name'", key,
                     got = round(sum(v), digits = 8))
     return collect(Float64, v)
+end
+
+"""
+    _prob_vector_entries(raw, dim_name, key, param_context) -> Vector{Float64}
+
+The entries of a probability vector written in the model file, read as a vector
+of `grid:` is read (`_parse_symbolic_vector`): the text `"[1 - sH, sH]"` or a YAML
+list, each entry a number or an expression in the parameters whose values the
+file gives (Vasudeva, 2026-12-17). Until then only numbers were read, and a
+parameter stopped the parse with HX-PARSE-PROBVEC (`not_f64`).
+
+A parameter that the steady state calibrates (`STEADY()`, `STEADY(var)`), one
+computed from the states (`HETERO()`), and a model variable have no value when
+the file is read. A name of that kind stops the parse with HX-PARSE-PROBVEC
+(`param`), as it does in the arguments of a function call (HX-PARSE-DIMFN-CALL,
+`arg_name`). Any other entry that cannot be evaluated gives the messages of
+before (`not_vec`, `not_f64`); an empty vector is left to the length check of
+`_parse_prob_vector`.
+"""
+function _prob_vector_entries(raw, dim_name::AbstractString, key::AbstractString,
+                              param_context)
+    ctx   = param_context === nothing ? Dict{Symbol,Float64}() : param_context
+    place = "Dimension '$dim_name', `$key:`"
+    field = "Field '$dim_name.$key'"
+    known(s) = haskey(ctx, s) || haskey(_EXPR_CONSTANTS, s) ||
+               (try _model_constant(s); true catch; false end)
+    function fail(issue; kw...)
+        issue === :empty && return nothing
+        if issue === :element
+            ex = _parse_model_string(kw[:s], "$place, in `$(kw[:s])`")
+            unknown = [s for s in unique(_free_value_symbols!(Symbol[], ex)) if !known(s)]
+            isempty(unknown) ||
+                helix_error(:HX_PARSE_PROBVEC; issue = :param, owner = "Dimension '$dim_name'",
+                            key, s = kw[:s], name = string(first(unknown)))
+        end
+        (issue === :not_vector && !(raw isa AbstractVector)) &&
+            helix_error(:HX_PARSE_PROBVEC; issue = :not_vec, owner = field, got = typeof(raw))
+        helix_error(:HX_PARSE_PROBVEC; issue = :not_f64, owner = field, raw)
+    end
+    return _parse_symbolic_vector(raw, ctx; place, fail)
 end
 
 
@@ -1412,27 +1452,6 @@ end
 # ─────────────────────────────────────────────────────────────────────────────
 
 """
-    _parse_numeric_vector(raw, name) -> Vector{Float64}
-
-Convert a YAML-decoded value to a `Vector{Float64}`. Accepts `Vector{Any}`
-(YAML's default for heterogeneous lists), `Vector{<:Real}`, or a literal
-Julia matrix-style flow scalar (e.g. `"[1, 2, 3]"`). Errors with the field
-name on shape/type failures. Used by `_parse_prob_vector` for a vector of
-numbers written in the file, such as `equilibrium_distribution:`.
-"""
-function _parse_numeric_vector(raw, name::AbstractString)
-    raw isa AbstractVector ||
-        helix_error(:HX_PARSE_PROBVEC; issue = :not_vec,
-                    owner = "Field '$name'", got = typeof(raw))
-    try
-        return Float64[Float64(x) for x in raw]
-    catch
-        helix_error(:HX_PARSE_PROBVEC; issue = :not_f64,
-                    owner = "Field '$name'", raw)
-    end
-end
-
-"""
     _parse_state_var_name(var_str::String) -> Symbol
 
 Extracts the base variable name from a state declaration string. Under Dynare
@@ -1673,7 +1692,7 @@ end
 """
     _entry_scalar(f, params, key, where) -> Float64
 
-The entry mass (`key = :mass`, `b ≥ 0`) or the normalisation (`key = :growth`,
+The entry mass (`key = :mass`, `b ≥ 0`) or the normalization (`key = :growth`,
 `g > 0`) from its function at `params`, checked (HX-SS-ENTRY-VALUE). The
 function may read parameters only, so `vars` is empty.
 """
@@ -1781,7 +1800,7 @@ dimension leaks and the block has no `entry:` section. Checks, in this order:
   file cannot reach this case: the parser refuses the section in a block with no
   leaky state (`build_model_from_yaml`; Vasudeva, 2026-11-29);
 - no leaky kernel that reads model variables (v2.0). A non-leaky kernel that reads
-  them is accepted beside a leaky one (OLG with labour search, for example):
+  them is accepted beside a leaky one (OLG with labor search, for example):
   named, it takes its vector; left out, its stationary distribution at the
   steady-state values (`reads_vars`; at the build point here, for the checks);
 - the joint form: the array's shape, sign and sum, and the type marginal of each

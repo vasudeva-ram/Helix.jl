@@ -253,7 +253,7 @@ docs     = "full"
 title    = "Provided steady state rejected"
 headline = "Provided {label} steady state rejected"
 message  = "The provided steady state ({src}) is not a steady state of this model: ‖F‖ = {norm} against tolerance {tol}. Stopping — a provided steady state is accepted only after it verifies. Either resubmit a correct one, or replace `use:` with `fixed:`/`guesses:` entries and search."
-means    = """A steady state was provided, with `use:` in the model file or the `use =` keyword. Helix takes the whole saved point: every variable, including the exogenous ones, and the values of the `STEADY()` parameters. It solves the household problem once at those values, and checks every equation of the model. Here some equation did not hold to the tolerance. This almost always means that the saved point belongs to a different model: an equation, a parameter value or a grid has changed since it was saved. Parameter values always come from the current model file, never from the saved point. Helix does not repair a provided steady state, or search from it."""
+means    = """A steady state was provided, with `use:` in the model file or the `use =` keyword. Helix takes the whole saved point: every variable, including the exogenous ones, and the values of the `STEADY()` parameters. It solves the household problem once at those values, and checks every equation of the model. Here some equation did not hold to the tolerance. This almost always means that the saved point belongs to a different model: an equation, a parameter value, or a grid has changed since it was saved. Parameter values always come from the current model file, never from the saved point. Helix does not repair a provided steady state, or search from it."""
 do       = [
   "If the model has changed since the steady state was saved, replace `use:` with `fixed:` and `guesses:`, solve, and save the new steady state with `save_steady_state`.",
   "If a parameter has changed, HX-SS-USE-MISMATCH, printed above, names it.",
@@ -284,7 +284,7 @@ docs     = "full"
 title    = "No saved steady state fits this model"
 headline = "No saved steady state fits the {label} steady state"
 message  = "{issue}"
-means    = """`use: saved` provides a steady state from Helix's own collection of saved steady states, such as those of the tutorials. A saved steady state fits a model when it has exactly the model's variables and its `STEADY()` parameters; the model's name, its parameter values and its equations play no part in the choice. A steady state that fits is then verified against the model's equations, like any provided steady state. When none fits, there is nothing to verify, so the solve stops."""
+means    = """`use: saved` provides a steady state from Helix's own collection of saved steady states, such as those of the tutorials. A saved steady state fits a model when it has exactly the model's variables and its `STEADY()` parameters; the model's name, its parameter values, and its equations play no part in the choice. A steady state that fits is then verified against the model's equations, like any provided steady state. When none fits, there is nothing to verify, so the solve stops."""
 do       = [
   "Replace `use: saved` with `fixed:` and `guesses:` entries, so that Helix searches for the steady state.",
   "If you added or removed a variable, or changed which parameters are `STEADY()`, undo that change to use the saved steady state.",
@@ -375,7 +375,7 @@ severity = "advisory"
 surface  = "print"
 docs     = "full"
 title    = "More equations than unknowns; least-squares search"
-message  = "The {label} steady-state system is overdetermined ({n} unknowns, {m} equations) — usually a deliberately over-pinned `fixed:` section. The search minimises ‖F‖², and an exact zero may not exist."
+message  = "The {label} steady-state system is overdetermined ({n} unknowns, {m} equations) — usually a deliberately over-pinned `fixed:` section. The search minimizes ‖F‖², and an exact zero may not exist."
 means    = """The steady-state system has more equations than unknowns, because `fixed:` pins more values than the model needs. Helix then searches for the least-squares point. If the pins are consistent with each other, that point solves every equation exactly. If they are not, a residual remains, and the search ends with HX-SS-NOCONV."""
 do       = [
   "If the extra pins are intended, nothing needs to be done.",
@@ -450,7 +450,7 @@ title    = "The steady-state equations could not be evaluated"
 message  = "The steady-state equations could not be evaluated: {err}. This error does not depend on the values the search tries, so the search has stopped."
 means    = """The steady-state search evaluates the model's equations at many trial points. Some trial points lie outside the model's domain, for example a point with negative consumption, and the search moves away from them. The error reported here is of another kind: a name that does not exist, a function called with arguments that it does not accept, or a field that is missing. Such an error occurs at every trial point, so no steady state can be found until its cause is removed."""
 do       = [
-  "Read the error text in the message. It usually names the variable, the parameter or the function involved.",
+  "Read the error text in the message. It usually names the variable, the parameter, or the function involved.",
   "Check that every name in the agent's equations is declared: as a parameter, as an aggregate variable, or in the agent's own sections.",
   "If the error names a function from the function file, check the number and the types of the arguments in each call.",
 ]
@@ -502,7 +502,7 @@ headline = "Compiling the solver in the background"
 # session with threads and HELIX_PREWARM not "0" (Vasudeva, 2026-10-31: say so
 # before running work the user did not ask for).
 message  = "Helix has started compiling the code that its solves share, on a small built-in model. This runs in the background, once per session, so that the first solve is faster, and Julia can be used as usual meanwhile. To turn it off, run `ENV[\"HELIX_PREWARM\"] = \"0\"` before `using Helix`."
-means    = """Julia compiles code the first time it runs it. Part of what a solve compiles is shared by all models: the steady-state search, the machinery of the heterogeneous agent and the Jacobian's. In an interactive session with more than one thread, Helix compiles that shared part as soon as the package is loaded, on a small built-in model, while the session is otherwise idle. If a Jacobian is needed before the compilation ends, the solve waits for it rather than compiling the same code a second time. A script does not start this compilation by itself, because its first solve follows at once and the two would compete for the processor."""
+means    = """Julia compiles code the first time it runs it. Part of what a solve compiles is shared by all models: the steady-state search, the machinery of the heterogeneous agent, and the Jacobian's. In an interactive session with more than one thread, Helix compiles that shared part as soon as the package is loaded, on a small built-in model, while the session is otherwise idle. If a Jacobian is needed before the compilation ends, the solve waits for it rather than compiling the same code a second time. A script does not start this compilation by itself, because its first solve follows at once and the two would compete for the processor."""
 do       = [
   "Nothing needs to be done. This is a notice.",
   "To turn the compilation off, run `ENV[\"HELIX_PREWARM\"] = \"0\"` before `using Helix`, or set the environment variable HELIX_PREWARM=0 before starting Julia.",
@@ -532,7 +532,7 @@ docs     = "compact"
 title    = "Transition reduction skipped (aggregate system not square)"
 headline = "Transition reduction skipped"
 # Always followed by HX-JAC-NONSQUARE once the pipeline reaches the Jacobian:
-# a non-square aggregate system cannot be reduced OR linearised. The skip is a
+# a non-square aggregate system cannot be reduced OR linearized. The skip is a
 # prelude to the stop, never a silent degradation.
 message  = "The aggregate system is not square ({n_eq} equations, {n_endog} endogenous variables) — no reduction is possible; using the full system."
 see_also = ["/reference/solution"]
@@ -1031,7 +1031,7 @@ surface  = "print"
 docs     = "full"
 title    = "The ending steady state names a parameter"
 message  = "The `{section}:` section of the ending steady state names the parameter(s) {names}. A parameter keeps one value for the whole simulation, so only the initial steady state may pin or guess it."
-means    = """A parameter, `STEADY()` or plain, has one value in the initial steady state, along the path and in the ending steady state. The ending steady state and the path take every `STEADY()` value from the initial steady state. A value given in the `ending:` section would be used by the ending search alone, and the path would run under another one, so Helix stops instead. A permanent change between the two steady states belongs in an exogenous variable, whose path moves from its initial to its ending value."""
+means    = """A parameter, `STEADY()` or plain, has one value in the initial steady state, along the path, and in the ending steady state. The ending steady state and the path take every `STEADY()` value from the initial steady state. A value given in the `ending:` section would be used by the ending search alone, and the path would run under another one, so Helix stops instead. A permanent change between the two steady states belongs in an exogenous variable, whose path moves from its initial to its ending value."""
 do       = [
   "Remove the parameter from `fixed:` and `guesses:` of the `ending:` section.",
   "If the parameter is meant to change between the two steady states, make it an exogenous variable, and give its ending value under `fixed:` of the `ending:` section.",
@@ -1050,7 +1050,7 @@ message  = "Parameter '{p}' = \"{s}\": `STEADY(...)` cannot be part of an expres
 means    = """A parameter computed from steady-state values is itself a result of the steady-state search, so its formula belongs where steady-state values are set: the `fixed:` section. Parameter values are evaluated before any steady state exists."""
 do       = [
   "Give the parameter the value `STEADY()`.",
-  "Put the formula in the initial steady state's `fixed:` section, for example `<name>: \"(r + δ)*K/mc\"`, and pin the variables it uses (here `r`, `K` and `mc`) there too.",
+  "Put the formula in the initial steady state's `fixed:` section, for example `<name>: \"(r + δ)*K/mc\"`, and pin the variables it uses (here `r`, `K`, and `mc`) there too.",
 ]
 see_also = ["/reference/parameters#steady-parameters-found-in-the-steady-state", "/reference/steady-state#fixed"]
 
@@ -1118,22 +1118,6 @@ see_also = ["/reference/agent-blocks#representative-or-heterogeneous"]
 sigma   = "equations contain Σ({vars}) but no heterogeneous agent has `state_spec:`. Either add a heterogeneity dimension or remove the Σ(...) aggregator."
 fields  = "a heterogeneous agent has {fields} but no `state_spec:`. Either add states or remove these fields."
 
-["HX-PARSE-VAR-DUPLICATE"]
-stage    = "parse"
-severity = "stops_solve"
-surface  = "print"
-docs     = "compact"
-title    = "Variable declared twice"
-message  = "`aggregate_block.endogenous_vars:` declares '{name}' more than once. Every variable is declared exactly once; remove the duplicate entry."
-
-["HX-PARSE-AGG-UNDECLARED"]
-stage    = "parse"
-severity = "stops_solve"
-surface  = "print"
-docs     = "compact"
-title    = "Aggregate variable not declared"
-message  = "Heterogeneous block '{b}' aggregates `{name}` (its `aggregates:` entry names `aggregate_var: \"{name}\"`), but `aggregate_block.endogenous_vars:` does not declare it. Every Σ-aggregate is an in-system variable — list it there like any other aggregate-level variable."
-
 ["HX-PARSE-AGG-CLASH"]
 stage    = "parse"
 severity = "stops_solve"
@@ -1180,7 +1164,7 @@ severity = "stops_solve"
 surface  = "print"
 docs     = "compact"
 title    = "Σ(...) in an aggregate equation"
-message  = "`Σ(...)` may not appear in `aggregate_block.equations:` — declare the aggregator in the heterogeneous block's `aggregates:` (an entry with `aggregate_var: \"<name>\"` and `expression: \"<name> = Σ(<expr>)\"`), declare `<name>` in `endogenous_vars:`, then reference `<name>` in your aggregate equation. Offending equation: {eq}"
+message  = "`Σ(…)` may appear only as the whole right-hand side of an entry under `aggregates:` of a heterogeneous agent. Offending equation: {eq}"
 
 # ── G5 · Functions & symbols ─────────────────────────────────────────────────
 
@@ -1217,7 +1201,7 @@ surface  = "print"
 docs     = "full"
 title    = "Function not allowed in a model expression"
 message  = "{where}: `{name}(…)` is not a function a model may call."
-means    = """A model expression may call the arithmetic operators; the functions `exp`, `log` (also `ln`), `log10`, `log2`, `sqrt`, `cbrt`, `abs` and `sign`, which every stage of the solve supports; Helix's own `Σ`, `STEADY` and `HETERO`; and the functions defined in the model's function file. A declared variable followed by a whole number in parentheses, such as `K(-1)`, is a time shift, not a call. Nothing else can be reached from a model file: it is read as mathematics, not run as Julia code."""
+means    = """A model expression may call the arithmetic operators; the functions `exp`, `log` (also `ln`), `log10`, `log2`, `sqrt`, `cbrt`, `abs`, and `sign`, which every stage of the solve supports; Helix's own `Σ`, `STEADY`, and `HETERO`; and the functions defined in the model's function file. A declared variable followed by a whole number in parentheses, such as `K(-1)`, is a time shift, not a call. Nothing else can be reached from a model file: it is read as mathematics, not run as Julia code."""
 do       = [
   "If the name is a variable, check that it is declared, and that the shift is a whole number: `K(-1)`, not `K(-h)`. Parameters cannot be shifted.",
   "If it is a function you wrote, define it in the file named by `function_file:`. Models with a function file run on your own computer.",
@@ -1232,7 +1216,7 @@ surface  = "print"
 docs     = "full"
 title    = "Expression not allowed in a model file"
 message  = "{where}: {what}"
-means    = """A model file is read as mathematics: numbers, the model's names, time shifts such as `K(-1)`, arithmetic and the allowed functions, with one `=` between the two sides of an equation and a comparison such as `>=` only as the whole of a constraint. Other Julia syntax has no meaning in a model, and is refused, so that a model file can never run code."""
+means    = """A model file is read as mathematics: numbers, the model's names, time shifts such as `K(-1)`, arithmetic, and the allowed functions, with one `=` between the two sides of an equation and a comparison such as `>=` only as the whole of a constraint. Other Julia syntax has no meaning in a model, and is refused, so that a model file can never run code."""
 do       = [
   "Rewrite the expression in that form. A calculation that needs more of Julia belongs in a function in the model's function file.",
   "Check the quoting in the YAML: each expression is one string, and a stray quote or bracket can turn it into something else.",
@@ -1295,7 +1279,7 @@ message  = "The path of '{sym}': {issue}"
 ["HX-PARSE-EXOGPATH".variants.issue]
 not_call = "`path: {got}` is not a function call. A path is a number, for a variable that stays at one value; a vector, with one number for each period, as in `[1.01, 1.005, 1.0]`; or a function call with its parentheses: `ar1_path(z_0 = 1.0, z_1 = 0.9, σ_e = 0.01)`, or `my_path()` for a function of the function file."
 not_fn = "the call `{call}` returned {got}. A path function returns a function of the number of periods, and that function returns the path as a vector."
-type = "`path:` takes a number, a vector or a function call; got {got}."
+type = "`path:` takes a number, a vector, or a function call; got {got}."
 not_vector = "`{raw}` is not a vector. A vector is written as Julia writes it, with commas between its entries: `[1.01, 1.005, 1.0]`."
 element = "the entry `{s}` of the vector could not be evaluated. An entry is a number, or an expression in parameters whose values the file gives."
 empty = "the vector under `path:` is empty."
@@ -1572,7 +1556,7 @@ stage    = "parse"
 severity = "stops_solve"
 surface  = "print"
 docs     = "compact"
-title    = "A state's grid, transition and process"
+title    = "A state's grid, transition, and process"
 message  = "State '{d}': {issue}"
 
 ["HX-PARSE-DIM-STATESPEC".variants.issue]
@@ -1750,7 +1734,7 @@ message  = "Dimension '{d}': transition matrix is periodic. GCD of cycle lengths
 means    = """A periodic chain moves through its states in cycles: the greatest common divisor of its cycle lengths is larger than one. Its distribution then oscillates rather than settling, so the long-run distribution is not the limit of the chain, and Helix's distribution calculations rely on that limit."""
 do       = [
   "Give some state a positive probability of staying where it is. A nonzero diagonal entry removes the periodicity.",
-  "If the cycle is intended, as with ageing, make the dimension leaky: let the last row sum to less than one, and say in the agent's `entry:` section where entrants start along it. The OLG tutorial does this.",
+  "If the cycle is intended, as with aging, make the dimension leaky: let the last row sum to less than one, and say in the agent's `entry:` section where entrants start along it. The OLG tutorial does this.",
 ]
 see_also = ["/reference/agent-blocks#kinds-of-transition", "/tutorials/olg"]
 
@@ -1771,6 +1755,7 @@ sum     = "{key} sums to {got}, must sum to 1."
 not_vec = "expected a numeric vector, got {got}."
 not_f64 = "could not convert all entries to Float64. Got: {raw}."
 bare = "{key} is the name '{name}', which is neither a vector nor a function call. Write the vector out, or call a function of the function file with its parentheses, as in `{name}()`."
+param = "the entry `{s}` of {key} uses `{name}`, which is not a parameter with a value in the model file. An entry is a number, or an expression in such parameters; the shares are fixed when the model is read, before the steady state calibrates any parameter."
 
 # ── G11 · Distribution layer & regimes ───────────────────────────────────────
 
@@ -1784,7 +1769,7 @@ headline = "Dimension '{d}': distribution field incompatible with its transition
 message  = "Dimension '{d}': {case}"
 means    = """Helix sorts each exogenous transition into one of four kinds, and each kind determines its distribution in one way. A frozen transition (the identity) determines nothing, so the shares come from `equilibrium_distribution`. An ergodic transition (rows summing to one) determines its own distribution, so nothing is supplied. A leaky transition (some rows summing to less than one) loses mass; the agent's `entry:` section says where entrants start along it. A dynamic transition (one that uses model variables) moves its distribution from period to period, and nothing can be supplied. This message means that `equilibrium_distribution` is missing on a frozen dimension, or given on a dimension whose kind determines its own distribution."""
 do       = [
-  "Find the kind in the message: a frozen dimension takes `equilibrium_distribution`; an ergodic, a leaky or a dynamic one does not.",
+  "Find the kind in the message: a frozen dimension takes `equilibrium_distribution`; an ergodic, a leaky, or a dynamic one does not.",
   "If the kind itself is wrong, for example because rows sum to 0.999 by rounding and make the dimension leaky, correct the matrix rather than the field.",
 ]
 see_also = ["/reference/agent-blocks#kinds-of-transition", "HX-PARSE-ENTRY"]
@@ -1845,8 +1830,8 @@ title    = "The entry: section does not fit the agent"
 message  = "The `entry:` section: {issue}"
 see_also = ["HX-SS-ENTRY-VALUE", "/reference/agent-blocks#kinds-of-transition"]
 ["HX-PARSE-ENTRY".variants.issue]
-not_map        = "it must be a map with the keys `mass`, `growth` and `distribution` (got {got})."
-key            = "unknown key(s) {keys}. The section takes `mass`, `growth` and `distribution`."
+not_map        = "it must be a map with the keys `mass`, `growth`, and `distribution` (got {got})."
+key            = "unknown key(s) {keys}. The section takes `mass`, `growth`, and `distribution`."
 rep            = "agent '{b}' is a representative agent. It has no distribution, so no agent enters it. Remove the section."
 gridless       = "agent '{b}' has no grid along its states. It has no distribution, so no agent enters it. Remove the section."
 no_exit        = "no agent leaves this agent's distribution: no state has a transition matrix with a row that sums to less than one, so no agent can enter. Remove the section, or give a state along which agents leave."
@@ -1884,7 +1869,7 @@ see_also = ["HX-PARSE-ENTRY"]
 ["HX-SS-ENTRY-VALUE".variants.issue]
 mass        = "the entry mass `mass` is {got}. It must be a finite number of at least zero."
 mass_default = "the entry mass is {got}. With `mass` left out, entrants replace whoever left, `b = g − 1ᵀS`, and with `growth` = {g} more than that share of agents survive, so the mass would be negative. Raise `growth`, or give `mass`."
-growth      = "the normalisation `growth` is {got}. It must be a finite number above zero."
+growth      = "the normalization `growth` is {got}. It must be a finite number above zero."
 scalar_type = "`{key}` evaluated to a {got}. It must be a number."
 dist_type   = "the function given as `distribution` returned a {got}. It must return an array of numbers."
 dist_shape  = "the function given as `distribution` returned an array of size {got}. It must have one axis per state, in the order in which the states are declared: {want}."
@@ -2042,7 +2027,7 @@ do       = [
   "Nothing needs to be done. The build continues correctly.",
   "To try the closed form again, raise or remove the limit: `Helix.set_symbolic_solve_timeout!(Inf)`.",
 ]
-see_also = ["/reference/the-method#the-heterogeneous-agent-iteration"]
+see_also = ["/reference/the-method#the-heterogeneous-agent-problem"]
 
 # ── G5 · comp_constraints ────────────────────────────────────────────────────
 
@@ -2476,7 +2461,7 @@ severity = "advisory"
 surface  = "log"
 docs     = "compact"
 title    = "Non-square LM counts (log record)"
-message  = "LM system may be non-square: {n_unknowns} unknowns ({n_endog} endogenous + {n_params} STEADY parameters) vs {n_resid} equations. Proceeding; least-squares minimises ‖F‖²."
+message  = "LM system may be non-square: {n_unknowns} unknowns ({n_endog} endogenous + {n_params} STEADY parameters) vs {n_resid} equations. Proceeding; least-squares minimizes ‖F‖²."
 
 ["HX-SS-EVAL-EXPR"]
 stage    = "steady_state"
@@ -2613,6 +2598,7 @@ message  = "Available: {available}."
 ["HX-RES-VAR-NOTFOUND".variants.where]
 sequences     = "solved.sequences"
 steady_states = "either steady state"
+compare_sequences = "the sequences of the compared model"
 
 ["HX-RES-EMPTY-VARLIST"]
 stage    = "results"
@@ -2750,7 +2736,7 @@ docs     = "full"
 title    = "Jacobian input not an endogenous variable"
 headline = "Input :{input} is not an endogenous variable"
 message  = "Available: {available}. Exogenous shock variables are not supported as inputs — perturb the endogenous variable they act through."
-means    = """`plot_ss_policy_jacobian` differentiates the household's policies with respect to an aggregate variable that the household sees, such as the interest rate, the wage, dividends or taxes. A shock reaches the household only through such variables, so the response to that variable is the shock's effect on the household."""
+means    = """`plot_ss_policy_jacobian` differentiates the household's policies with respect to an aggregate variable that the household sees, such as the interest rate, the wage, dividends, or taxes. A shock reaches the household only through such variables, so the response to that variable is the shock's effect on the household."""
 do       = [
   "Choose the endogenous variable through which the shock acts, and pass it as `input`.",
 ]
@@ -2856,32 +2842,20 @@ docs     = "full"
 title    = "The steady-state Jacobian cannot be solved"
 headline = "The perturbation solve has no solution to return"
 message  = "{issue}"
-means    = """A first-order impulse response is one linear solve with the Jacobian of the model at the steady state. The solve needs a Jacobian whose entries are all finite and whose system has a solution. When an entry is not a number, or when the system cannot be solved even by a QR factorization, there is no impulse response to return, and Helix stops instead of returning numbers that mean nothing."""
+means    = """A first-order impulse response is one linear solve with the Jacobian of the model at the steady state. The solve needs a Jacobian whose entries are all finite and whose system has a solution. When an entry is not a number, there is no impulse response to return. When the Jacobian is singular, the linearized model does not determine its variables uniquely: there are many responses, and a factorization would return one of them by chance. Helix decides this on a measure of the matrix (the factorization finds it singular, or its condition number is above 1e10), and stops in every such case instead of returning numbers that mean nothing."""
 do       = [
   "Check the steady state first. A steady state that the search did not find (HX-SS-NOCONV) gives a Jacobian that cannot be used.",
   "Check for an equation that divides by a variable whose steady-state value is zero, or takes the logarithm or a power of one.",
   "Check that the model has as many independent equations as variables in the transition. Two equations that say the same thing make the Jacobian singular.",
+  "Check whether a variable is determined only up to a constant, such as a price level that no equation pins down, and add the equation that pins it.",
+  "When the message says that the response is not determined, check the policy rule first. An interest-rate rule that responds to inflation by less than one for one leaves the standard New Keynesian model indeterminate, and in a model with hand-to-mouth households the condition can be the reverse. Check also for a variable that no equation brings back to its steady state, such as government debt with no fiscal rule.",
 ]
 see_also = ["HX-SS-NOCONV", "/reference/solution#method"]
 
 ["HX-TR-PERT-SINGULAR".variants.issue]
 nonfinite = "The steady-state Jacobian has {n} entries that are not finite numbers, out of {total}. A Jacobian with such entries has no solution."
-unsolved  = "The linear system for shock {shock} could not be solved: the QR factorization of the steady-state Jacobian leaves a relative residual of {relres_qr}, above the 1e-6 that Helix accepts. The steady-state Jacobian is singular, and the shock asks for a response that the linearized model cannot give."
-
-["HX-TR-PERT-SINGULAR-QR"]
-stage    = "transition"
-severity = "advisory"
-surface  = "print"
-docs     = "full"
-title    = "Singular steady-state Jacobian solved by a QR"
-headline = "The steady-state Jacobian is singular; shock {shock} was solved by a QR"
-message  = "The LU factorization found the steady-state Jacobian singular. Helix factorized it with a sparse QR instead and reached a relative residual of {relres_qr}, so the impulse responses below solve the linearized model. A singular Jacobian means that the linearized model has more than one solution, and the QR returns one of them."
-means    = """A first-order impulse response is one linear solve with the Jacobian of the model at the steady state. When that Jacobian is singular, the linearized model does not determine its variables uniquely: a direction exists along which the variables can move without violating any equation. The QR factorization returns a solution with no movement along that direction. Whether that is the solution you want depends on the model."""
-do       = [
-  "Check whether a variable is determined only up to a constant, such as a price level that no equation pins down, and add the equation that pins it.",
-  "Compare with `method: perfect_foresight`, which reports a singular Jacobian in its own way.",
-]
-see_also = ["HX-TR-PERT-SINGULAR", "/reference/solution#method"]
+unsolved  = "The linear system for shock {shock} could not be solved: the LU back-solve did not verify, and the QR factorization of the steady-state Jacobian leaves a relative residual of {relres_qr}, above the 1e-6 that Helix accepts. The Jacobian is not singular by Helix's measure, so this is a numerical failure of the factorizations and would be worth reporting."
+indeterminate = "The response to shock {shock} is not determined. The steady-state Jacobian is singular ({how}). A Jacobian that is singular means that the linearized model has more than one bounded solution: a path exists along which the variables can move with no shock and without violating any equation. Any impulse response Helix could compute would be one of these solutions, chosen by rounding error, so Helix returns none. The model is indeterminate or has a unit root."
 
 ["HX-TR-PERT-LU-FALLBACK"]
 stage    = "transition"
@@ -2941,7 +2915,7 @@ surface  = "print"
 docs     = "full"
 title    = "Malformed entry"
 message  = "{issue}"
-means    = """Every list in an agent, and the list of markets, holds entries with the same three fields: an optional `description:`, a field that names the entry's variable, and an `expression:`. The variable field is named for the list: `policy`, `multiplier`, `defined_var`, `aggregate_var` or `clearing_var`. State entries have their own keys, listed on the Agent blocks page. A key outside these is a misspelling or a key in the wrong place."""
+means    = """Every list in an agent, and the list of markets, holds entries with the same three fields: an optional `description:`, a field that names the entry's variable, and an `expression:`. The variable field is named for the list: `policy`, `multiplier`, `defined_var`, `aggregate_var`, or `clearing_var`. State entries have their own keys, listed on the Agent blocks page. A key outside these is a misspelling or a key in the wrong place."""
 do       = [
   "Compare the entry with the keys listed on the Agent blocks page, and rename or remove the key the message names.",
   "Check the indentation. A key indented one level too far becomes a field of the entry above it.",
@@ -2963,7 +2937,7 @@ severity = "stops_solve"
 surface  = "print"
 docs     = "full"
 title    = "A variable has the name of a computational parameter"
-message  = "{where} declares the variable `{name}`. The names `T`, `ε`, `dx` and `n_v` belong to Helix's computational parameters and cannot name a variable."
+message  = "{where} declares the variable `{name}`. The names `T`, `ε`, `dx`, and `n_v` belong to Helix's computational parameters and cannot name a variable."
 means    = """Helix keeps four names for its computational parameters: `T` is the number of periods of the transition, `ε` is the tolerance, `dx` is the step of a numerical derivative, and `n_v` is the number of variables. A variable with one of these names cannot be told apart from the computational parameter inside an agent's problem. A parameter of the model may carry one of the four names; a variable may not."""
 do       = [
   "Rename the variable in its declaration and in every equation that uses it. For example, write transfers as `Tr` and taxes as `Tax`.",
@@ -3100,7 +3074,7 @@ surface  = "print"
 docs     = "full"
 title    = "An expression reads a name from inside another agent's problem"
 message  = "{where} reads `{name}`, which is {what} of agent '{agent}'. A name from inside the problem of a heterogeneous agent can be read only in the entries of that agent. The other agents and the markets read the aggregates of the agent."
-means    = """The states, policies, multipliers and definitions of a heterogeneous agent take a different value for every individual agent. An equation of another agent, or of a market, holds one value in each period, so it cannot read such a name. It reads an aggregate of the heterogeneous agent, which is declared under `aggregates:` of that agent."""
+means    = """The states, policies, multipliers, and definitions of a heterogeneous agent take a different value for every individual agent. An equation of another agent, or of a market, holds one value in each period, so it cannot read such a name. It reads an aggregate of the heterogeneous agent, which is declared under `aggregates:` of that agent."""
 do       = [
   "Declare an aggregate under `aggregates:` of the heterogeneous agent, for example `C = Σ(c)`, and read `C` in the expression.",
   "If the name is a misspelling of another variable, correct it.",
@@ -3128,7 +3102,7 @@ surface  = "print"
 docs     = "full"
 title    = "A computational parameter or a solution setting has a value that Helix cannot use"
 message  = "{issue}"
-means    = """The computational parameters are given under `solution:`, in `computational_params:`. `T` is the number of periods of the transition, and `ε` is the tolerance of the solve. The settings `ss_reduction`, `transition_reduction` and `vfi_acceleration` each take `true` or `false`."""
+means    = """The computational parameters are given under `solution:`, in `computational_params:`. `T` is the number of periods of the transition, and `ε` is the tolerance of the solve. The settings `ss_reduction`, `transition_reduction`, and `vfi_acceleration` each take `true` or `false`."""
 do       = [
   "Correct the value that the message names.",
   "A computational parameter that is left out takes its default value.",
@@ -3199,7 +3173,7 @@ title    = "An entry has a variable without an equation, or an equation without 
 message  = "{where}: {issue}"
 means    = """Every entry of an agent, and every market, pairs one variable with one equation: the entry names the variable that it determines, and gives the equation that determines it. An entry with only one of the two would leave the model with a variable that no equation determines, or with an equation that determines no variable."""
 do       = [
-  "Complete the entry: name the variable under its field (`policy`, `multiplier`, `defined_var`, `aggregate_var` or `clearing_var`) and give the equation under `expression:`.",
+  "Complete the entry: name the variable under its field (`policy`, `multiplier`, `defined_var`, `aggregate_var`, or `clearing_var`) and give the equation under `expression:`.",
   "If the entry was left half-written, remove it.",
 ]
 see_also = ["/reference/writing-a-model#agents-in-markets", "/reference/agent-blocks"]
@@ -3298,7 +3272,7 @@ do       = [
 see_also = ["/reference/steady-state"]
 
 # ── The site's solver service (src/server; LAUNCH Track B1, 2026-10-02) ─────
-# Refusals and limits of the server behind the website. On our servers (the
+# Refusals and limits of the server behind the website. On Helix servers (the
 # default; a bare `web/backend/server.jl`) a model file must stand alone and
 # the limits apply; started in local mode (`Helix.serve()`, web/start.sh) the
 # server is the user's own and neither applies. HX-SITE-FUNCTION-FILE and
@@ -3310,9 +3284,9 @@ stage    = "parse"
 severity = "stops_solve"
 surface  = "print"
 docs     = "full"
-title    = "Function file refused on our servers"
-message  = "This model names a function file, `{file}`. The solver on our servers runs model files written entirely in YAML, and does not run Julia code. Solve this model on your own computer instead."
-means    = """A function file holds Julia code that the model calls. Running code sent from the internet on a shared machine is not safe, so the solver on our servers refuses a model that names a function file, before the solve starts. On your own computer, the function file is read from your files and the model solves as usual."""
+title    = "Function file refused on Helix servers"
+message  = "This model names a function file, `{file}`. The solver on Helix servers runs model files written entirely in YAML, and does not run Julia code. Solve this model on your own computer instead."
+means    = """A function file holds Julia code that the model calls. Running code sent from the internet on a shared machine is not safe, so the solver on Helix servers refuses a model that names a function file, before the solve starts. On your own computer, the function file is read from your files and the model solves as usual."""
 do       = [
   "Solve the model on your own computer: with Helix installed there, start the website with `Helix.serve()`, or solve the model from Julia.",
   "If the model does not use functions of its own, delete the `function_file:` line.",
@@ -3324,9 +3298,9 @@ stage    = "parse"
 severity = "stops_solve"
 surface  = "print"
 docs     = "full"
-title    = "Saved steady state refused on our servers"
-message  = "The {label} steady state has a `use:` entry that names a location, which reads a saved steady state from the computer that solves the model. The solver on our servers has no access to your files."
-means    = """`use: <location>` names a `.helixss` file written by `save_steady_state`, or a folder written by `save_results`. On our servers, the model file is the only thing Helix receives, so there is no such file to read. The entry is refused before the solve starts. `use: saved` is allowed: it reads only Helix's own saved steady states, such as those of the tutorials."""
+title    = "Saved steady state refused on Helix servers"
+message  = "The {label} steady state has a `use:` entry that names a location, which reads a saved steady state from the computer that solves the model. The solver on Helix servers has no access to your files."
+means    = """`use: <location>` names a `.helixss` file written by `save_steady_state`, or a folder written by `save_results`. On Helix servers, the model file is the only thing Helix receives, so there is no such file to read. The entry is refused before the solve starts. `use: saved` is allowed: it reads only Helix's own saved steady states, such as those of the tutorials."""
 do       = [
   "Replace `use:` with `fixed:` and `guesses:` entries, so that Helix searches for the steady state.",
   "If the model is a tutorial or close to one, try `use: saved`.",
@@ -3367,8 +3341,8 @@ stage    = "parse"
 severity = "stops_solve"
 surface  = "print"
 docs     = "full"
-title    = "Model file too large for our servers"
-message  = "The model file is larger than the solver on our servers accepts ({limit})."
+title    = "Model file too large for Helix servers"
+message  = "The model file is larger than the solver on Helix servers accepts ({limit})."
 means    = """The model files of the tutorials are well under the limit. The limit keeps a single request from occupying the machine that everyone shares. On your own computer, there is no such limit."""
 do       = [
   "Check that the file holds one model, written once.",
@@ -3385,9 +3359,9 @@ stage    = "parse"
 severity = "stops_solve"
 surface  = "print"
 docs     = "full"
-title    = "Model too large for our servers"
-message  = "This model needs about {need} of memory to solve, more than a solver on our servers has ({limit})."
-means    = """Each workspace on our servers gets a solver of a fixed size. Before one is started, the size of the model's household grids, its horizon T, its aggregates and its constraints give an estimate of the memory its solve needs; a model above the largest solver is refused here rather than left to run out of memory part way through."""
+title    = "Model too large for Helix servers"
+message  = "This model needs about {need} of memory to solve, more than a solver on Helix servers has ({limit})."
+means    = """Each workspace on Helix servers gets a solver of a fixed size. Before one is started, the size of the model's household grids, its horizon T, its aggregates, and its constraints give an estimate of the memory its solve needs; a model above the largest solver is refused here rather than left to run out of memory part way through."""
 do       = [
   "Solve the model on your own computer, where the limit is your computer's memory.",
   "Or make it smaller here: fewer grid points, or a shorter horizon T.",
@@ -3404,7 +3378,7 @@ severity = "stops_solve"
 surface  = "print"
 docs     = "full"
 title    = "Solve stopped: out of memory"
-message  = "The solve was stopped because the solver on our servers was about to run out of memory."
+message  = "The solve was stopped because the solver on Helix servers was about to run out of memory."
 means    = """The model needs more memory than the solver it was given. The estimate made before the solve started put it within the solver's size; this model's solve went past it."""
 do       = [
   "Solve the model on your own computer, where the limit is your computer's memory.",
@@ -3422,7 +3396,7 @@ severity = "stops_solve"
 surface  = "print"
 docs     = "full"
 title    = "The solver stopped during the solve"
-message  = "The solver on our servers stopped in the middle of this solve, most likely because the model needed more memory than it has."
+message  = "The solver on Helix servers stopped in the middle of this solve, most likely because the model needed more memory than it has."
 means    = """The solve's results are lost with the solver. The next solve starts a new one."""
 do       = [
   "Solve the model on your own computer, where the limit is your computer's memory.",
@@ -3441,9 +3415,9 @@ stage    = "parse"
 severity = "stops_solve"
 surface  = "print"
 docs     = "full"
-title    = "The solve was stopped by a restart of our servers"
-message  = "Our servers restarted while this solve was running, and the solve was stopped."
-means    = """Our servers restart when Helix is updated. Before a restart they wait for the solves that are running to finish, up to a set time. This solve was still running at the end of that time, so it was stopped, and its results are lost. The servers that replace them are already running."""
+title    = "The solve was stopped by a restart of Helix servers"
+message  = "Helix servers restarted while this solve was running, and the solve was stopped."
+means    = """Helix servers restart when Helix is updated. Before a restart they wait for the solves that are running to finish, up to a set time. This solve was still running at the end of that time, so it was stopped, and its results are lost. The servers that replace them are already running."""
 do       = [
   "Solve the model again.",
   "Or solve it on your own computer, where nothing restarts it.",
@@ -3455,9 +3429,9 @@ stage    = "parse"
 severity = "stops_solve"
 surface  = "print"
 docs     = "full"
-title    = "Our servers are busy"
-message  = "{n} models are already waiting to be solved on our servers, which is as many as the queue holds. Try again in a few minutes."
-means    = """Our servers solve one model at a time, and the models waiting for their turn form a queue. When the queue is full, a new model is refused rather than left waiting without an answer."""
+title    = "Helix servers are busy"
+message  = "{n} models are already waiting to be solved on Helix servers, which is as many as the queue holds. Try again in a few minutes."
+means    = """Helix servers solve one model at a time, and the models waiting for their turn form a queue. When the queue is full, a new model is refused rather than left waiting without an answer."""
 do       = [
   "Try again in a few minutes.",
   "Or solve the model on your own computer, where it does not wait for other models.",
@@ -3472,9 +3446,9 @@ stage    = "parse"
 severity = "stops_solve"
 surface  = "print"
 docs     = "full"
-title    = "No solver free on our servers"
-message  = "Our servers have started as many solvers as they can for now, so this workspace has none yet. Try again in a few minutes."
-means    = """Each workspace on our servers gets a solver of its own, which is kept for the workspace while it is in use. The number started in an hour is limited, both in all and for one visitor, so that the service stays within its means."""
+title    = "No solver free on Helix servers"
+message  = "Helix servers have started as many solvers as they can for now, so this workspace has none yet. Try again in a few minutes."
+means    = """Each workspace on Helix servers gets a solver of its own, which is kept for the workspace while it is in use. The number started in an hour is limited, both in all and for one visitor, so that the service stays within its means."""
 do       = [
   "Try again in a few minutes.",
   "Or solve the model on your own computer, where there is no such limit.",
@@ -3489,8 +3463,8 @@ severity = "stops_solve"
 surface  = "print"
 docs     = "full"
 title    = "Solver could not be started"
-message  = "Our servers could not start a solver for this workspace. Try again in a few minutes."
-means    = """Each workspace on our servers gets a solver of its own. Starting one failed, which is a problem on our side and not with the model."""
+message  = "Helix servers could not start a solver for this workspace. Try again in a few minutes."
+means    = """Each workspace on Helix servers gets a solver of its own. Starting one failed, which is a problem on our side and not with the model."""
 do       = [
   "Try again in a few minutes.",
   "Or solve the model on your own computer.",
@@ -3503,11 +3477,11 @@ severity = "progress"
 surface  = "print"
 docs     = "full"
 title    = "Solve stopped at the time limit (progress closer)"
-# The closer the job runner prints when a solve on our servers reaches its
+# The closer the job runner prints when a solve on Helix servers reaches its
 # time limit. The stop is cooperative, like HX-RUN-STOPPED: it lands at the
 # next stage boundary or heartbeat check after the limit passes.
-message  = "■ The solve reached the time limit on our servers ({limit}) and was stopped."
-means    = """A solve on our servers runs for a limited time, so that the machine stays available to everyone. When the limit passes, the solve stops at its next check, in the same way as when you press Stop solve. On your own computer, there is no time limit."""
+message  = "■ The solve reached the time limit on Helix servers ({limit}) and was stopped."
+means    = """A solve on Helix servers runs for a limited time, so that the machine stays available to everyone. When the limit passes, the solve stops at its next check, in the same way as when you press Stop solve. On your own computer, there is no time limit."""
 do       = [
   "Solve the model on your own computer, where there is no time limit.",
 ]

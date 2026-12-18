@@ -2198,7 +2198,7 @@ the cell's own entry is right; on a PINNED axis tomorrow's value is the bound
 while the cell index is TODAY's state (`<state>_prev`) — so E[V'] must be read
 at the bound, the same value for every cell along that axis. E.g. two-asset
 branch [a free, b binds]: cell (b(-1) = b_i, a' = a_j) uses E[V'(b_min, a_j)],
-not E[V'(b_i, a_j)] (shade-econ's liquid-constrained step: `W[:, 0:1, :]`).
+not E[V'(b_i, a_j)].
 A bound between gridpoints is read by linear interpolation along that axis;
 a bound outside the grid is an error. No pinned ESV ⇒ `EV` unchanged.
 """
@@ -2229,7 +2229,7 @@ end
 Cells (endogenous cells × exog, as `x_stage1`) where a branch's Stage-1 output is
 unusable: every cell of an interpolation unit that holds a non-finite value in any
 Stage-1 unknown, or whose free-ESV knots are not sorted along their axis. The unit
-is a fibre (fixed pinned coordinates and exog index, the whole free axis) in a
+is a fiber (fixed pinned coordinates and exog index, the whole free axis) in a
 branch with pinned ESVs and one free ESV, else the exog column — see
 `_run_branch_runtime!`.
 """
@@ -3767,7 +3767,7 @@ call and selects per-cell by KKT feasibility (`_select_branch_outputs`).
 
 For N=1, M=1 (KS / OneAsset) this produces 2 branches: slack ([F]) and
 binding ([T]). The selection rule, generalized for M>1, collapses to the
-familiar "max with bound" behaviour at N=1, M=1 modulo solver tolerance —
+familiar "max with bound" behavior at N=1, M=1 modulo solver tolerance —
 which is the validation target.
 """
 function _compile_het_block_branching(block,

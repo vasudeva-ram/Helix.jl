@@ -13,7 +13,7 @@
 #   (g) an error inside the steady-state residual that no trial point can cause
 #       (HX-SS-RESIDUAL-THREW) against one that a trial point can;
 #   (h) a singular or non-finite steady-state Jacobian on the perturbation path
-#       (HX-TR-PERT-SINGULAR, HX-TR-PERT-SINGULAR-QR);
+#       (HX-TR-PERT-SINGULAR: a singular Jacobian always stops the solve);
 #   (i) after a failed search, the unknowns it was solving for
 #       (HX-SS-NOCONV-UNKNOWNS);
 #   (j) the caches: the Stage 3 cache keeps finite solutions only, each
@@ -261,17 +261,29 @@ error_in_task() = abs([1.0 2.0])   # a MethodError, thrown inside a task
         @test Helix._pert_factorize(sing) === nothing
         @test Helix._pert_factorize(sparse([2.0 1.0; 1.0 3.0])) !== nothing
         @test_throws "HX-TR-PERT-SINGULAR" Helix._pert_factorize(sparse([1.0 NaN; 2.0 4.0]))
-        # singular and consistent: the QR returns a solution, with a warning
+        # singular: the solve stops whether or not the system is consistent,
+        # with the same message (2026-12-16; before, a consistent system got a
+        # QR step and a warning)
         b  = [1.0, 2.0]
-        dx = @test_logs (:warn,) match_mode = :any Helix._checked_backsolve(
+        @test_throws "not determined" Helix._checked_backsolve(
             nothing, sing, b, Ref{Any}(nothing), :Z)
-        @test norm(sing * dx + b) <= 1e-10
-        # singular and inconsistent: nothing to return
-        @test_throws "HX-TR-PERT-SINGULAR" Helix._checked_backsolve(
+        @test_throws "not determined" Helix._checked_backsolve(
             nothing, sing, [1.0, 0.0], Ref{Any}(nothing), :Z)
         # a sound factorization is used as before
         A  = sparse([2.0 1.0; 1.0 3.0])
         dx = Helix._checked_backsolve(Helix._pert_factorize(A), A, b, Ref{Any}(nothing), :Z)
+        @test A * dx ≈ -b
+        # a failed LU check on a Jacobian that is singular to rounding: the
+        # response is not determined, and no QR step is returned (2026-12-16)
+        near = sparse([1.0 1.0; 1.0 1.0 + 1e-15])
+        wrong_lu = Helix._pert_factorize(sparse([1.0 0.0; 0.0 1.0]))   # fails the check on `near`
+        @test Helix._cond_lower_bound(qr(near), near) > Helix._PERT_SINGULAR_COND
+        @test_throws "not determined" Helix._checked_backsolve(
+            wrong_lu, near, [1.0, 1.0], Ref{Any}(nothing), :Z)
+        # a failed LU check on a well-conditioned Jacobian: the QR step, with the advisory
+        @test Helix._cond_lower_bound(qr(A), A) < 1e3
+        dx = @test_logs (:warn,) match_mode = :any Helix._checked_backsolve(
+            wrong_lu, A, b, Ref{Any}(nothing), :Z)
         @test A * dx ≈ -b
     end
 end

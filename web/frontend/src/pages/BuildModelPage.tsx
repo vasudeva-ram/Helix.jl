@@ -7,13 +7,24 @@ import { parseYaml } from '../lib/yamlParser'
 import { exampleYaml } from '../lib/exampleModels'
 import Workspace, { type WorkspaceModel } from '../components/workspace/Workspace'
 import { useServerMode } from '../hooks/useServerMode'
-import { TUTORIALS } from './TutorialsPage'
+import { TUTORIALS, SECTIONS as TUTORIAL_SECTIONS } from './TutorialsPage'
+import './site.css'
 
-/** The model file of every tutorial, in the order of the Tutorials page,
+/** The model file of every tutorial, in the groups and the order of the Tutorials page,
     for "Open a tutorial model": the model alone, without its tutorial. */
-const TUTORIAL_MODELS = TUTORIALS
-  .map(t => ({ label: t.title, path: t.source.replace(/\.md$/, '.yaml') }))
-  .filter(m => exampleYaml(m.path) !== undefined)
+const TUTORIAL_GROUPS = TUTORIAL_SECTIONS.map(g => ({
+  name: g.name,
+  models: g.slugs
+    .map(slug => TUTORIALS.find(t => t.slug === slug)!)
+    .map(t => ({
+      label: t.title, het: t.het,
+      number: String(TUTORIALS.indexOf(t) + 1).padStart(2, '0'),
+      // The version calibrated with STEADY() where the tutorial has one,
+      // not the one with every parameter written out (Vasudeva 2026-12-14).
+      path: [t.source.replace(/\.md$/, '-Calibration.yaml'), t.source.replace(/\.md$/, '.yaml')].find(p => exampleYaml(p) !== undefined) ?? '',
+    }))
+    .filter(m => exampleYaml(m.path) !== undefined),
+})).filter(g => g.models.length > 0)
 
 // The Workspace page (design notes §4, canvas 17a/17b/17c, 13a).
 //
@@ -39,6 +50,13 @@ export async function readModelFile(content: string, filename: string, _sessionI
 }
 
 // ── 17a — the entry screen ────────────────────────────────────────────────────
+//
+// The look round of 2026-12-14 (Helix-design/out/workspace-start.html,
+// PORTING.md section 4, row "Workspace, first screen"; text in REVIEW.md §70):
+// the title "Workspace", three columns under one rule (the shape of Ways to
+// run Helix), the tutorials as a grouped list in place of the drop-down, an
+// oxblood "Start building", and the note on compilation at the foot. The
+// facts are those of the page before. Styles: pages/site.css (.wss).
 
 function EntryScreen({
   onStart,
@@ -48,7 +66,7 @@ function EntryScreen({
   onUpload: (content: string, filename: string, tutorial?: boolean) => void
 }) {
   const inputId = useId()
-  const tutorialTitleId = useId()
+  const nameId = useId()
   const hosted = useServerMode() === 'hosted'
   const [name, setName] = useState('')
   const [pasting, setPasting] = useState(false)
@@ -61,109 +79,115 @@ function EntryScreen({
     reader.onload = ev => onUpload(ev.target?.result as string, file.name)
     reader.readAsText(file)
   }
+  const openTutorial = (path: string) => {
+    const text = exampleYaml(path)
+    if (text !== undefined) onUpload(text, path.split('/').pop() ?? path, true)
+  }
 
   return (
-    <div className="px-5 rail:px-[76px] py-10 rail:py-[46px] max-w-[1180px]">
-      <h1 className="wp-title mb-3">Build and solve models</h1>
-      <p className="wp-standfirst mb-9 max-w-[74ch]">
-        Build, edit, explore, and solve models in the browser.
-        Helix does not store any models on our servers.
-        To save a model, download it as a YAML file;
-        to continue working on a saved model, upload the file below.
-      </p>
-
-      <div className="grid gap-5 rail:grid-cols-3 items-stretch">
-        {/* Open a tutorial model: a tutorial's model alone, opened as if
-            uploaded, with no tutorial text beside it; under it, the way to the
-            tutorials themselves. This box replaces "Work through a tutorial"
-            (Vasudeva, 2026-11-12). */}
-        <div className="bg-paper border border-paper-rule rounded-wp-lg p-6 flex flex-col">
-          <h2 id={tutorialTitleId} className="wp-h2 mb-2">Open a tutorial model</h2>
-          <p className="text-[15.5px] leading-[1.65] text-ink-body mb-4">
-            Explore standard models in the DSGE literature based on our tutorial collection.
+    <div className="sp wss">
+      <div className="wrap">
+        <div className="wss-top">
+          <img src="/logo/helix-mark.svg" width={48} height={48} alt="" className="wss-mark" />
+          <h1>Workspace</h1>
+          <p className="standfirst">
+            Models are built, explored, and solved here, in the browser. A model can start from a tutorial,
+            from a model file saved earlier, or from an empty form.
           </p>
-          <select aria-labelledby={tutorialTitleId} className="select" value=""
-            onChange={e => {
-              const path = e.target.value
-              const text = exampleYaml(path)
-              if (text !== undefined) onUpload(text, path.split('/').pop() ?? path, true)
-            }}>
-            <option value="" disabled>Choose a model</option>
-            {TUTORIAL_MODELS.map(m => <option key={m.path} value={m.path}>{m.label}</option>)}
-          </select>
-          <p className="text-[15.5px] leading-[1.65] text-ink-body mt-6">
-            Want both the economics and the Helix models side-by-side?
-          </p>
-          <Link to="/tutorials" className="wp-link text-[15px] mt-1 self-start">Visit the tutorials page →</Link>
         </div>
 
-        {/* Open a model you have */}
-        <div className="bg-paper border border-paper-rule rounded-wp-lg p-6 flex flex-col">
-          <h2 className="wp-h2 mb-2">Open a saved model</h2>
-          <p className="text-[15.5px] leading-[1.65] text-ink-body mb-4">
-            Continue work on a previously saved Helix model by uploading the YAML file here.
-          </p>
-          {!pasting ? (
-            <>
-              <label
-                htmlFor={inputId}
-                onDragOver={e => { e.preventDefault(); setOver(true) }}
-                onDragLeave={() => setOver(false)}
-                onDrop={e => { e.preventDefault(); setOver(false); readFile(e.dataTransfer.files?.[0]) }}
-                className={`block border border-dashed rounded-wp-lg px-4 py-6 text-center cursor-pointer transition-colors ${
-                  over ? 'border-oxblood bg-oxblood-tint' : 'border-paper-rule bg-paper-2 hover:border-oxblood-border'
-                }`}
-              >
-                <div className="text-[15.5px] text-ink">Drop a .yaml file here</div>
-                <div className="font-plexmono text-[12px] text-oxblood mt-1">or choose one</div>
-                <input id={inputId} type="file" accept=".yaml,.yml" className="sr-only" onChange={e => readFile(e.target.files?.[0])} />
-              </label>
-              <p className="text-[14.5px] text-ink-muted mt-3">
-                You can also <button type="button" onClick={() => setPasting(true)} className="wp-link">paste YAML</button> directly.
-              </p>
-            </>
-          ) : (
-            <>
-              <textarea
-                className="input font-plexmono text-[13.5px] leading-[1.6] h-40 resize-y"
-                placeholder="name: my_model&#10;agents:&#10;  - agent_name: Household …"
-                value={pasted}
-                onChange={e => setPasted(e.target.value)}
-                autoFocus
-              />
-              <div className="flex gap-3 mt-3">
-                <button className="btn-primary" disabled={!pasted.trim()} onClick={() => onUpload(pasted, 'pasted.yaml')}>Open it</button>
-                <button className="btn-secondary" onClick={() => { setPasting(false); setPasted('') }}>Cancel</button>
-              </div>
-            </>
+        <div className="ways">
+          {/* A tutorial's model alone, opened as if uploaded, with no tutorial
+              text beside it (Vasudeva, 2026-11-12). */}
+          <section className="way" aria-labelledby="wss-tut">
+            <h2 id="wss-tut">Open a tutorial</h2>
+            <p>The models of the tutorial collection, from the DSGE literature, open here ready to be explored and solved.</p>
+            <div className="tlist">
+              {TUTORIAL_GROUPS.map(g => (
+                <div key={g.name} role="group" aria-label={g.name}>
+                  <p className="grp">{g.name}</p>
+                  <ul>
+                    {g.models.map(m => (
+                      <li key={m.path}>
+                        <button type="button" onClick={() => openTutorial(m.path)}>
+                          <span className="n" aria-hidden="true">{m.number}</span>
+                          <span className="nm">{m.label}</span>
+                          <span className="k">{m.het ? 'heterogeneous' : 'representative'}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <p className="small">To read the economics of a model beside it, each model can also be opened from its tutorial. <Link to="/tutorials">Tutorials</Link></p>
+          </section>
+
+          <div className="way-r">
+          <section className="way" aria-labelledby="wss-saved">
+            <h2 id="wss-saved">Open a saved model</h2>
+            <p>Helix does not store models. A model is saved by downloading it as a YAML file, and work on it continues by opening that file here.</p>
+            {!pasting ? (
+              <>
+                <label
+                  htmlFor={inputId}
+                  onDragOver={e => { e.preventDefault(); setOver(true) }}
+                  onDragLeave={() => setOver(false)}
+                  onDrop={e => { e.preventDefault(); setOver(false); readFile(e.dataTransfer.files?.[0]) }}
+                  className={`drop${over ? ' over' : ''}`}
+                >
+                  <span className="file">model.yaml</span>
+                  <span className="say">Drop a .yaml file here, or <span className="pick">choose one</span></span>
+                  <input id={inputId} type="file" accept=".yaml,.yml" className="sr-only" onChange={e => readFile(e.target.files?.[0])} />
+                </label>
+                <p className="small">YAML can also be <button type="button" className="lnk" onClick={() => setPasting(true)}>pasted directly</button>.</p>
+              </>
+            ) : (
+              <>
+                <textarea
+                  className="paste"
+                  aria-label="The YAML of the model"
+                  placeholder="name: my_model&#10;agents:&#10;  - agent_name: Household …"
+                  value={pasted}
+                  onChange={e => setPasted(e.target.value)}
+                  autoFocus
+                />
+                <div className="paste-acts">
+                  <button type="button" className="btn btn-primary" disabled={!pasted.trim()} onClick={() => onUpload(pasted, 'pasted.yaml')}>Open it</button>
+                  <button type="button" className="btn btn-line" onClick={() => { setPasting(false); setPasted('') }}>Cancel</button>
+                </div>
+              </>
+            )}
+            <p className="small">Models that need a function file with custom code are solved with Helix running on your own computer. <Link to="/ways-to-run">Ways to run Helix</Link></p>
+          </section>
+
+          <section className="way" aria-labelledby="wss-new">
+            <h2 id="wss-new">Build a new model</h2>
+            <p>An empty model opens in the form, which leads through the sections of a model one at a time.</p>
+            <label className="lbl" htmlFor={nameId}>Name of the model</label>
+            <input id={nameId} className="nm-field" placeholder="My model" value={name}
+              onChange={e => setName(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') onStart(name.trim() || 'Model Name') }} />
+            <p className="start"><button type="button" className="btn btn-primary" onClick={() => onStart(name.trim() || 'Model Name')}>Start building</button></p>
+            <p className="small">The page <Link to="/reference/writing-a-model">Writing a model in Helix</Link> provides a good introduction.</p>
+          </section>
+          </div>
+        </div>
+
+        <div className="wss-foot">
+          {/* A model of one's own on the servers: its own solver, compiled at its first solve. */}
+          {hosted && (
+            <div>
+              <h3>Compilation</h3>
+              <p>On Helix servers every solve runs on a fresh solver. The tutorial models are compiled in advance; any other model is compiled during its solve, which adds about ten to twenty seconds to the total solve time.</p>
+            </div>
           )}
-          <p className="text-[13.5px] text-paper-mute mt-auto pt-5 leading-[1.6]">
-            Models that require a function file with custom code must be solved with Helix running locally on your computer.
-          </p>
-        </div>
-
-        {/* Start from nothing */}
-        <div className="bg-paper border border-paper-rule rounded-wp-lg p-6 flex flex-col">
-          <h2 className="wp-h2 mb-2">Build a new model</h2>
-          <p className="text-[15.5px] leading-[1.65] text-ink-body mb-4">
-            Open an empty model, and use the intuitive form to guide you through the different model sections.
-          </p>
-          <label className="eyebrow mb-1.5">Name of the model</label>
-          <input className="input mb-4" placeholder="my model" value={name} onChange={e => setName(e.target.value)} />
-          <div className="mt-auto">
-            <button className="btn-workspace" onClick={() => onStart(name.trim() || 'my_model')}>Start building</button>
+          <div>
+            <h3>The model file</h3>
+            <p>The <Link to="/reference/yaml">YAML reference</Link> lists every key of the model file and the values it accepts.</p>
           </div>
         </div>
       </div>
-
-      {/* A model of one's own on our servers: its own solver, compiled at its first solve. */}
-      {hosted && (
-        <p className="text-[14.5px] leading-[1.65] text-ink-muted mt-6">
-          On our servers, every solve runs on a fresh solver. All the tutorials are
-          pre-compiled; user models are compiled during each solve,
-          which adds about ten to twenty seconds to the total solve time.
-        </p>
-      )}
     </div>
   )
 }

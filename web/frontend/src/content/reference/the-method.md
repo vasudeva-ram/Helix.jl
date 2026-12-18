@@ -57,7 +57,7 @@ The heterogeneous agent aggregates always remain targets that the solver has to 
 
 Both aggregate reductions can be turned off in the model file.
 To do so, set `ss_reduction: false` and `transition_reduction: false` under `solution:`.
-The answer does not change.
+The equations that are solved do not change.
 The solvers only have more work to do.
 Turning a reduction off is a useful first test when the model is thought to be correct but the solve gives unexpected results.
 
@@ -65,12 +65,13 @@ Turning a reduction off is a useful first test when the model is thought to be c
 
 Helix solves the heterogeneous agent problem with the endogenous grid method [@carroll2006].
 Helix builds the method from the equations in the model file.
+It solves each step of the method in closed form where it can, and numerically, at each point of the grid, where it cannot.
 The backward step starts from the marginal value of next period on the grid.
 It applies the first-order conditions to find the choices of this period.
 It then interpolates the result back onto the grid.
 Helix works with marginal values, which are the envelope variables such as $V_a$, rather than with the value function itself.
-When a heterogeneous agent has two endogenous states, as in the two-asset HANK model, Helix solves the problem in sequential stages.
-It then interpolates on the resulting curvilinear grids with the ENGINE method [@lujan2026].
+When a heterogeneous agent has two endogenous states, as in the two-asset HANK model, the points that the first-order conditions give form a curvilinear grid rather than a rectangular one.
+Where neither state is held at a constraint, Helix interpolates on these curvilinear grids with the ENGINE method [@lujan2026].
 
 ### Occasionally binding constraints
 
@@ -79,6 +80,7 @@ With one endogenous state, Helix solves the problem as if no constraint were bin
 With two endogenous states, or with a state that agents leave, such as age, Helix considers every combination of binding and slack constraints.
 With $M$ inequality constraints, there are $2^M$ such combinations, or branches.
 Each point of the grid is then solved on the branch whose complementary-slackness conditions hold at that point.
+If no branch satisfies them at a point, Helix uses the branch that comes closest to satisfying them.
 Helix does not approximate the policy at the kink, where a constraint starts to bind.
 
 ### The heterogeneous agent iteration
@@ -97,11 +99,12 @@ After that, an accelerated step whose fixed-point residual is larger than every 
 After three rejections in a row, Helix takes five steps of the plain iteration before it accelerates again.
 The third time this happens, Helix returns to the best point that the iteration has reached, and uses the plain iteration from there until the end.
 The fixed point is the same one that the plain iteration reaches.
-If an iteration that started from an earlier solution stops making progress, Helix starts it again from the beginning, without the earlier solution.
+For an agent with two endogenous states, or with a state that agents leave, Helix also watches an iteration that started from an earlier solution.
+If that iteration stops making progress, or leaves more than 1% of the agents at points where no branch satisfies the complementary-slackness conditions, Helix starts it again from the beginning, without the earlier solution.
 The setting `vfi_acceleration` under `solution:` turns the acceleration off ([Solution and solver options](/reference/solution#vfi_acceleration)).
 
-An agent with an age dimension does not need this iteration.
-No agent returns to an age that it has left, so Helix solves the ages in order, from the oldest to the youngest, in one pass.
+An agent with an age dimension does not need this iteration when no agent stays at an age or returns to an age that it has left, and the matrix of ages depends only on parameters.
+Helix then solves the ages in order, from the oldest to the youngest, in one pass.
 It then checks the result, and it uses the iteration only if the check fails.
 The setting `ordered_backward` under `solution:` turns this off.
 
@@ -109,10 +112,10 @@ The setting `ordered_backward` under `solution:` turns this off.
 
 Helix requires at most three elements to set up and solve a heterogeneous agent problem: a vector of possible states, a transition matrix describing movement of agent mass between states, and a vector containing the equilibrium distribution of agent mass.
 Not all of these elements need to be provided by the user for every model; in most cases, Helix can generate this information from a smaller subset of information provided by the user.
-This approach idea covers most cases:
+This approach covers most cases:
 
 - Exogenous dimensions like idiosyncratic productivity.
-- Households of a fixed saver/spender type without transitions between types.
+- Households of a fixed type, savers or hand-to-mouth households, without transitions between types.
 - Age in OLG models where the matrix loses mass at the oldest age, and newborns enter at the youngest age.
 - Employment status in search models where the transition probabilities depend on endogenous model variables.
 
@@ -123,19 +126,25 @@ The [Agent blocks](/reference/agent-blocks) page describes each case.
 
 The steady-state search works on the reduced system.
 The default root finder is Newton's method.
-If Newton's method stops making progress, encounters a singular Jacobian, leaves the bounds of the guesses, or does not converge, Helix continues with the Levenberg–Marquardt method [@levenberg1944; @marquardt1963], which takes damped least-squares steps.
-Broyden's method [@broyden1965] and Anderson acceleration are also available.
+Its Jacobian is computed by finite differences, with one solve of the heterogeneous agent problem for each unknown.
+
+The Levenberg–Marquardt method [@levenberg1944; @marquardt1963], which takes damped least-squares steps, is used only when Newton's method fails.
+Newton's method fails when it stops making progress, meets a singular Jacobian, meets an equation that cannot be evaluated, ends outside the bounds of the guesses, or ends without converging.
+The Levenberg–Marquardt method then starts from the best point that Newton's method reached.
+If it does not converge from there, Helix runs it once more from the guesses, and the search then ends.
+Broyden's method [@broyden1965] and Anderson acceleration of the search are also available, with `ss_solver:` ([Solution and solver options](/reference/solution#ss_solver)), and they hand over to the Levenberg–Marquardt method in the same way.
 <!-- The setting `ss_solver: lm` uses the Levenberg–Marquardt method alone. -->
 
 Every evaluation of the steady-state equations solves the heterogeneous agent problem at the candidate prices.
-Each of these solves starts from the solution of the one before it, which keeps the search fast.
+Within one search, each of these solves starts from the last solution that converged, which keeps the search fast.
+Each search starts from the beginning, not from the solution of an earlier search.
 
 Parameters declared `STEADY()` are added to the unknowns of the search.
 Their targets are added to its equations.
 When the `fixed:` block pins more variables than the model needs, the system is *tall*: it has more equations than unknowns.
 Helix then sets aside the equations that the other equations already determine, and searches the system that remains.
 After the search, it checks the equations that were set aside.
-If they do not hold, or if a system with as many equations as unknowns cannot be formed, it solves the tall system by least squares.
+If they do not hold, if the search does not converge, or if a system with as many equations as unknowns cannot be formed, Helix solves the tall system by least squares, with the Levenberg–Marquardt method.
 The [Steady state](/reference/steady-state) page describes both cases, and what to check.
 
 If no steady state is found, the solve stops after the steady-state stage.
@@ -146,6 +155,7 @@ The cause is usually a missing or a redundant equation.
 A steady state that was found and saved earlier can be reused, with `use:` in the model file or `use =` in Julia.
 Helix checks a saved steady state before it uses it.
 It solves the heterogeneous agent problem once at the saved prices, and checks every equation of the model at the saved point.
+If the check fails, the solve stops with a message, and no search is made.
 
 ## The Jacobian
 
@@ -160,14 +170,14 @@ It is assembled by the chain rule from three parts:
 - **The forward part.** This is the derivative of the aggregate equations with respect to the policies, through the heterogeneous agent aggregates.
   These aggregates are the policies averaged over the distribution.
   Helix computes the derivative of the equations with respect to the aggregates by forward-mode automatic differentiation [@revels2016].
-  It computes the derivative of the aggregates with respect to the policies directly, by one backward pass over the evolution of the distribution.
+  It computes the derivative of the aggregates with respect to the policies directly, by a backward pass over the evolution of the distribution.
   This pass computes the expectation vectors of @auclert2021.
 
 Both automatic differentiation and the backward pass over the distribution are exact to machine precision.
 Neither is a finite-difference approximation.
 At the steady state, the model is the same in every period.
 As a result, the response of the heterogeneous agent to a change at one date determines its response to a change at every date [@auclert2021].
-Helix therefore computes one experiment for the backward part and one for the forward part, and places the results along the diagonals of the full matrix.
+Helix therefore computes the response to a change at a single date, for the backward part and for the forward part, and builds the full matrix from these responses along its diagonals.
 The Jacobian then costs a few solves of the heterogeneous agent problem, rather than one for each column.
 When a transition matrix depends on aggregate variables, as in the labor-search model, its derivative with respect to those variables is included too.
 
@@ -185,6 +195,9 @@ $$
 The response is therefore exactly linear in the shock.
 
 Helix factorizes $\bar{J}$ once, with partial pivoting, and reuses the factorization for every shock.
+In every solve, Helix also measures how close $\bar{J}$ is to singular.
+A singular $\bar{J}$ means that the linearized model has more than one bounded solution, so its impulse responses are not determined.
+When the factorization finds $\bar{J}$ singular, or when its condition number is above $10^{10}$, Helix stops the solve with a message ([HX-TR-PERT-SINGULAR](/reference/errors#HX-TR-PERT-SINGULAR)), and returns no impulse responses.
 By linearity, the joint response to several shocks is the sum of the individual responses.
 For a permanent change, where the initial and ending steady states differ, the response includes the first-order effect of the move between them.
 
@@ -200,7 +213,8 @@ It treats the path as one stacked system of equations, and solves it with Newton
 Each Newton step solves a linear system for the step $\Delta\mathbf{x}$.
 It then performs a line search along that step [@armijo1966; @nocedal2006].
 The search starts from the first-order path, which is the perturbation solution.
-Newton's method then improves on it.
+A model whose $\bar{J}$ is singular therefore stops before Newton's method starts, as it does under perturbation.
+Newton's method then improves on the first-order path.
 The solve has converged when $\|\mathcal{F}(\mathbf{x}^{(k)})\| < \varepsilon$.
 
 ### The linear solvers
@@ -218,8 +232,9 @@ The method is chosen with `solver:`.
   The factorized $\bar{J}$ is used as the Jacobian in every step.
 - **`lm`**.
   This method takes a damped least-squares step with $\bar{J}$.
-  It is meant for a Jacobian that is singular or nearly singular.
-  The other solvers switch to it automatically when they detect a singular $\bar{J}$.
+  It is meant for a Jacobian that is nearly singular.
+  The other solvers switch to it automatically if they find a direction in which $\bar{J}$ is nearly singular ([HX-TR-LM-SWITCH](/reference/errors#HX-TR-LM-SWITCH)).
+  This is rare, because a $\bar{J}$ that is singular by the measure described under Perturbation stops the solve before Newton's method starts.
 
 ## Distribution dynamics
 
@@ -239,5 +254,6 @@ This approach is numerically stable, and it can be differentiated.
 Some dimensions have a transition that loses mass, such as age, where households die at the oldest age.
 New agents then enter in each period, and (M-3) has one more term for them.
 By default, the mass that enters is equal to the mass that leaves.
-The `entry:` section of the agent says where new agents enter; by default, they enter at the bottom of the asset grid.
+Along a state that agents leave, such as age, the `entry:` section of the agent must say where new agents enter.
+Along the other states, new agents enter by default at the bottom of the grid of an endogenous state, and in the long-run distribution of an exogenous state.
 The page [Population and scaling](/reference/population-and-scaling) describes this step, and the settings for the number of entrants and for population growth.

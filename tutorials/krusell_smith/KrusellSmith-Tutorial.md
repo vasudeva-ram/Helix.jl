@@ -1,4 +1,4 @@
-# The Krusell-Smith Model
+# The Krusell-Smith model
 
 **Model Files:** [`KrusellSmith-Tutorial.yaml`](KrusellSmith-Tutorial.yaml) (fully parameterized) · [`KrusellSmith-Tutorial-Calibration.yaml`](KrusellSmith-Tutorial-Calibration.yaml) (calibrated with `STEADY()`)
 
@@ -40,7 +40,7 @@ From now on, household-level variables are **lowercase** ($c$, $a$), and aggrega
 There is a continuum of households. 
 Households differ from each other by their level of productivity $e$.
 While in principle, a household can have *any* level of productivity $e>0$, in practice we assume that they occupy a discrete number of _states_. 
-For instance we could say households belong to one of three categories – high, medium or low – and assign productivity levels to each category. 
+For instance we could say households belong to one of three categories – high, medium, or low – and assign productivity levels to each category. 
 The current productivity level of the household is a _state_ variable for the household.
 
 Households are not stuck in their productivity state.
@@ -221,7 +221,7 @@ Here it sits with the firm, next to the rental rate it is computed from.
 The reason is practical. 
 A heterogeneous household's definitions are household-level objects: Helix computes them at every point of the household's state space (see the Helix note in §4.2). 
 The net interest rate is the same for every household, so it is an aggregate object, and it belongs with an agent that has no state space. 
-Output, investment and the price level stay with the firm, as before.
+Output, investment, and the price level stay with the firm, as before.
 
 ### 2.5 The shock
 
@@ -253,7 +253,7 @@ As in the RBC tutorial, the rows are grouped by agent, and the last column names
 Compare this table with the RBC table. 
 The market rows are the same, and the firm now also holds the net interest rate $r$ (§2.4). 
 The household's rows have changed. 
-Its choices, multipliers and envelope condition have moved down to the household level, and in their place the household contributes three aggregates.
+Its choices, multipliers, and envelope condition have moved down to the household level, and in their place the household contributes three aggregates.
 
 **Household level.** At *each grid point* $(a_{t-1}, e)$: six unknowns, six conditions:
 
@@ -276,14 +276,14 @@ Helix checks this counting when it parses the agent equations: a constraint with
 
 This section goes through the model as it appears in the form, in the order of the form.
 Most of it needs no walkthrough.
-The firm, the markets, the exogenous variable, the parameters, the steady state and the solution settings are entered as in the RBC model (see [RBC tutorial §4](../rbc/RBC-Tutorial.md#4-the-yaml)), with small changes: the firm now also holds the net interest rate (§2.4), and the value of β and the steady-state guesses are different.
+The firm, the markets, the exogenous variable, the parameters, the steady state, and the solution settings are entered as in the RBC model (see [RBC tutorial §4](../rbc/RBC-Tutorial.md#4-the-yaml)), with small changes: the firm now also holds the net interest rate (§2.4), and the value of β and the steady-state guesses are different.
 
 The new object is the household.
 In the **Agents** section of the form, the household is heterogeneous, with two states, while the firm is representative:
 
 <!-- helix:opens agents -->
 
-The household has four parts: its states, its policies, its constraints and its aggregates.
+The household has four parts: its states, its policies, its constraints, and its aggregates.
 The household in the RBC model had the first three; the aggregates are new.
 We go through them in order, following the Bellman problem of §2.1.
 
@@ -301,7 +301,7 @@ Helix describes each dimension by three things:
 You do not provide all three.
 For each dimension, you provide what Helix cannot work out by itself, and Helix derives the rest.
 The two figures below show the split for the two dimensions of this model.
-What you provide is drawn in black; what Helix derives is drawn in grey, with a dashed outline.
+What you provide is drawn in black; what Helix derives is drawn in gray, with a dashed outline.
 
 **Productivity.**
 $e$ is an _exogenous_ state: the household does not control it.
@@ -374,7 +374,7 @@ Three things are useful to know about this step:
 
 1. **The normalization.** The function scales the levels of productivity so that the average of $e$ under the distribution $D^e$ is exactly 1 ($\mathbb{E}[e] = 1$). This is a *convenience*, not a Helix requirement: it makes aggregate effective labor supply, $L_S = \Sigma(n \cdot e)$ (KS-14), equal to exactly 1, as in the RBC model. Without the normalization, the model still works, and $L_S$ simply equals the average of $e$.
 2. **You can enter the values yourself.** If you already have the levels and the matrix, from your own estimation or from a paper you are replicating, choose **Enter manually** under **State set-up** and write them in. The [TANK tutorial](../tank/TANK-Tutorial.md) does this.
-3. **You can use your own discretization function.** Under **Enter manually**, each field may also be a call to a Julia function of yours, from the model's function file, such as `tauchen_grid(n = 7, ρ = 0.966)` for the levels and `tauchen_matrix(n = 7, ρ = 0.966)` for the matrix. So if you prefer Tauchen's method, or a method of your own, you can use it. The [Your own functions](/reference/user-functions#states) reference page explains how.
+3. **You can use your own discretization function.** Under **Enter manually**, each field may also be a call to a Julia function of yours, from the model's function file, such as `tauchen_grid(n = 7, ρ = 0.966)` for the levels and `tauchen_matrix(n = 7, ρ = 0.966)` for the matrix. So if you prefer Tauchen's method, or a method of your own, you can use it. The [Custom functions](/reference/user-functions#states) reference page explains how.
 
 Opening the row of `a(-1)` shows the asset grid:
 
@@ -510,7 +510,7 @@ Each aggregate adds up one household-level expression over the distribution, and
 
 <!-- helix:opens agents/Household/aggregates -->
 
-Each of `K`, `C` and `Ls` is an ordinary variable of the model.
+Each of `K`, `C`, and `Ls` is an ordinary variable of the model.
 The **Aggregate** column introduces it, in the same way that the **Policy** column introduces a policy, and there is no separate declaration.
 The only difference is that a distribution, not an equation of an agent's problem, supplies its value.
 
@@ -644,6 +644,6 @@ The **Policies** view draws the household's policies, $c$ and $a$.
 
 ---
 
-**Next:** [the nonlinear RANK model](../nk/NK-Tutorial.md) returns to a representative household, and adds nominal prices, a central bank and a government. 
+**Next:** [the nonlinear RANK model](../nk/NK-Tutorial.md) returns to a representative household, and adds nominal prices, a central bank, and a government. 
 The [one-asset HANK](../one-asset-hank/OneAssetHANK-Tutorial.md) model after it makes the same change to the New Keynesian economy that Krusell-Smith makes to the RBC economy, and adds a labor choice inside the household's block. 
-The tutorials after that (two-beta, TANK, OLG, labor search) build other dimensions of heterogeneity from the same parts: a permanent patience type, two household types with no asset grid, age, and employment status.
+The two tutorials after that (two-asset RANK and two-asset HANK) add a second asset, and the last four (two-beta, TANK, OLG, labor search) build other dimensions of heterogeneity from the same parts: a permanent patience type, two household types with no asset grid, age, and employment status.

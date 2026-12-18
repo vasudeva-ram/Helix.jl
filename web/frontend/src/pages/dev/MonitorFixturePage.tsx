@@ -54,6 +54,9 @@ function solved(): SolveState {
   ]
   return {
     ...base(), status: 'converged', stages, jobId: 'dev',
+    // The summary's figures and a stand-in for the results, so that the heading
+    // ("Model solved in …") and View results show as after a real solve.
+    summary: { seconds: 128.1, compile: 96 }, results: {} as SolveState['results'],
     messages: [
       sep(59, 'Ending steady state'),
       msg(59, 'Same as initial (transitory experiment)', { indent: 1 }),
@@ -85,16 +88,16 @@ export default function MonitorFixturePage() {
       <div className="flex items-center gap-x-4 pb-4 mb-1">
         <span className="font-spectral text-[19px] text-ink">Krusell–Smith</span>
         <span className="inline-flex items-center gap-[7px] bg-paper-2 border border-paper-inner2 rounded-[3px] px-[9px] py-[3px] font-plexmono text-[12px] text-ink-muted">
-          <span className="inline-block w-[6px] h-[6px] rounded-full bg-paper-mute" /> Running on Helix servers
+          <span className="inline-block w-[6px] h-[6px] rounded-full bg-paper-mute" /> Runs on Helix servers
         </span>
       </div>
       <WorkspaceTabs active="monitor" onSelect={() => {}} monitorEnabled monitorLive={live} resultsEnabled={!live}
         right={live ? (
           <>
-            <span className="font-plexmono text-[12.5px] text-ink-muted tabular-nums">01:12<span className="hidden sm:inline"> elapsed</span></span>
+            <span className="font-plexmono text-[12.5px] text-ink-muted tabular-nums">1:12<span className="hidden sm:inline"> elapsed</span></span>
             <button className="font-spectral text-[15px] text-oxblood bg-paper border border-oxblood-border rounded-[3px] px-[18px] py-[7px]">Stop</button>
           </>
-        ) : <SolveButton onSolve={() => {}} solveDisabled={false} solveTitle="" onRunChecks={() => {}} checking={false} />} />
+        ) : <SolveButton onSolve={() => {}} solveDisabled={false} solveTitle="" checking={false} />} />
       <MonitorTab state={state} onViewResults={() => {}} />
     </div>
   )

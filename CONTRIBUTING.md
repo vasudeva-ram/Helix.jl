@@ -6,17 +6,15 @@ contributor agreement.
 
 ## Contributing a model
 
-The most useful contribution at this stage is a model. Helix has been tested
-on the models in the tutorials. Its design allows a wider range of models
-than these, and some of its features have not yet been used in any model.
+The most useful contribution at this stage is a model from a published
+paper, built in Helix and compared with the results of the paper. Both
+representative-agent (RANK) and heterogeneous-agent (HANK) models are useful.
+The results of a published model are known, so a replication shows whether
+Helix computes them correctly.
 
 To propose a model, please open an issue with the form "A model to share".
-The issue should describe the model and give a result to compare against.
-This can be a table or a figure from a paper, or output from your own code.
-A published model is especially useful, because its results are known. If
-the model needs something that Helix does not support yet, we will work with
-you to add it. With your agreement, the model can then be included as a
-tutorial, with appropriate credit to you.
+The issue should name the paper, and the table or figure that the results of
+Helix are compared with.
 
 ## Reporting a fault
 
@@ -31,6 +29,9 @@ when you are not sure that it is wrong.
 To propose a new feature or a change to Helix, please open an issue with the
 form "A proposal" before writing any code. The issue should say what you want
 to do with Helix that you cannot do today.
+The problems listed under "What comes next" on the page
+[What Helix can do](https://www.helixmacro.org/about#next) are the areas in
+which a contribution is most welcome, once it has been agreed.
 
 ## Pull requests
 
@@ -65,16 +66,16 @@ you are asked again.
 
 In short: you keep the copyright in your work. You give the maintainer the
 rights needed to publish Helix, to keep it going, and to pass it on to an
-organisation that maintains it later. The maintainer promises that your
-contribution stays available under an open-source licence as part of Helix.
+organization that maintains it later. The maintainer promises that your
+contribution stays available under an open-source license as part of Helix.
 The agreement itself is the full statement.
 
-## The licences
+## The licenses
 
 Helix is licensed under the GNU Affero General Public License, version 3. The
 tutorial models are under the MIT License, and the documentation text is
-under the Creative Commons Attribution-ShareAlike 4.0 licence. A contribution
-is published under the licence of the part of Helix that it joins. The file
+under the Creative Commons Attribution-ShareAlike 4.0 license. A contribution
+is published under the license of the part of Helix that it joins. The file
 `NOTICE` has the details.
 
 ## Credit

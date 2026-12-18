@@ -8,10 +8,10 @@
 // marked in it. The data are ss_distribution's.
 
 import { useRef, useState } from 'react'
-import { AboutPlotsLink, CallLine, VIEW_GRID, VIEW_PANEL, downloadText } from './ui'
+import { CallLine, VIEW_GRID, VIEW_PANEL, downloadText } from './ui'
 import {
-  AcrossControl, BandKey, Chart, Check, Downloads, Failure, FigHead, GroupKey, KeyBox, KeyItem, KeyLine,
-  Legend, MANY, Missing, RailHead, Radios, RangeControl, SERIES, SplitControl, Strip, Waiting, WhichControl,
+  AcrossControl, BAR, BandKey, Chart, Check, Downloads, Failure, FigHead, GroupKey, KeyBox, KeyItem, KeyLine,
+  Legend, MANY, Missing, OVER, RailHead, Radios, RangeControl, SERIES, Seg, SplitControl, Strip, Waiting, WhichControl,
   apiUrl, downloadPngOf, downloadSvgOf, fmtTick, lowerFirst, nearest, nearestGroup, pct, pctTick, plain, ramp,
   share, ssArg, styleOf, toCsv, useJson, whichList, whichWords, type SSChoices, type SSName, type SSOptions,
   type Series, type Stems,
@@ -26,6 +26,25 @@ interface DistResult {
   gridless: boolean
 }
 type ShowAs = 'hist' | 'cum' | 'grid'
+
+/** An agent without a grid has one point for each type. Points at the same
+    value are one point of the axis, with their masses added: the two household
+    types of the TANK model both hold b = 0, and all of the households are
+    there (2026-12-16). */
+function mergeSameX(rs: DistResult[] | undefined): DistResult[] | undefined {
+  return rs?.map(r => {
+    if (!r.gridless) return r
+    const ux = [...new Set(r.x)].sort((a, b) => a - b)
+    if (ux.length === r.x.length) return r
+    const at = new Map(ux.map((v, i) => [v, i]))
+    const curves = r.curves.map(c => {
+      const y: (number | null)[] = new Array(ux.length).fill(null)
+      c.forEach((v, i) => { if (v != null) { const k = at.get(r.x[i])!; y[k] = (y[k] ?? 0) + v } })
+      return y
+    })
+    return { ...r, x: ux, curves }
+  })
+}
 
 interface Curve {
   y: number[]
@@ -86,7 +105,8 @@ export default function DistributionView({
     d ? apiUrl('ss_distribution', { id: sessionId, dimension: d, steady_state: ssq }) : null,
   )
 
-  const res = main.data?.results
+  const res = mergeSameX(main.data?.results)
+  const massRes = mergeSameX(mass.data?.results)
   const gridless = res?.[0]?.gridless ?? o.gridless
   const dimDesc = (n: string) => plain(o.dimensions.find(x => x.name === n)?.description ?? '') || n
   const title = `Distribution of ${ofName} over ${lowerFirst(dimDesc(d))}`
@@ -100,7 +120,7 @@ export default function DistributionView({
     let iEnd = xs.length - 1
     if (!gridless && ch.range === 'support') {
       iEnd = 0
-      for (const r of mass.data.results) {
+      for (const r of massRes!) {
         const m = r.curves[0]
         let c = 0
         for (let i = 0; i < m.length; i++) {
@@ -151,12 +171,12 @@ export default function DistributionView({
         const top = opt.top ?? (Math.max(...Hs.flatMap(h => h.b.v)) * 1.08 || 1)
         const asBars = (c: Curve) => (!opt.splitOn || !!opt.small) && (!both || c.w === 'initial')
         const bars = Hs.filter(h => asBars(h.c)).map(h => ({
-          x0: h.b.x0, wd: h.b.wd, v: h.b.v, col: opt.col || (opt.splitOn ? h.c.col : '#b5675e'), op: opt.col || opt.splitOn ? 0.45 : 1,
+          x0: h.b.x0, wd: h.b.wd, v: h.b.v, col: opt.col || (opt.splitOn ? h.c.col : BAR), op: opt.col || opt.splitOn ? 0.45 : 1,
         }))
         const series: Series[] = Hs.filter(h => !asBars(h.c)).map(h => ({
           g: h.c.j,
           pts: [...h.b.v.map((v, i) => [h.b.x0 + i * h.b.wd, v] as [number, number]), [h.b.x0 + h.b.nb * h.b.wd, h.b.v[h.b.nb - 1]] as [number, number]],
-          col: opt.col || (both && !opt.splitOn ? '#3a1210' : h.c.col), dash: both ? '6 4' : '', step: true, w: both ? 2 : 1.8,
+          col: opt.col || (both && !opt.splitOn ? OVER : h.c.col), dash: both ? '6 4' : '', step: true, w: both ? 2 : 1.8,
         }))
         return {
           top, nb, wd: Hs[0].b.wd,
@@ -202,12 +222,12 @@ export default function DistributionView({
       const top = opt.top ?? (Math.max(...N.flatMap(k => k.q.slice(i0, iEnd + 1))) * 1.05 || 1)
       const stems: Stems[] = N.filter(k => !both || k.c.w === 'initial').map(k => ({
         g: k.c.j, x: xs.slice(0, iEnd + 1), y: k.q.slice(0, iEnd + 1).map((v, i) => (i >= i0 ? v : null)),
-        col: opt.col || (opt.splitOn || !both ? k.c.col : '#b5675e'), w: gridless ? 7 : N.length > 1 ? 1 : 1.4, op: both ? 0.5 : 1,
+        col: opt.col || (opt.splitOn || !both ? k.c.col : BAR), w: gridless ? 7 : N.length > 1 ? 1 : 1.4, op: both ? 0.5 : 1,
       }))
       const tops: Series[] = both
         ? N.filter(k => k.c.w === 'ending').map(k => ({
             g: k.c.j, pts: k.q.slice(0, iEnd + 1).map((v, i) => [xs[i], i >= i0 ? v : null] as [number, number | null]),
-            col: opt.col || (opt.splitOn ? k.c.col : '#3a1210'), dash: '6 4', w: 1.4, dots: gridless,
+            col: opt.col || (opt.splitOn ? k.c.col : OVER), dash: '6 4', w: 1.4, dots: gridless,
           }))
         : []
       return {
@@ -238,9 +258,9 @@ export default function DistributionView({
     const mark = (c: Curve, panelCol?: string, splitOn = !!sp) =>
       both ? (
         c.w === 'initial' ? (
-          showAs !== 'cum' && !splitOn ? <KeyBox col={panelCol || '#b5675e'} op={panelCol ? 0.45 : 1} /> : <KeyLine col={c.col} w={18} sw={4.5} op={0.32} />
+          showAs !== 'cum' && !splitOn ? <KeyBox col={panelCol || BAR} op={panelCol ? 0.45 : 1} /> : <KeyLine col={c.col} w={18} sw={4.5} op={0.32} />
         ) : (
-          <KeyLine col={panelCol || (splitOn ? c.col : '#3a1210')} dash="6 4" w={18} />
+          <KeyLine col={panelCol || (splitOn ? c.col : OVER)} dash="6 4" w={18} />
         )
       ) : splitOn ? <KeyLine col={c.col} w={18} /> : null
     const boundStrip = (cs: Curve[], panel?: string) => {
@@ -301,14 +321,14 @@ export default function DistributionView({
         </>
       )
     } else {
-      const f = chartOf(curves, { H: 300, splitOn: !!sp, key: 'main' })
+      const f = chartOf(curves, { H: 400, splitOn: !!sp, key: 'main' })
       sub = subOf(f.wd)
       const shown = curves.filter(c => c.w === W[0])
       const keySS = both ? (
         showAs === 'cum' ? <BandKey /> : sp ? (
           <><KeyItem mark={<KeyBox col="#6b6459" op={0.45} />}>initial</KeyItem><KeyItem mark={<KeyLine col="#6b6459" dash="6 4" />}>ending</KeyItem></>
         ) : (
-          <><KeyItem mark={<KeyBox col="#b5675e" />}>initial</KeyItem><KeyItem mark={<KeyLine col="#3a1210" dash="6 4" />}>ending</KeyItem></>
+          <><KeyItem mark={<KeyBox col={BAR} />}>initial</KeyItem><KeyItem mark={<KeyLine col={OVER} dash="6 4" />}>ending</KeyItem></>
         )
       ) : null
       body = (
@@ -361,7 +381,6 @@ export default function DistributionView({
         )}
       </section>
       <aside className={VIEW_PANEL}>
-        <AboutPlotsLink />
         <WhichControl o={o} value={ch.which} onChange={w => setCh({ which: w })} />
         <AcrossControl o={o} value={d} onChange={v => setCh({ across: v })} />
         <RailHead>Share of</RailHead>
@@ -374,11 +393,11 @@ export default function DistributionView({
             })),
           ]} />
         <RailHead>Show as</RailHead>
-        <Radios<ShowAs> name="ss-showas" value={showAs} onChange={setShowAs}
+        <Seg<ShowAs> value={showAs} onChange={setShowAs}
           options={[
             { value: 'hist', label: 'Histogram', disabled: gridless },
             { value: 'cum', label: 'Cumulative' },
-            { value: 'grid', label: gridless ? 'Mass at each point' : 'Mass at grid points' },
+            { value: 'grid', label: gridless ? 'Each point' : 'Grid' },
           ]} />
         <Check checked={ch.sep} onChange={v => setCh({ sep: v })} disabled={showAs === 'cum'}>Separate mass at lower bound</Check>
         <SplitControl o={o} across={d} value={split} onChange={setSplit} />

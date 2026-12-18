@@ -101,6 +101,15 @@
            bg-ink rounded-wp px-4 py-[7px] hover:bg-ink-code transition-colors
            disabled:bg-paper-disabled disabled:text-paper disabled:cursor-not-allowed;
   }
+  /* The top bar's "Open the workspace": outlined, not ink (look round, 2026-12-13). */
+  /* The one button of the top bar (round 2, 6.1): solid oxblood; in the
+     workspace, a pale fill that shows the reader is there. */
+  .btn-ws {
+    @apply inline-flex items-center justify-center font-spectral text-[16px] text-paper bg-oxblood
+           border border-oxblood rounded-wp px-[18px] min-h-[40px] transition-colors hover:bg-oxblood-deep hover:border-oxblood-deep;
+  }
+  .btn-ws[aria-current] { @apply bg-oxblood-tint text-oxblood border-oxblood-border; }
+  @media (max-width: 759px) { .btn-ws { @apply px-3 min-h-[34px] text-[15px]; } }
   .btn-primary {
     @apply inline-flex items-center gap-2 font-spectral text-[15px] text-paper bg-ink
            rounded-wp px-4 py-[7px] hover:bg-ink-code transition-colors
@@ -393,8 +402,7 @@
      Reference only; the tutorials share .tut-md and are not changed. */
   .ref-md h2 { @apply relative pt-5 border-t border-paper-rule; }
   .ref-md h2::before { content: ''; @apply absolute left-0 -top-[2px] w-14 h-[3px] bg-oxblood; }
-  .ref-md > h2:first-child, .ref-md > :first-child > h2:first-child { @apply pt-0 border-t-0; }
-  .ref-md > h2:first-child::before, .ref-md > :first-child > h2:first-child::before { display: none; }
+  .ref-md > h2:first-child, .ref-md > :first-child > h2:first-child { @apply border-t-0; }
   .ref-md h3 code { @apply text-[0.95em]; }
   .ref-md a.cite { @apply no-underline hover:underline; }
   .ref-arrived { animation: ref-arrived 1.6s ease-out; }
@@ -485,41 +493,52 @@
 @container results (min-width: 980px) {
   .paths-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@container results (min-width: 1080px) {
+  .paths-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* The Monitor's feed: a short fade at its top edge once lines have scrolled out. */
+.mon-feed[data-scrolled] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26px); mask-image: linear-gradient(to bottom, transparent 0, #000 26px); }
 
 /* The steady-state views (Results tab redesign, 2026-11-22,
    Docs/results_redesign_spec.md): the view chooser's tiles, the tables, the
    small multiples. Names and descriptions the user wrote are in Literata. */
-.ss-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; width: 132px;
-  padding: 11px 13px 10px; border: 1px solid #e3dccd; border-radius: 4px; background: #fffdf8;
-  font-family: 'Public Sans', system-ui, sans-serif; font-size: 15px; color: #23201c; text-align: left;
-  transition: border-color .12s, background-color .12s; }
-.ss-tile svg { color: #8f8879; display: block; }
-.ss-tile:hover { border-color: #e0c4c0; background: #fffaf3; }
-.ss-tile:hover svg { color: #6b6459; }
-.ss-tile[aria-selected="true"] { border-color: #8c2f28; background: #f7ece9; color: #8c2f28; box-shadow: inset 0 0 0 1px #8c2f28; }
-.ss-tile[aria-selected="true"] svg { color: #8c2f28; }
-.ss-tile:focus-visible { outline: 2px solid #8c2f28; outline-offset: 2px; }
-@container results (max-width: 560px) {
-  .ss-tiles { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ss-tile { width: auto; }
-}
+.ss-tabs { display: flex; flex-wrap: wrap; gap: 10px 44px; margin: -8px 0 20px; border-bottom: 1px solid theme(colors.paper.rule); }
+.ss-tabs .grp { display: flex; flex-direction: column; }
+.ss-tabs .lab { font-family: theme(fontFamily.plexmono); font-weight: 500; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: theme(colors.ink.muted); padding: 0 4px 6px; border-bottom: 1px solid #b9ada0; }
+.ss-tabs .vs { display: flex; gap: 4px; }
+.ss-tab { font-family: theme(fontFamily.spectral); font-size: 17px; line-height: 1.4; color: theme(colors.ink.body); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 3px 3px 0 0; margin-bottom: -1px; padding: 9px 14px 10px; cursor: pointer; }
+.ss-tab:hover { color: theme(colors.oxblood.DEFAULT); background: theme(colors.oxblood.tint); }
+.ss-tab[aria-selected="true"] { color: theme(colors.ink.DEFAULT); border-bottom-color: theme(colors.oxblood.DEFAULT); }
+.ss-tab:focus-visible { outline: 2px solid theme(colors.oxblood.DEFAULT); outline-offset: 2px; }
+/* a choice among two or three in the options panel: the one switch, as wide as the panel */
+.ss-seg { display: flex; }
+.ss-seg button { flex: 1 1 0; padding: 6px 6px; font-size: 13.5px; }
+/* the download menu of a view */
+.ss-dl-menu { min-width: 0; }
+.ss-dl-menu > a { font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.4; color: theme(colors.ink.DEFAULT); border-radius: 3px; padding: 8px 10px; }
+.ss-dl-menu > a:hover, .ss-dl-menu > a:focus-visible { background: theme(colors.paper.2); outline: none; }
+.ss-menu-lab { font-family: theme(fontFamily.ui); font-size: 12.5px; color: theme(colors.ink.label); padding: 7px 10px 3px; }
+.ss-menu-lab + .ss-menu-lab, .ss-dl-menu > button + .ss-menu-lab { margin-top: 4px; border-top: 1px solid theme(colors.paper.rule); padding-top: 9px; }
 
+/* tables */
 table.ss-t { width: 100%; border-collapse: collapse; }
-table.ss-t th { text-align: left; padding: 6px 0; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
-  text-transform: uppercase; letter-spacing: .1em; color: #766e62; font-weight: 400;
-  border-bottom: 1px solid #e3dccd; white-space: nowrap; }
+table.ss-t th { text-align: left; padding: 6px 0; font-family: 'Public Sans', system-ui, sans-serif; font-size: 13px;
+  color: #4a453d; font-weight: 500; border-bottom: 1px solid #e3dccd; white-space: nowrap; }
 table.ss-t td { padding: 6px 0; border-top: 1px solid #efe9db; font-size: 15px; color: #23201c; vertical-align: baseline; }
 table.ss-t .num { text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px;
   font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 18px; }
-table.ss-t th.num { text-align: right; }
+table.ss-t th.num { text-align: right; font-family: 'Public Sans', system-ui, sans-serif; font-size: 13px; }
 table.ss-t .nm { padding-right: 14px; white-space: nowrap; font-family: 'Literata', Georgia, serif; }
 table.ss-t th:first-child { padding-right: 14px; }
 table.ss-t .ds { color: #6b6459; font-size: 14.5px; padding-right: 8px; width: 100%; font-family: 'Literata', Georgia, serif; }
-table.ss-t tr.grp td { padding: 18px 0 6px; border-top: 0; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
-  text-transform: uppercase; letter-spacing: .1em; color: #8c2f28; }
+table.ss-t tr.grp td { padding: 18px 0 6px; border-top: 0; font-family: 'Public Sans', system-ui, sans-serif; font-size: 13.5px;
+  font-weight: 500; color: #4a453d; }
 table.ss-t tr.grp + tr td { border-top: 0; }
-table.ss-t .neg { color: #8c2f28; }
-table.ss-t .held { color: #a09484; }
+table.ss-t .neg { color: #23201c; }
+table.ss-t .held { color: #6b6459; }
+/* the decimals of a value: one width, so the decimal points of a column line up */
+table.ss-t td.num .fp { display: inline-block; width: 7ch; text-align: left; }
 .ss-tag { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: #766e62; border: 1px solid #e3dccd;
   border-radius: 3px; padding: 0 5px; margin-left: 8px; white-space: nowrap; }
 
@@ -539,7 +558,7 @@ table.ss-t .held { color: #a09484; }
    window (§5.15). Wide ≥ 961px of form; narrow ≤ 960px; phone ≤ 700px.
    =========================================================================== */
 
-.ws-root { container: ws / inline-size; }
+.ws-root { container: ws / inline-size; --ok: #4d7542; /* the status green, darkened in the look round of 2026-12-13 */ }
 .ws-pad { max-width: 1240px; padding: 24px 40px 48px; }
 .ws-pad.compact { padding: 20px 28px 40px; }
 
@@ -576,10 +595,9 @@ table.ss-t .held { color: #a09484; }
 .ws-root input.field:focus-visible, .ws-root input.field-mono:focus-visible, .ws-root input.field-user:focus-visible,
 .ws-root select.field-select:focus-visible, .ws-root textarea:focus-visible { outline: none; }
 
-/* A label over a field, or a table's heading: mono, uppercase, --label.
-   A symbol inside keeps its case (.nc): case is semantic. */
-.ws-lbl { display: block; font-family: theme(fontFamily.plexmono); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: theme(colors.ink.label); margin-bottom: 5px; }
-.ws-lbl .nc, .ft-h .nc { text-transform: none; }
+/* A label over a field, or a table's heading: sentence case, sans, --label
+   (look round, 2026-12-13; before it, mono capitals). */
+.ws-lbl { display: block; font-family: theme(fontFamily.ui); font-size: 13.5px; font-weight: 600; line-height: 1.5; color: theme(colors.ink.label); margin-bottom: 5px; }
 .ws-note { font-family: theme(fontFamily.ui); font-size: 13.5px; line-height: 1.55; color: theme(colors.ink.muted); margin-top: 6px; max-width: 72ch; }
 .ws-reads { font-family: theme(fontFamily.ui); font-size: 13px; color: theme(colors.ink.muted); margin-top: 5px; overflow-x: auto; }
 .ws-reads .helix-expr { font-size: 15.5px; color: theme(colors.ink.DEFAULT); margin-left: 4px; }
@@ -589,9 +607,12 @@ table.ss-t .held { color: #a09484; }
 .ft.first { margin-top: 14px; }
 .ft-head, .ft-row { display: grid; grid-template-columns: var(--cols); column-gap: 12px; align-items: start; }
 .ft-head { position: relative; padding: 9px 34px 7px 9px; border-top: 1px solid theme(colors.paper.table); border-bottom: 1px solid theme(colors.paper.rule); }
-.ft-h { font-family: theme(fontFamily.plexmono); font-size: 12px; font-weight: 600; line-height: 1.5; letter-spacing: .06em; text-transform: uppercase; color: theme(colors.ink.label); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.ft-h:first-child { color: theme(colors.oxblood.DEFAULT); letter-spacing: .08em; }
-.ft-add { position: absolute; right: 0; top: 7px; }
+.ft-h { font-family: theme(fontFamily.ui); font-size: 13.5px; font-weight: 600; line-height: 1.5; color: theme(colors.ink.label); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+/* "+ Add a …" is the last line under the table (look round, 2026-12-13). */
+.ft-addline { padding: 9px 9px 0; }
+.ft-add { position: relative; display: inline-block; text-decoration: none; }
+.ft-add:hover, .ft-add > .link-ox:hover { text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); }
+.ft-add > .link-ox { text-decoration: none; }
 .ft-row-wrap { position: relative; border-bottom: 1px solid theme(colors.paper.inner); }
 .ft-body > .ft-row-wrap:last-child { border-bottom: 0; }
 .ft-row { padding: 8px 34px 8px 9px; }
@@ -609,7 +630,7 @@ table.ss-t .held { color: #a09484; }
 .ft-spec .helix-expr { font-size: 15px; color: theme(colors.ink.body); white-space: normal; }
 .ft-kw { font-family: theme(fontFamily.plexmono); font-size: 14px; line-height: 1.6; color: theme(colors.oxblood.DEFAULT); }
 .ft-empty { grid-column: 1 / -1; font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.ink.muted); }
-.ft-muted { color: theme(colors.paper.mute); font-family: theme(fontFamily.ui); font-size: 14px; }
+.ft-muted { color: theme(colors.ink.muted); font-family: theme(fontFamily.ui); font-size: 14px; }
 .ft-del {
   position: absolute; right: 6px; top: 9px; width: 24px; height: 24px; display: none; align-items: center; justify-content: center;
   border: 0; background: none; color: theme(colors.ink.label); border-radius: 3px; cursor: pointer;
@@ -618,7 +639,7 @@ table.ss-t .held { color: #a09484; }
 .ft-del:hover { color: theme(colors.status.blocks); background: theme(colors.status.blockstint); }
 .ft-row-wrap.rest:hover > .ft-del, .ft-row-wrap:focus-within > .ft-del, .ft-row-wrap.open > .ft-del { display: inline-flex; }
 /* What opens under a row: the state editor, an exogenous variable's path. */
-.ft-rail { grid-column: 1 / -1; margin: 12px 0 2px 2px; padding: 4px 0 2px 16px; border-left: 1px solid theme(colors.oxblood.border); display: grid; gap: 14px; }
+.ft-rail { grid-column: 1 / -1; margin: 12px 0 2px 2px; padding: 4px 0 2px 16px; border-left: 2px solid theme(colors.sea.border); display: grid; gap: 14px; }
 .ft-rail .two { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; }
 .ft-rail .three { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 12px; }
 .ft-rail .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
@@ -670,28 +691,45 @@ table.ss-t .held { color: #a09484; }
 
 /* Sections (§5.4, §5.6). */
 .ws-sec { background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px; scroll-margin-top: 96px; /* clear of the sticky site bar, as the site's other anchors (scroll-mt-24) */ }
-.ws-sec.open { border-color: theme(colors.oxblood.border); }
+.ws-sec.open { border-color: theme(colors.paper.rule); }
 .ws-sec.problem { border-color: theme(colors.status.blocksrule); }
-.ws-sec-head { width: 100%; display: grid; grid-template-columns: 14px 14px auto 1fr; align-items: center; gap: 0 14px; padding: 16px 28px 16px 26px; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 4px; }
-.ws-sec.open > .ws-sec-head { background: theme(colors.oxblood.tint); border-radius: 4px 4px 0 0; }
+.ws-sec-head { width: 100%; display: grid; grid-template-columns: 16px 14px auto 1fr; align-items: center; gap: 0 14px; padding: 16px 28px 16px 26px; background: none; border: 0; text-align: left; cursor: pointer; border-radius: 4px; }
+.ws-sec.open > .ws-sec-head { background: theme(colors.paper.ground); box-shadow: inset 4px 0 0 theme(colors.sea.DEFAULT); border-bottom: 1px solid theme(colors.paper.rule); border-radius: 4px 4px 0 0; }
+.ws-sec.open.problem > .ws-sec-head { background: theme(colors.status.blockstint); border-bottom-color: theme(colors.status.blocksrule); }
 .ws-sec-title { font-family: theme(fontFamily.spectral); font-size: 17.5px; line-height: 1.4; color: theme(colors.ink.DEFAULT); }
 .ws-sec.open .ws-sec-title { font-weight: 600; }
-.ws-sec-sum { justify-self: end; font-family: theme(fontFamily.plexmono); font-size: 12.5px; line-height: 1.5; color: theme(colors.ink.muted); text-align: right; }
+.ws-sec-sum { justify-self: end; font-family: theme(fontFamily.ui); font-size: 13.5px; line-height: 1.5; color: theme(colors.ink.muted); text-align: right; }
 .ws-sec-sum.bad { color: theme(colors.status.blocks); }
 .ws-caret { width: 10px; height: 10px; color: theme(colors.ink.DEFAULT); transition: transform .25s cubic-bezier(0.16, 1, 0.3, 1); }
 .ws-sec.open > .ws-sec-head .ws-caret, details[open] > summary .ws-caret { transform: rotate(90deg); }
-.ws-dot { width: 9px; height: 9px; border-radius: 50%; display: block; }
-.ws-dot.has { background: theme(colors.ink.muted); }
+/* A section's status: a mark as well as a colour (look round, 2026-12-13). */
+.ws-dot { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; font-family: theme(fontFamily.ui); font-size: 10px; font-weight: 700; line-height: 1; }
+.ws-dot.has { background: var(--ok); color: #fff; }
+.ws-dot.has::before { content: "✓"; }
 .ws-dot.empty { border: 1.5px solid theme(colors.paper.table); }
-.ws-dot.problem { background: theme(colors.status.blocks); box-shadow: 0 0 0 3px theme(colors.status.blockstint); }
+.ws-dot.problem { background: theme(colors.status.blocks); color: #fff; }
+.ws-dot.problem::before { content: "✕"; }
+/* The Monitor's stage marks (the same marks; #4d7542 is --ok, written out
+   because the Monitor is also shown outside .ws-root). */
+.mon-st { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; font-family: theme(fontFamily.ui); font-size: 10px; font-weight: 700; line-height: 1; }
+.mon-st.done { background: #4d7542; color: #fff; }
+.mon-st.failed { background: theme(colors.status.blocks); color: #fff; }
+.mon-st.pending { border: 1.5px solid theme(colors.paper.table); }
+.mon-st.cancelled::before, .mon-st.running::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: theme(colors.ink.muted); }
+.mon-st.running::before { background: theme(colors.oxblood.DEFAULT); animation: mon-pulse 1.6s ease-in-out infinite; }
+@keyframes mon-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(139, 46, 40, .45); } 50% { box-shadow: 0 0 0 5px rgba(139, 46, 40, 0); } }
+@media (prefers-reduced-motion: reduce) { .mon-st.running::before { animation: none; box-shadow: 0 0 0 3px theme(colors.oxblood.tint); } }
+.ws-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin: 0 0 12px; font-family: theme(fontFamily.ui); font-size: 13px; line-height: 1.5; color: theme(colors.ink.muted); }
+.ws-legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.ws-legend > .ws-hint { display: inline; margin-left: auto; }
 .ws-sec-body { padding: 18px 28px 26px; }
 .ws-lines { display: grid; gap: 6px; padding: 0 28px 18px 80px; margin-top: -4px; }
 .ws-lines > button { display: grid; grid-template-columns: 210px 1fr; gap: 0 20px; background: none; border: 0; padding: 2px 6px; margin: 0 -6px; border-radius: 3px; cursor: pointer; text-align: left; }
 .ws-lines > button:hover { background: theme(colors.paper.2); }
 .ws-lines .nm { font-family: theme(fontFamily.user); font-size: 16px; color: theme(colors.ink.DEFAULT); text-align: left; }
-.ws-lines .ln { font-family: theme(fontFamily.plexmono); font-size: 12.5px; color: theme(colors.ink.muted); align-self: center; text-align: left; }
+.ws-lines .ln { font-family: theme(fontFamily.ui); font-size: 13.5px; color: theme(colors.ink.muted); align-self: center; text-align: left; }
 .ws-blurb { font-family: theme(fontFamily.spectral); font-size: 15.5px; line-height: 1.65; color: theme(colors.ink.body); max-width: 100ch; margin-bottom: 20px; }
-.ws-blurb .ref { font-family: theme(fontFamily.plexmono); font-size: 12.5px; white-space: nowrap; color: theme(colors.oxblood.DEFAULT); text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
+.ws-blurb .ref { font-family: theme(fontFamily.ui); font-size: 14.5px; white-space: nowrap; color: theme(colors.oxblood.DEFAULT); text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
 .ws-problem { font-family: theme(fontFamily.ui); font-size: 14.5px; line-height: 1.55; color: theme(colors.ink.DEFAULT); background: theme(colors.status.blockstint); border: 1px solid theme(colors.status.blocksrule); border-radius: 4px; padding: 10px 14px; margin-bottom: 18px; }
 .ws-problem .lead { color: theme(colors.status.blocks); font-weight: 600; }
 .ws-problem .lead.look { color: theme(colors.ink.DEFAULT); }
@@ -717,7 +755,9 @@ table.ss-t .held { color: #a09484; }
 .ws-agent-name:hover { border-color: theme(colors.paper.field); background: theme(colors.paper.DEFAULT); }
 .ws-agent-name:focus { outline: none; border-color: theme(colors.oxblood.DEFAULT); background: theme(colors.paper.DEFAULT); }
 .ws-agent-name::placeholder { color: theme(colors.paper.mute); }
-.ws-agent-sum { font-family: theme(fontFamily.plexmono); font-size: 12.5px; color: theme(colors.ink.muted); }
+.ws-agent-sum { font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.ink.muted); }
+.ws-agent-sum::first-letter { text-transform: uppercase; }
+.ws-agent-head > .link-ox { margin-left: auto; font-size: 13.5px; }
 /* The Entry section of an agent (Docs/entry_form_spec.md): Vasudeva's text,
    one row for every state, then mass and growth, then a fold for one
    function that returns the joint array. The rows share the grid of the
@@ -754,6 +794,8 @@ details.ws-adv.ws-entry-more > .ws-entry-scalars { margin: 10px -9px 0; }
 /* The choice of a state's grid or set-up: its label, the three options and the "?" in one row */
 .st-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .st-choice .ws-lbl { margin-bottom: 0; min-width: 96px; }
+.st-sub { margin: -4px 0 0 110px; padding-left: 14px; border-left: 2px solid theme(colors.sea.border); min-width: 0; }
+@container strail (max-width: 520px) { .st-sub { margin-left: 8px; } }
 .st-more { display: flex; flex-wrap: wrap; gap: 6px 22px; }
 .st-trk { align-self: start; border-left: 1px solid theme(colors.paper.rule); padding: 2px 0 2px 16px; }
 .st-trk-h { font-family: theme(fontFamily.plexmono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: theme(colors.ink.label); margin-bottom: 8px; }
@@ -806,7 +848,7 @@ details.ws-adv.ws-entry-more > .ws-entry-scalars { margin: 10px -9px 0; }
 .ws-remove:hover { color: theme(colors.status.blocks); }
 
 /* Header (§5.1). */
-.ws-name { font-family: theme(fontFamily.user); font-size: 20px; line-height: 1.4; color: theme(colors.ink.DEFAULT); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 2px 6px; margin-left: -7px; min-width: 12ch; max-width: 100%; field-sizing: content; transition: border-color .2s, background-color .2s; }
+.ws-name { font-family: theme(fontFamily.user); font-weight: 600; font-size: 20px; line-height: 1.4; color: theme(colors.ink.DEFAULT); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 2px 6px; margin-left: -7px; min-width: 12ch; max-width: 100%; field-sizing: content; transition: border-color .2s, background-color .2s; }
 .ws-name:hover { border-color: theme(colors.paper.field); background: theme(colors.paper.DEFAULT); }
 .ws-name:focus { outline: none; border-color: theme(colors.oxblood.DEFAULT); background: theme(colors.paper.DEFAULT); }
 .ws-ff-name { min-width: 180px; text-align: left; font-family: theme(fontFamily.plexmono); font-size: 14px; color: theme(colors.ink.DEFAULT); background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.inner2); border-radius: 3px; padding: 5px 10px; cursor: pointer; }
@@ -815,19 +857,38 @@ details.ws-adv.ws-entry-more > .ws-entry-scalars { margin: 10px -9px 0; }
 .ws-ff-name:disabled { cursor: not-allowed; color: theme(colors.paper.mute); background: theme(colors.paper.2); border-color: theme(colors.paper.inner2); }
 
 /* Tabs and Solve (§5.2), toolbar (§5.3), the foot (§5.2). */
+.ws-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 2px 0 8px; }
+.ws-crumb { margin: -4px 0 6px; }
+.ws-crumb button { font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.oxblood.DEFAULT); background: none; border: 0; padding: 0; cursor: pointer; }
+.ws-crumb button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ws-top-l { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; min-width: 0; flex: 1 1 320px; }
+.ws-where { display: inline-flex; align-items: center; gap: 7px; font-family: theme(fontFamily.ui); font-size: 13.5px; color: theme(colors.ink.muted); white-space: nowrap; }
+.ws-where .dot { width: 7px; height: 7px; border-radius: 50%; background: theme(colors.ink.muted); }
+.ws-where .dot.local { background: var(--ok); }
+.ws-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-left: auto; }
+.ws-menu-more { right: 0; }
 .ws-tabs-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; border-bottom: 1px solid theme(colors.paper.rule); margin-top: 6px; }
-.ws-tabs-row .ws-solve-wrap { margin-bottom: 8px; }
+.ws-tabs-right { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .ws-solve-wrap { position: relative; }
+.ws-foot-acts { display: flex; align-items: center; gap: 10px; }
 .ws-status { font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.55; color: theme(colors.ink.muted); }
 .ws-status .ok { color: theme(colors.status.passed); }
 .ws-status .bad { color: theme(colors.status.blocks); }
 .ws-status button { font-family: theme(fontFamily.ui); font-size: 14px; color: theme(colors.oxblood.DEFAULT); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
-.ws-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 16px 0 14px; }
-.ws-seg { display: inline-flex; border: 1px solid theme(colors.paper.rule); border-radius: 3px; background: theme(colors.paper.DEFAULT); overflow: hidden; }
-.ws-seg button { font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.4; color: theme(colors.ink.muted); background: none; border: 0; padding: 6px 14px; cursor: pointer; }
-.ws-seg button[aria-pressed="true"] { background: theme(colors.oxblood.tint); color: theme(colors.oxblood.DEFAULT); }
-.ws-seg button + button { border-left: 1px solid theme(colors.paper.rule); }
-.ws-tool-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+/* The one switch (round 2 of the look, 6.3): Form | YAML, the choices of the
+   form, and the choices of the Results panels. */
+.hx-seg, .ws-seg, .ss-seg { display: inline-flex; border: 1px solid #b5aa9a; border-radius: 4px; background: theme(colors.paper.DEFAULT); overflow: hidden; font-family: theme(fontFamily.ui); font-size: 14px; line-height: 1.4; }
+.hx-seg button, .ws-seg button, .ss-seg button { color: theme(colors.ink.body); background: none; border: 0; border-left: 1px solid theme(colors.paper.rule); padding: 6px 14px; cursor: pointer; white-space: nowrap; }
+.hx-seg button:first-child, .ws-seg button:first-child, .ss-seg button:first-child { border-left: 0; }
+.hx-seg button:hover, .ws-seg button:hover, .ss-seg button:hover { color: theme(colors.ink.DEFAULT); }
+.hx-seg button[aria-checked="true"], .ws-seg button[aria-pressed="true"], .ss-seg button[aria-pressed="true"] { background: theme(colors.oxblood.tint); color: theme(colors.oxblood.DEFAULT); box-shadow: inset 0 0 0 1px theme(colors.oxblood.border); font-weight: 500; }
+.hx-seg button:disabled, .ss-seg button:disabled { color: theme(colors.paper.mute); cursor: not-allowed; }
+.hx-seg button:focus-visible, .ws-seg button:focus-visible, .ss-seg button:focus-visible { outline: 2px solid theme(colors.oxblood.DEFAULT); outline-offset: -2px; }
+/* A switch of the Results options panel fills the panel's width and shares it
+   among its choices, so three choices ("Histogram", "Cumulative", "Grid
+   points") stay inside the panel (Vasudeva 2026-12-15). */
+.ss-seg { display: flex; }
+.ss-seg button { flex: 1 1 auto; min-width: 0; padding: 7px 10px; font-size: 13.5px; text-align: center; }
 .ws-hint { font-family: theme(fontFamily.ui); font-size: 13px; color: theme(colors.ink.muted); }
 .ws-hint kbd { font-family: theme(fontFamily.plexmono); font-size: 12px; color: theme(colors.ink.code); background: theme(colors.paper.2); border: 1px solid theme(colors.paper.inner); border-radius: 3px; padding: 0 4px; }
 .ws-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 22px; padding: 16px 20px; background: theme(colors.paper.DEFAULT); border: 1px solid theme(colors.paper.rule); border-radius: 4px; }
@@ -874,23 +935,23 @@ details.ws-adv > summary .sub { color: theme(colors.ink.muted); }
 /* Phone: the form is 700px wide or less. */
 @container ws (max-width: 700px) {
   .ws-pad, .ws-pad.compact { padding: 16px 16px 40px; }
-  .ws-sec-head { padding: 14px; grid-template-columns: 12px 12px 1fr; }
+  .ws-sec-head { padding: 14px; grid-template-columns: 16px 12px 1fr; }
   .ws-sec-head .ws-sec-sum { grid-column: 3; justify-self: start; text-align: left; margin-top: 2px; }
   .ws-sec-body { padding: 14px 14px 20px; }
   .ws-methods, .ws-adv-grid { grid-template-columns: 1fr; }
-  .ws-tool-right { margin-left: 0; width: 100%; justify-content: space-between; }
   .ws-tabs-row { flex-wrap: wrap; }
-  .ws-tabs-row .ws-solve-wrap { order: -1; width: 100%; margin: 4px 0; }
-  .ws-solve-wrap.full .ws-solve, .ws-foot .ws-solve { width: 100%; }
-  .ws-solve-wrap.full .ws-solve > button:first-child, .ws-foot .ws-solve > button:first-child { flex: 1; justify-content: center; }
+  .ws-tabs-right { width: 100%; justify-content: space-between; margin: 6px 0 8px; }
+  .ws-menu-more { right: auto; left: 0; }
+  .ws-legend > .ws-hint { margin-left: 0; }
+  .ws-foot .ws-solve { width: 100%; }
+  .ws-foot .ws-solve > button:first-child { flex: 1; justify-content: center; }
+  .ws-foot-acts { flex-wrap: wrap; }
+  .ws-foot-acts .ws-solve-wrap { flex: 1; }
   .ws-foot .right { align-items: stretch; width: 100%; }
   .ws-name { font-size: 18px; width: 100%; }
   .ft-rail .three, .ft-rail .pair { grid-template-columns: 1fr 1fr; }
   .ft-rail .two { grid-template-columns: 1fr; }
   .ws-confirm .acts { margin-left: 0; }
-  .ft-head.has-add { padding-top: 36px; padding-right: 9px; }
-  .ft-head.has-add > .ft-add { top: 9px; left: 9px; right: auto; }
-  .ft-add .ws-menu { left: 0; right: auto; }
 }
 
 /* ===========================================================================
@@ -980,10 +1041,10 @@ details.ws-adv > summary .sub { color: theme(colors.ink.muted); }
 .tut-series .pos:hover { color: theme(colors.oxblood.DEFAULT); }
 .tut-series .pos svg { color: theme(colors.ink.label); }
 .tut-series .steps { margin-left: auto; display: flex; gap: 6px; }
-.tut-series .stepbtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid theme(colors.paper.rule); border-radius: 3px; color: theme(colors.ink.muted); background: theme(colors.paper.DEFAULT); }
+.tut-series .stepbtn { min-width: 32px; height: 32px; padding: 0 10px; gap: 6px; font-family: theme(fontFamily.plexmono); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid theme(colors.paper.rule); border-radius: 3px; color: theme(colors.ink.muted); background: theme(colors.paper.DEFAULT); }
 .tut-series a.stepbtn:hover { color: theme(colors.oxblood.DEFAULT); border-color: theme(colors.oxblood.border); }
 .tut-series .stepbtn.off { color: theme(colors.paper.disabled); border-color: theme(colors.paper.inner); }
-.tut-title { margin: 0; font-family: theme(fontFamily.spectral); font-weight: 400; font-size: 36px; line-height: 1.2; letter-spacing: -0.012em; color: theme(colors.ink.DEFAULT); }
+.tut-title { margin: 0; font-family: theme(fontFamily.spectral); font-weight: 400; font-size: 44px; line-height: 1.08; letter-spacing: -0.018em; color: theme(colors.ink.DEFAULT); }
 .tut-standfirst { max-width: 60ch; margin: 12px 0 26px; font-size: 18.5px; line-height: 1.65; color: theme(colors.ink.body); }
 
 /* The menus: the ten tutorials, Contents (Menu.tsx). */
@@ -1007,7 +1068,7 @@ details.ws-adv > summary .sub { color: theme(colors.ink.muted); }
 .tut-facts { margin: 0; border-top: 1px solid theme(colors.ink.DEFAULT); border-bottom: 1px solid theme(colors.paper.rule); }
 .tut-facts .row { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 2px 20px; padding: 11px 0; border-top: 1px solid theme(colors.paper.inner); }
 .tut-facts .row:first-child { border-top: 0; }
-.tut-facts dt { padding-top: 1px; font-size: 14.5px; font-style: italic; color: theme(colors.ink.label); }
+.tut-facts dt { padding-top: 1px; font-size: 15px; color: theme(colors.ink.label); }
 .tut-facts dd { margin: 0; font-size: 15.5px; line-height: 1.6; color: theme(colors.ink.body); }
 .tut-facts dd a { color: theme(colors.oxblood.DEFAULT); text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
 .tut-facts code { font-family: theme(fontFamily.plexmono); font-size: .88em; color: theme(colors.ink.code); }
@@ -1024,6 +1085,15 @@ details.ws-adv > summary .sub { color: theme(colors.ink.muted); }
 a.filelink .ic-pane { margin-left: 5px; vertical-align: -1px; }
 
 /* T6: "Open all sections" directly above the list. */
+.tut-toc { margin-top: 34px; border-top: 1px solid theme(colors.paper.rule); padding-top: 16px; }
+.tut-toc .lab { font-family: theme(fontFamily.spectral); font-size: 15px; color: theme(colors.ink.muted); margin: 0 0 6px; }
+.tut-toc ol { list-style: none; margin: 0; padding: 0; font-family: theme(fontFamily.spectral); font-size: 17px; line-height: 1.5; columns: 2; column-gap: 32px; }
+.tut-toc li { margin: 3px 0; break-inside: avoid; }
+/* Links in the site's link colour (Vasudeva 2026-12-15: in ink they did not read as links). */
+.tut-toc a { color: theme(colors.oxblood.DEFAULT); text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.tut-toc a:hover { text-decoration-color: currentColor; }
+.tut-toc .n { display: inline-block; min-width: 1.5em; color: theme(colors.ink.muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .tut-toc ol { columns: 1; } }
 .tut-sec-tools { display: flex; justify-content: flex-end; margin-top: 30px; padding-bottom: 6px; }
 .tut-openall { font-family: theme(fontFamily.spectral); font-size: 14.5px; color: theme(colors.oxblood.DEFAULT); background: none; border: 0; padding: 4px 0; cursor: pointer; text-decoration: underline; text-decoration-color: theme(colors.oxblood.underline); text-underline-offset: 4px; }
 .tut-openall:hover { text-decoration-color: theme(colors.oxblood.DEFAULT); }
@@ -1110,7 +1180,7 @@ a.filelink .ic-pane { margin-left: 5px; vertical-align: -1px; }
   .tut-switch .hint, .tut-filebar .fnote { display: none; }
   .tut-filebar { padding: 8px 16px; }
   .tut-ask { margin: 12px 16px 0; }
-  .tut-title { font-size: 30px; }
+  .tut-title { font-size: 34px; }
   .tut-standfirst { font-size: 17.5px; }
   .tut-facts .row { grid-template-columns: 1fr; }
   .tut-reader-md .tut-sec > h2.tut-sec-head { font-size: 18.5px; }
@@ -1130,7 +1200,7 @@ a.filelink .ic-pane { margin-left: 5px; vertical-align: -1px; }
   body:has(.tut-page) { background: #fff; }
   body:has(.tut-page) header.sticky { display: none !important; }
   .tut-page, .tut-frame { display: block; height: auto; overflow: visible; }
-  .tut-switch, .tut-divider, .tut-pane-r, .tut-series, .tut-sec-tools, .fl-line, .sec-acts, .sec-end, .tut-foot, .tut-eqpop, .tut-facts .usage { display: none !important; }
+  .tut-switch, .tut-divider, .tut-pane-r, .tut-series, .tut-sec-tools, .tut-toc, .fl-line, .sec-acts, .sec-end, .tut-foot, .tut-eqpop, .tut-facts .usage { display: none !important; }
   .tut-pane-l { width: auto !important; overflow: visible; background: none; }
   .tut-reader .tut-col { max-width: none; padding: 0; }
   .tut-reader-md .tut-sec-body[hidden] { display: block !important; }
@@ -1382,7 +1452,6 @@ article:has(> .tsq) > * { max-width: 900px; }
    tutorials, which share .tut-md, are not changed. */
 .ref-md { --tut-measure: 900px; max-width: 900px; }
 article:has(.ref-md) > .wp-standfirst { max-width: 900px; }
-article:has(> .whcd) > .wp-standfirst, article:has(> .whcd) > .wp-prose, .whcd .wp-prose, .whcd dl, .whcd > p { max-width: 900px; }
 
 /* ---- Reference pages, version A (Docs/lookfeel/LOOK_AND_FEEL.md, 2026-12-03) ----
    Look only; the text is untouched. Reference only (.ref-md); the tutorials
@@ -1402,3 +1471,24 @@ article:has(> .whcd) > .wp-standfirst, article:has(> .whcd) > .wp-prose, .whcd .
 /* The literature: each entry on a light rule; the labels in blue-green. */
 .ref-md .ref-entry { max-width: none; }
 .ref-entry-label { color: theme(colors.sea.DEFAULT); }
+
+/* A tutorial page, after the design Helix-design/out/tutorial-one-asset-hank.html
+   (Vasudeva 2026-12-15): the sections are shown in full, each opened by a
+   rule with the oxblood tick of the site's h2; the text at 18 px. */
+.tut-reader-md { font-size: 18px; line-height: 1.6; }
+.tut-reader-md .katex { font-size: 1.08em; }
+.tut-reader-md h2 { font-family: theme(fontFamily.spectral); font-weight: 400; font-size: 30px; line-height: 1.2; color: theme(colors.ink.DEFAULT); margin: 56px 0 16px; padding-top: 24px; border-top: 1px solid theme(colors.paper.rule); position: relative; }
+.tut-reader-md h2::before { content: ""; position: absolute; left: 0; top: -2px; width: 48px; height: 3px; background: theme(colors.oxblood.DEFAULT); }
+.tut-reader-md hr + h2 { margin-top: 56px; }
+.tut-reader-md hr:has(+ h2) { display: none; }
+.tut-reader-md h3 { font-size: 21px; font-weight: 500; }
+.tut-reader-md h4 { font-size: 18px; }
+.tut-reader-md .tut-table table { font-size: 16px; }
+@media (max-width: 760px) { .tut-reader-md { font-size: 17px; } .tut-reader-md h2 { font-size: 25px; margin-top: 44px; } }
+
+
+/* The figure at the head of a tutorial: the panels of the Paths view, the
+   key, and a caption in the muted ink (Vasudeva 2026-12-15). */
+.tut-figure { margin: 36px 0 0; }
+.tut-figure figcaption { margin-top: 12px; font-size: 15px; line-height: 1.5; color: theme(colors.ink.muted); }
+@media print { .tut-figure { break-inside: avoid; } }

@@ -35,8 +35,8 @@ export const HELP: Record<HelpTopic, HelpText> = {
     href: '/reference/agent-blocks',
   },
   multiplier: {
-    question: 'What is a multiplier?',
-    text: 'Each equality or inequality constraint has a Lagrange multiplier, named in this column. The multiplier can appear in the other equations of the agent.',
+    question: 'What is a constraint?',
+    text: 'A constraint is an equality or an inequality that the choices of the agent must satisfy, such as the budget constraint or a borrowing limit. Each constraint is paired with a Lagrange multiplier, named in the Multiplier column. The multiplier can appear in the other equations of the agent.',
     href: '/reference/agent-blocks',
   },
   defines: {

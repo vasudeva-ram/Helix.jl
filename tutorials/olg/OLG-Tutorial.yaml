@@ -30,10 +30,10 @@
 # agent's `definitions:` are per-household objects).
 #
 # Notation (see OLG-Tutorial.md): uppercase = aggregate quantities
-# (K, K̃, Ls, Ld, C, Y, I, Pens, Mret), lowercase = prices and net rates
+# (K, K̃, Ls, Ld, C, Y, I, Pens, Mret, Cw, Cr), lowercase = prices and net rates
 # (w, rk, r), parameters, and household-level variables (c, a, e, ηj, n, ret).
 #
-# Equation tags (OLG-1 … OLG-16, definitions OLG-A1/A2, shock OLG-X1) match
+# Equation tags (OLG-1 … OLG-18, definitions OLG-A1/A2, shock OLG-X1) match
 # the derivations in OLG-Tutorial.md.
 #
 # Pure-YAML model: no companion .jl file is required.
@@ -104,6 +104,12 @@ agents:
       - description: "Mass of retirees (OLG-15)"
         aggregate_var: "Mret"
         expression: "Mret = Σ(ret)"
+      - description: "Consumption of workers (OLG-17)"
+        aggregate_var: "Cw"
+        expression: "Cw = Σ(n*c)"
+      - description: "Consumption of retirees (OLG-18)"
+        aggregate_var: "Cr"
+        expression: "Cr = Σ(ret*c)"
 
   - agent_name: "Firm"
     policies:

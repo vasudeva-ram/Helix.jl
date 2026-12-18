@@ -32,7 +32,11 @@ const fmtClock = (t: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-const fmtStageSecs = (s: number) => (s >= 100 ? fmtClock(s) : `${s.toFixed(1)} s`)
+// One time format (the look round, Vasudeva 2026-12-13): a clock time is m:ss
+// (0:02), a duration is in seconds (1.9 s), and from 100 s in minutes and
+// seconds (2 min 5 s), so that a duration is never read as a clock time.
+const fmtMinSecs = (s: number) => { const t = Math.round(s); return `${Math.floor(t / 60)} min ${t % 60} s` }
+const fmtStageSecs = (s: number) => (s >= 100 ? fmtMinSecs(s) : `${s.toFixed(1)} s`)
 
 
 // Banner/box rules mirrored from the screen add nothing in a feed.
@@ -85,12 +89,13 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 }
 
 // Faces from the sheet.
-const TS       = 'w-[46px] shrink-0 font-plexmono text-[12px] tabular-nums pt-[5px]'
+const TS       = 'w-[46px] shrink-0 font-plexmono text-[12.5px] tabular-nums pt-[5px]'
 const MAIN     = 'font-spectral text-[16.5px] leading-[1.5] text-ink whitespace-pre-wrap break-words'
 const SUB      = 'font-ui text-[14.5px] leading-[1.65] text-ink-muted whitespace-pre-wrap break-words'
 const SUB_MONO = 'font-plexmono text-[13.5px] leading-[1.8] text-ink-body whitespace-pre-wrap break-words'
 const ROW      = 'font-plexmono text-[13.5px] leading-[1.8] whitespace-pre'
 const EYEBROW  = 'font-plexmono text-[11px] uppercase tracking-[0.12em] text-oxblood'
+const LABEL    = 'font-ui text-[13.5px] font-semibold text-ink-label'
 
 /** A main line: the words as printed, less the REPL's leading ✓ (the full log
     and the REPL keep it), with every parenthetical in the sub face. */
@@ -111,17 +116,16 @@ function MainText({ text }: { text: string }) {
 function StageRow({ stage, now }: { stage: StageState; now: number }) {
   const st = stage.status
   const current = st === 'running'
-  const dot =
-    st === 'done'      ? 'bg-status-complete' :
-    st === 'running'   ? 'bg-oxblood' :
-    st === 'failed'    ? 'bg-oxblood' :
-    st === 'cancelled' ? 'bg-paper-mute' :
-                         'border border-paper-field'   // pending / skipped: hollow
-  const name =
-    st === 'done'                       ? 'text-ink-muted' :
-    st === 'running'                    ? 'text-ink' :
-    st === 'failed' || st === 'cancelled' ? 'text-ink' :
-                                          'text-paper-mute'
+  // A mark as well as a colour (the look round, Vasudeva 2026-12-13): ✓ for
+  // a finished stage, a filled dot that pulses for the running one, ✕ for
+  // the stage at which the solve stopped, a ring for one not reached.
+  const mark =
+    st === 'done'      ? <span className="mon-st done" role="img" aria-label="Finished">✓</span> :
+    st === 'running'   ? <span className="mon-st running" role="img" aria-label="Running" /> :
+    st === 'failed'    ? <span className="mon-st failed" role="img" aria-label="Stopped here">✕</span> :
+    st === 'cancelled' ? <span className="mon-st cancelled" role="img" aria-label="Stopped" /> :
+                         <span className="mon-st pending" role="img" aria-label="Not reached" />
+  const name = st === 'pending' || st === 'skipped' ? 'text-ink-muted' : 'text-ink'
   const runningSecs = current && stage.startedAt != null ? (now - stage.startedAt) / 1000 : null
   const time =
     stage.seconds != null ? fmtStageSecs(stage.seconds) :
@@ -129,35 +133,9 @@ function StageRow({ stage, now }: { stage: StageState; now: number }) {
 
   return (
     <div className={`flex items-center gap-[12px] px-[10px] py-[9px] rounded-[3px] ${current || st === 'failed' ? 'bg-oxblood-tint' : ''}`}>
-      <span className={`inline-block w-[8px] h-[8px] rounded-full shrink-0 ${dot}`} />
+      {mark}
       <span className={`font-ui text-[15px] ${name}`}>{stage.title}</span>
-      <span className={`ml-auto font-plexmono text-[12px] tabular-nums ${current ? 'text-oxblood' : 'text-paper-mute'}`}>{time}</span>
-    </div>
-  )
-}
-
-// The solve summary's figures (HX-RUN-SUMMARY), shown apart under the stages:
-// the total, and the part of it spent compiling. As in the summary, there is
-// no computing figure: compiling is spread through every stage, so the
-// remainder overstates it (Docs/site_modes_and_saved_results.md §3).
-function SolveTimes({ seconds, compile }: { seconds: number; compile: number }) {
-  const row = (label: string, value: string) => (
-    <div className="flex items-center gap-[12px] px-[10px] py-[5px]">
-      <span className="font-ui text-[15px] text-ink-muted">{label}</span>
-      <span className="ml-auto font-plexmono text-[12px] tabular-nums text-paper-mute whitespace-nowrap">{value}</span>
-    </div>
-  )
-  // Vasudeva 2026-11-07: no colons, and the compile figure in whole seconds
-  // (it is approximate), so the value never wraps under its label.
-  // Rounded half to even, as Helix's own "Compile time:" line is (Julia's
-  // `round`), so the rail and the feed agree (22.5 s is "22 s" in both).
-  const half = Math.abs(compile - Math.floor(compile) - 0.5) < 1e-9
-  const c = half ? (Math.floor(compile) % 2 === 0 ? Math.floor(compile) : Math.floor(compile) + 1) : Math.round(compile)
-  const compileSecs = compile >= 100 ? fmtClock(c) : `${c} s`
-  return (
-    <div className="border-t border-paper-rule mt-[18px] pt-[14px]">
-      {row('Total solve time', fmtStageSecs(seconds))}
-      {compile >= 1 ? row('Compile time (approx)', compileSecs) : row('Nothing to compile', '')}
+      <span className={`ml-auto font-plexmono text-[12.5px] tabular-nums whitespace-nowrap ${current ? 'text-oxblood' : 'text-ink-muted'}`}>{time}</span>
     </div>
   )
 }
@@ -169,7 +147,7 @@ function FeedRow({ m, current, showStamp }: { m: MonitorMessage; current: boolea
     return (
       <div className="flex items-center gap-3 mt-[22px] first:mt-0">
         <span className="w-[46px] shrink-0" />
-        <span className="font-plexmono text-[11px] uppercase tracking-[0.12em] text-paper-mute whitespace-nowrap">{m.text}</span>
+        <span className="font-ui text-[13px] font-semibold text-ink-muted whitespace-nowrap">{m.text}</span>
         <div className="h-px flex-1 bg-paper-rule" />
       </div>
     )
@@ -196,7 +174,7 @@ function FeedRow({ m, current, showStamp }: { m: MonitorMessage; current: boolea
 
   return (
     <div className={`flex gap-3 mt-[12px] first:mt-0 ${isError ? 'bg-oxblood-tint border-l-2 border-oxblood -ml-[2px] rounded-sm' : ''}`}>
-      <span className={`${TS} ${current ? 'text-oxblood' : 'text-paper-mute'}`}>{showStamp ? fmtClock(m.t) : ''}</span>
+      <span className={`${TS} ${current ? 'text-oxblood' : 'text-ink-muted'}`}>{showStamp ? fmtClock(m.t) : ''}</span>
       <div className="min-w-0">
         <p className={MAIN}>
           <MainText text={m.text} />
@@ -277,6 +255,9 @@ export default function MonitorTab({ state, onViewResults, onBackToModel }: {
   const onFeedScroll = () => {
     const el = feedRef.current
     if (!el) return
+    // Lines have scrolled out at the top: the top edge fades (index.css,
+    // .mon-feed), so a line is not cut through its middle (workspace review 4).
+    el.toggleAttribute('data-scrolled', el.scrollTop > 4)
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight
     if (gap < 8) following.current = true
     else if (gesture.current) following.current = false
@@ -341,19 +322,27 @@ export default function MonitorTab({ state, onViewResults, onBackToModel }: {
     return show
   })
 
-  // The feed's eyebrow names the state: on our servers, a solver starting or
+  // The feed's heading names the state: on our servers, a solver starting or
   // waking first; then compiling or working; once the solve is over, how it
-  // ended.
-  const eyebrow =
+  // ended. A finished solve is the heading the reader waited for (the look
+  // round, Vasudeva 2026-12-13): "Model solved in 7.3 s", with View results
+  // beside it as well as under the feed.
+  const solved = state.status === 'converged'
+  const heading =
     state.stopping               ? 'Stopping' :
     state.worker === 'queued'    ? 'Waiting for a solver' :
     state.worker === 'starting'  ? 'Starting a solver' :
     active && state.compiling    ? 'Compiling' :
     active                       ? 'What Helix is doing' :
-    state.status === 'converged' ? '✓ Solved' :
-    state.status === 'failed'    ? '✗ Did not converge' :
-    state.status === 'error'     ? '✗ Error' :
-    state.status === 'cancelled' ? '■ Solve stopped' : 'What Helix is doing'
+    solved                       ? (state.summary ? `Model solved in ${fmtStageSecs(state.summary.seconds)}` : 'Model solved') :
+    state.status === 'failed'    ? 'Did not converge' :
+    state.status === 'error'     ? 'Error' :
+    state.status === 'cancelled' ? 'Solve stopped' : 'What Helix is doing'
+  const headMark =
+    active                       ? null :
+    solved                       ? <span className="mon-st done" aria-hidden="true">✓</span> :
+    state.status === 'failed' || state.status === 'error' ? <span className="mon-st failed" aria-hidden="true">✕</span> :
+    state.status === 'cancelled' ? <span className="mon-st cancelled" aria-hidden="true" /> : null
 
   // The rail's footnote: the queue makes a wait legible; a stop in flight
   // says where it will land; otherwise the standing note.
@@ -364,7 +353,7 @@ export default function MonitorTab({ state, onViewResults, onBackToModel }: {
         ? 'Stopping. The solve ends at its next step. The present step cannot be interrupted, and it can take several minutes. To end the solve now, stop Helix with Ctrl+C in the terminal in which it runs, and start it again.'
         : 'Stopping. The solve ends at its next step.'
       : state.worker === 'queued'
-        ? `Every solver on our servers is busy. This solve is ${state.queuePlace == null || state.queuePlace <= 1 ? 'next in line' : `number ${state.queuePlace} in line`} and starts when one is free.`
+        ? `Every solver on Helix servers is busy. This solve is ${state.queuePlace == null || state.queuePlace <= 1 ? 'next in line' : `number ${state.queuePlace} in line`} and starts when one is free.`
       : state.worker === 'starting'
         ? 'Starting a solver for this solve. This takes up to a minute.'
       : active && state.compiling
@@ -382,24 +371,31 @@ export default function MonitorTab({ state, onViewResults, onBackToModel }: {
       <div className="grid md:grid-cols-[270px_1fr]">
         {/* Stages rail */}
         <aside className="bg-paper-ground px-[20px] pt-[26px] pb-[22px]">
-          <div className={`${EYEBROW} mb-[14px]`}>Stages</div>
+          <div className={`${LABEL} mb-[12px] px-[10px]`}>Stages</div>
           <div className="space-y-[2px]">
             {state.stages.map(st => <StageRow key={st.stage} stage={st} now={now} />)}
           </div>
-          {state.summary && !active && <SolveTimes {...state.summary} />}
           <p className="font-ui text-[14px] leading-[1.6] text-ink-muted border-t border-paper-rule mt-[22px] pt-[18px]">{footnote}</p>
         </aside>
 
         {/* Feed / full log */}
         <section className="min-w-0 bg-paper border-l border-paper-rule">
-          <div className="flex items-center justify-between px-[32px] pt-[26px] pb-[12px] border-b border-paper-rule">
-            <span className={EYEBROW}>{eyebrow}</span>
+          <div className="flex flex-wrap items-center gap-x-[16px] gap-y-[8px] px-[32px] pt-[20px] pb-[14px] border-b border-paper-rule">
+            <h2 className="flex items-center gap-[10px] font-spectral text-[20px] leading-[1.4] font-medium text-ink">{headMark}{heading}</h2>
             <button
               onClick={() => setShowLog(v => !v)}
-              className="font-ui text-[14px] text-ink-muted underline underline-offset-[5px] decoration-paper-field hover:text-oxblood"
+              className="ml-auto font-ui text-[14px] text-ink-muted underline underline-offset-[5px] decoration-paper-field hover:text-oxblood"
             >
               {showLog ? 'Back to the report' : 'Show the full log'}
             </button>
+            {solved && resultsIn && onViewResults && (
+              <button
+                onClick={onViewResults}
+                className="font-spectral text-[15px] bg-oxblood text-paper px-4 py-[7px] rounded-wp hover:bg-oxblood-deep transition-colors"
+              >
+                View results →
+              </button>
+            )}
           </div>
 
           <div className="px-[32px] pt-[20px] pb-[28px]">
@@ -416,7 +412,7 @@ export default function MonitorTab({ state, onViewResults, onBackToModel }: {
                   onTouchStart={() => { gesture.current = true }}
                   onTouchEnd={() => { gesture.current = false }}
                   style={{ maxHeight: feedMax ?? undefined }}
-                  className={`${feedMax == null ? 'max-h-[60vh] ' : ''}overflow-y-auto pr-2`}
+                  className={`mon-feed ${feedMax == null ? 'max-h-[60vh] ' : ''}overflow-y-auto pr-2`}
                 >
                   {feedMessages.length === 0 ? (
                     <p className={SUB}>waiting for the first line…</p>

@@ -2,6 +2,7 @@
 // Copyright (C) 2024–2026 Vasudeva Ramaswamy
 
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import SectionPage from '../../components/site/SectionPage'
 import { GITHUB_URL } from '../../site/ia'
 
@@ -9,14 +10,23 @@ import { GITHUB_URL } from '../../site/ia'
 // at Vasudeva's request, in a plainer register (Dynare, JAX): two sections,
 // contributing a model and sending feedback. The method-building ask and the
 // "What we need" / "What happens next" boxes were removed (REVIEW.md §13).
+// 2026-12-16 (Vasudeva, REVIEW.md §86): three sections only: models from
+// published papers (RANK and HANK, to check the machinery), problems reported
+// along the way, and features agreed on GitHub before they are built (no
+// unagreed pull requests); the placeholder list of features that need testing
+// is gone, and the areas for features are What comes next on What Helix can do.
 //
 // The feedback form opens the visitor's email program with the message
 // filled in. There is no mail service behind the site yet; a send from our
 // own server would replace `send` below (Docs/preview_decisions_2026-11-07.md,
 // decision 21). Which address receives it is open (TODO.md, chunk 4, item 5).
 // This page addresses the reader as "you" (Vasudeva 2026-12-03).
+//
+// The look round of 2026-12-14: the page in the look of the redesigned pages
+// (no mockup was drawn for it; the text is unchanged). Styles: pages/site.css
+// (.wwu2).
 
-const FEEDBACK_TO = 'vasudeva.ram@gmail.com'
+const FEEDBACK_TO = 'feedback@helixmacro.org'
 
 function FeedbackForm() {
   const [name, setName] = useState('')
@@ -32,110 +42,97 @@ function FeedbackForm() {
   }
 
   return (
-    <form onSubmit={send} className="max-w-[64ch] grid gap-4">
-      <label className="grid gap-1.5">
-        <span className="text-[14.5px] text-ink-body">Name <span className="text-ink-muted">(optional)</span></span>
-        <input className="field-ui" value={name} onChange={e => setName(e.target.value)} autoComplete="name" />
+    <form onSubmit={send} className="fb">
+      <label>
+        <span className="lbl">Name <span className="muted">(optional)</span></span>
+        <input value={name} onChange={e => setName(e.target.value)} autoComplete="name" />
       </label>
-      <label className="grid gap-1.5">
-        <span className="text-[14.5px] text-ink-body">Message</span>
-        <textarea className="field-ui min-h-[180px] leading-[1.6]" required value={message}
-                  onChange={e => setMessage(e.target.value)} />
+      <label>
+        <span className="lbl">Message</span>
+        <textarea required value={message} onChange={e => setMessage(e.target.value)} />
       </label>
-      <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" className="btn-primary" disabled={!message.trim()}>Send feedback</button>
-        <span className="text-[14px] leading-[1.6] text-ink-muted">
+      <div className="fb-acts">
+        <button type="submit" className="btn btn-primary" disabled={!message.trim()}>Send feedback</button>
+        <span className="small muted">
           This opens your email program, with the message addressed to {FEEDBACK_TO}.
         </span>
       </div>
       {opened && (
-        <p className="text-[14.5px] leading-[1.7] text-ink-body">
+        <p className="small">
           If no email program opened, you can write to{' '}
-          <a href={`mailto:${FEEDBACK_TO}`} className="wp-link">{FEEDBACK_TO}</a> directly.
+          <a href={`mailto:${FEEDBACK_TO}`}>{FEEDBACK_TO}</a> directly.
         </p>
       )}
     </form>
   )
 }
 
-// The features that need testing (moved here from What Helix can do,
-// Vasudeva 2026-12-03). Four blocks held for Vasudeva to fill after chunks 2
-// and 3; the two items the old section listed are kept in TODO.md (chunk 4,
-// item 5).
-const TESTING = [
-  'border-sea bg-sea-tint',
-  'border-sea bg-sea-tint',
-  'border-sea bg-sea-tint',
-  'border-sea bg-sea-tint',
-]
-
 export default function WorkWithUsPage() {
   return (
     <SectionPage
       eyebrow={null}
       title="How to contribute"
-      standfirst="Helix is developed in the open, and contributions are welcome. This page describes two ways to help: contributing a model, and sending feedback."
+      standfirst="Helix is developed in the open, and contributions are welcome. This page describes three ways to help: building a model from a published paper, reporting problems, and contributing a feature."
     >
-      <section className="grid gap-10 rails:grid-cols-[minmax(0,64ch)_minmax(300px,1fr)] rails:gap-14 mb-14">
-        <div>
-          <h2 className="wp-h2 mb-4">Contributing a model</h2>
-          <div className="wp-prose space-y-4">
-            <p>
-              Helix has been tested on the models in the tutorials.
-              Its design allows a wider range of models than these, and some of its features (or combinations of features) have not yet been used in any model.
-              These features are listed under “Features that need testing” on this page.
-            </p>
-            <p>
-              The most useful contribution at this stage is a model that uses one of these features.
-              A published model is especially useful, because its results are known and can be compared with the results from Helix.
-            </p>
-            <p>
-              To propose a model, please open an issue on{' '}
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="wp-link">GitHub</a>.
-              The issue should describe the model, and give a result to compare against.
-              This can be a table or figure from a paper, or output from your own code.
-              If the model needs something that Helix does not support yet, we will work with you to add it.
-              With your agreement, the model can then be included as a tutorial, with credit to you.
-            </p>
-            <p>
-              To change the code of Helix, please open an issue first.
-              A pull request is welcome only for an issue in which the maintainer has said that he would take one.
-              A first pull request asks you to agree to the Helix Contributor Agreement, with one tick of a box.
-            </p>
-          </div>
+      <div className="sp wwu2">
+      <section className="sec">
+        <div className="rulebar" />
+        <h2>Building a model from a published paper</h2>
+        <div className="measure">
+          <p>
+            At this stage, the most useful contribution to Helix is a model from a published paper, built in Helix and compared with the results of the paper.
+            Both representative-agent (RANK) and heterogeneous-agent (HANK) models are useful.
+            The results of a published model are known, so a replication shows whether Helix computes them correctly.
+          </p>
+          <p>
+            To propose a model, please open an issue on{' '}
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub</a>.
+            The issue should name the paper, and the table or figure that the results of Helix are compared with.
+          </p>
         </div>
-
-        <aside id="testing" className="rails:pt-12 scroll-mt-20">
-          <h3 className="wp-h3 mb-3.5">Features that need testing</h3>
-          <div className="grid gap-3 rail:grid-cols-2 rails:grid-cols-1">
-            {TESTING.map((tone, i) => (
-              <div key={i} className={`border-l-[3px] ${tone} rounded-r-wp-lg px-5 pt-3.5 pb-4`}>
-                <div className="font-plexmono text-[11px] uppercase tracking-[0.12em] text-ink-label mb-1">Placeholder</div>
-                <p className="text-[15px] leading-[1.6] text-ink-muted">A feature, or a combination of features, that needs testing. To be written after chunks 2 and 3.</p>
-              </div>
-            ))}
-          </div>
-        </aside>
       </section>
 
-      {/* The band runs to the edges of the page and down to its end, as on About Helix. */}
-      <section className="bg-band-warm border-t border-band-warmrule -mx-5 rail:-mx-[56px] xl:-mx-[76px] -mb-8 rail:-mb-[46px] px-5 rail:px-[56px] xl:px-[76px] pt-11 pb-14">
-        <div className="grid gap-8 rails:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] rails:gap-14">
+      <section className="sec">
+        <div className="rulebar" />
+        <h2>Reporting problems</h2>
+        <div className="measure">
+          <p>
+            Errors, results that look wrong, and messages that are hard to follow are worth reporting whenever they come up, including while a model is being built.
+            Please report them as an issue on <a href={`${GITHUB_URL}/issues`} target="_blank" rel="noreferrer">GitHub</a>, with the model file that shows the problem.
+            Comments and questions can also be sent with the form at the end of this page.
+          </p>
+        </div>
+      </section>
+
+      <section className="sec">
+        <div className="rulebar" />
+        <h2>Contributing a feature</h2>
+        <div className="measure">
+          <p>
+            A feature must be agreed before it is built.
+            Please open an issue on GitHub that describes the feature, and wait until the maintainer has approved it before you start work.
+            Pull requests for work that was not agreed in this way will not be accepted.
+          </p>
+          <p>
+            The problems listed under <Link to="/about#next">What comes next</Link>, on the page What Helix can do, are the areas in which a contribution is most welcome, once it has been agreed.
+            A first pull request asks you to agree to the Helix Contributor Agreement, with one tick of a box.
+          </p>
+        </div>
+      </section>
+
+      <section className="band">
+        <div className="fbgrid">
           <div>
-            <h2 id="feedback" className="wp-h2 mb-4 scroll-mt-20">Sending feedback</h2>
-            <div className="wp-prose space-y-4">
-              <p>
-                Comments, questions and reports of problems can be sent with the form.
-                This includes results that look wrong.
-                If a model solves but gives a result you do not believe, please include the model file and the result you expected.
-              </p>
-            </div>
+            <h2 id="feedback" className="h2">Sending feedback</h2>
+            <p>
+              Comments and questions can be sent with the form.
+              If a model solves but gives a result you do not believe, please include the model file and the result you expected.
+            </p>
           </div>
-          <div className="rails:pt-1">
-            <FeedbackForm />
-          </div>
+          <FeedbackForm />
         </div>
       </section>
+      </div>
     </SectionPage>
   )
 }

@@ -1,12 +1,12 @@
 # Third-party software in the built website
 
 The website that Helix serves is built from the code in `web/frontend` and from
-the open-source packages below. Each package stays under its own licence, and
+the open-source packages below. Each package stays under its own license, and
 the built files carry them. The list is made from
 `web/frontend/package-lock.json`; packages used only to build or to test the
 website are not in the built files and are not listed.
 
-| Package | Licence |
+| Package | License |
 |---|---|
 | `@babel/runtime` | MIT |
 | `@codemirror/autocomplete` | MIT |
@@ -62,6 +62,6 @@ The font files are not part of this repository.
 ## Julia packages
 
 The Julia packages that Helix depends on are named in `Project.toml`. Julia's
-package manager installs them separately, each under its own licence (MIT,
+package manager installs them separately, each under its own license (MIT,
 BSD, Apache 2.0 or the Mozilla Public License 2.0). They are not part of this
 repository.

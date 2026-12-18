@@ -1,4 +1,4 @@
-# The Nonlinear RANK Model
+# The nonlinear RANK model
 
 **Files:** [`NK-Tutorial.yaml`](NK-Tutorial.yaml) (fully parameterized), [`NK-Tutorial-Calibration.yaml`](NK-Tutorial-Calibration.yaml) (calibrated)
 
@@ -429,7 +429,7 @@ It also provides a clean way to think about the model — with a well-written Be
 
 The RBC tutorial's [§4](../rbc/RBC-Tutorial.md#4-the-yaml) walks through every section of a Helix model file, and all of it applies here unchanged.
 Open [`NK-Tutorial.yaml`](NK-Tutorial.yaml) and you will find the same anatomy: `agents`, `markets`, `calibration`, `exogenous_vars`, `solution`.
-There are four agents this time — the household, the firm, the central bank and the government — and two markets, labor and bonds.
+There are four agents this time — the household, the firm, the central bank, and the government — and two markets, labor and bonds.
 The central bank and the government have no states and no constraints, so each of their blocks holds a single entry under `policies`, and the central bank's block also holds the Fisher definition (§2.1).
 
 A few small things are still worth pointing at:
@@ -513,9 +513,9 @@ It tells you which equation it set aside:
 
 ```
 ┌ Info: Equations set aside from the reduction (over-pinned fixed:)
-│ Over-pinned `fixed:` — 1 equation(s) [11] set aside before the reduction (14 equations vs 14
-│ unknowns). The steady state must still satisfy them: Helix checks them at the point the search
-│ finds, and if they do not hold, it searches again with every equation.
+│ Over-pinned `fixed:`. Equation 11 is set aside before the reduction, which leaves 14 equations
+│ for 14 unknowns. The steady state must still satisfy it: Helix checks it at the point the
+│ search finds, and if it does not hold, it searches again with every equation.
 └ info code: HX-SS-TALL-DROP
 ```
 
@@ -532,7 +532,7 @@ This second search uses least squares (Levenberg–Marquardt), starts from where
 If your pins are consistent with the model, the second search finds the steady state, and the answer is exact.
 If they are not consistent, no steady state exists, and Helix reports that it was not found (§5.3).
 
-The lesson is:
+In short:
 
 > The *model* (§3) must be square: that is a requirement of the economics.
 > The *steady-state specification* may be "tall" (more equations than unknowns), as long as every pinned known value is mathematically consistent with the rest of the model.
@@ -564,7 +564,7 @@ The second search cannot succeed either, and Helix stops with a warning:
 
 ```
 ┌ Warning: Initial steady state not found
-│ ‖F‖ = 5.1e-3 after 1 iterations (tolerance 1.0e-8). The returned state is the best point the
+│ ‖F‖ = 5.1e-3 after 0 iterations (tolerance 1.0e-8). The returned state is the best point the
 │ search reached and is for diagnosis only — it does not represent a steady state.
 │ warning code: HX-SS-NOCONV
 └ full trace: …/NK-Tutorial-Calibration.helix.log

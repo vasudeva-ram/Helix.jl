@@ -1,6 +1,6 @@
 ---
 title: The solved object
-standfirst: What a solve returns, how to read it, and how to save it and load it again.
+standfirst: This page describes what a solve returns, how to read it, and how to save it and load it again.
 ---
 
 ## What `solve_model` returns
@@ -38,7 +38,7 @@ A path for every endogenous and exogenous aggregate variable.
 Each path is a vector of length $T-1$, in levels.
 Household-level variables, such as `c` or `a`, are not stored.
 Their aggregates, such as `C = Σ(c)`, are stored.
-To type a Greek name in the Julia REPL, type its LaTeX name and press Tab.
+In the Julia REPL, a Greek name is typed as its LaTeX name followed by Tab.
 For example, `\pi` followed by Tab gives `π`.
 
 ### `irfs`
@@ -109,10 +109,10 @@ When the transition reduction applies, it is the Jacobian of the reduced system.
 
 ### `diagnostics`
 
-- **Perturbation:** `residual_norms`, `residual_norm_joint`, `linear_solve_residual`, `elapsed`, `shocked_exogs`, `n_lu_solves`, and `steady_state_change`.
+- After a perturbation solve, the diagnostics are `residual_norms`, `residual_norm_joint`, `linear_solve_residual`, `elapsed`, `shocked_exogs`, `n_lu_solves`, and `steady_state_change`.
   The accuracy of the solve is `linear_solve_residual`: the largest relative residual of the linear solves, one for each shock.
   `residual_norms` and `residual_norm_joint` measure the size of the shocks in the equations, not the accuracy.
-- **Perfect foresight:** `converged`, `n_iterations`, and `final_residual`.
+- After a perfect-foresight solve, the diagnostics are `converged`, `n_iterations`, and `final_residual`.
   A solve that did not converge still returns a `SolvedModel`, with `converged = false`.
   Its paths are not a solution.
 
@@ -151,7 +151,7 @@ In the `.npz` file, each array is named after its field and its variable, joined
 An example is `sequences__Y`.
 Other examples are `irfs__Y`, and, after a perturbation solve, `irfs_by_shock__epsilon_m__Y`, the response of `Y` to the shock `ε_m`.
 A name that is not plain ASCII is written in ASCII letters instead.
-A name that itself contains `__`, such as `c__R`, is written with `-` in place of `__`.
+A name that itself contains `__`, such as `c__S`, is written with `-` in place of `__`.
 For example, `λ` becomes `lambda`, and `ε_m` becomes `epsilon_m`.
 The file `results.json` lists every changed name under `name_map`.
 Indices in the stored Jacobian start at 0, as in Python.
@@ -178,7 +178,7 @@ However, a saved `.helix` folder can be named in the `use:` line of a model file
 diff_results(solved, "results/baseline")
 ```
 
-Compares two solutions field by field.
+`diff_results` compares two solutions field by field.
 It prints the largest difference in each field, and whether that field passes or fails.
 Each argument may be a `SolvedModel`, a loaded result, or the location of a saved one.
 The default tolerances are `atol = 1e-10` and `rtol = 1e-8`.

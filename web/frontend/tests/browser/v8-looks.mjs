@@ -101,12 +101,9 @@ try {
     await b.key('Escape')
     check(!(await b.exists('[role=alertdialog]')), 'Escape cancels the question')
 
-    // The Solve menu.
-    await b.eval(`document.querySelector('button[aria-label="More solve options"]').focus()`)
-    await b.key('Enter')
-    check(/Check form for errors/.test(await active()), 'Enter on the Solve arrow opens its menu')
-    await b.key('Escape')
-    check(!(await b.exists('.ws-solve [role=menu]')), 'Escape closes it')
+    // Solve has no arrow and no menu since 2026-12-14; "Check model" is beside it.
+    check(!(await b.exists('button[aria-label="More solve options"]')) && await b.eval(`document.querySelectorAll('.ws-solve button').length === document.querySelectorAll('.ws-solve').length`),
+      'Solve is one button, with no arrow beside it')
     errors.push(...b.errors)
     await b.close()
   }
@@ -129,8 +126,7 @@ try {
     })()`)
     const text = sel => b.eval(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? ''`)
     const runTop = async () => {
-      await b.click('.ws-tabs-row button[aria-label="More solve options"]')
-      await b.click('[role=menuitem]', 'Check form for errors')
+      await b.click('.ws-top button', 'Check model')
     }
     await answer({ ok: false, finding: {
       id: 'HX-PARSE-GUESS-BOUNDS', title: 'A guess outside its bounds', section: 'steady_states',
@@ -170,14 +166,12 @@ try {
     check(/Every solver is busy/.test(await text('.ws-finding')), 'a refusal of the site is shown in the same box')
     // Passed; then no answer from the server.
     await answer({ ok: true })
-    await b.click('.ws-foot button[aria-label="More solve options"]')
-    await b.click('.ws-foot [role=menuitem]', 'Check form for errors')
+    await b.click('.ws-foot button', 'Check model')
     await b.waitFor(`document.querySelector('.ws-foot .ws-status')?.textContent.includes('passed')`)
     check(/The checks passed\. The model can be solved\./.test(await text('.ws-foot .ws-status')) && !(await b.exists('.ws-tabs-row + div .ws-status')),
       'from the foot: "The checks passed. The model can be solved." under the foot button only')
     await b.eval(`window.fetch = (url, opts) => String(url).includes('/api/precheck') ? Promise.reject(new TypeError('offline')) : window.__origFetch(url, opts)`)
-    await b.click('.ws-foot button[aria-label="More solve options"]')
-    await b.click('.ws-foot [role=menuitem]', 'Check form for errors')
+    await b.click('.ws-foot button', 'Check model')
     await b.waitFor(`document.querySelector('.ws-finding')?.textContent.includes('reached')`)
     check(/could not be reached/.test(await text('.ws-finding')) && !(await b.exists('.ws-foot .ws-finding')), 'no answer, from the foot: "The Helix server could not be reached" in the same box under the Solve row')
     errors.push(...b.errors)

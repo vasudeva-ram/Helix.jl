@@ -9,16 +9,16 @@ In a model where agents leave, such as an OLG model, the distribution moves from
 First, the agents who stay move to their new states.
 Then, new agents enter.
 
-Write $D_t$ for the distribution in period $t$: the mass of agents at each state.
-Write $S_t$ for the mass of the agents who stay, at the states they move to.
-$S_t$ comes from $D_t$, the transition matrices and the policies, as in any other model.
+Let $D_t$ denote the distribution in period $t$: the mass of agents at each state.
+Let $S_t$ denote the mass of the agents who stay, at the states they move to.
+$S_t$ comes from $D_t$, the transition matrices, and the policies, as in any other model.
 The next distribution is
 
 $$
 D_{t+1} = \frac{S_t + b \cdot e}{g}.
 $$
 
-The three new objects come from the block's `entry:` section ([Agent blocks](/reference/agent-blocks)):
+The three new objects come from the `entry:` section of the agent ([Agent blocks](/reference/agent-blocks)):
 
 | Symbol | Key | Meaning | When the key is left out |
 |---|---|---|---|
@@ -73,7 +73,7 @@ In the example, this mass is 0.382, because $0.382 \times (1 + 0.9 + 0.9 \times 
 | 3 | 0.275 |
 | Total | 1.000 |
 
-The shares across ages are the same as before: 0.382, 0.344 and 0.275 are 0.333, 0.300 and 0.240 divided by 0.873.
+The shares across ages are the same as before: 0.382, 0.344, and 0.275 are 0.333, 0.300, and 0.240 divided by 0.873.
 Only the scale differs.
 At given prices, the mass of entrants scales the distribution and nothing else.
 It matters for the model only through the equations that read totals, such as a market-clearing condition that sets the total supply of labor.
@@ -115,7 +115,7 @@ Three different things in a model sum to 1, and only the first is a requirement.
 
 1. The shares of entrants, $e$. Each vector under `distribution:` must sum to 1, and Helix checks it.
 2. The stationary distribution of an ergodic transition matrix, and the `equilibrium_distribution` of a frozen state. These are shares, so they sum to 1.
-3. A normalization of the model, such as productivity with a mean of 1 in the Rouwenhorst discretization. The built-in `rouwenhorst_discretization` normalizes the mean to 1 itself. For a grid that is written out or that comes from a function, the normalization is a choice of the modeller, and Helix does not require it.
+3. A normalization of the model, such as productivity with a mean of 1 in the Rouwenhorst discretization. The built-in `rouwenhorst_discretization` normalizes the mean to 1 itself. For a grid that is written out or that comes from a function, the normalization is a choice of the modeler, and Helix does not require it.
 
 The total mass of the distribution, $\sum_i D_i$, is 1 only when `mass` is left out.
 
@@ -125,7 +125,7 @@ With `growth`, the aggregate equations must be written in the same detrended uni
 The rule is this: a stock carried from one period to the next is divided by $g$.
 Last period's capital per head, $K_{t-1}$, is spread over a population that is $g$ times larger this period, so this period it is $K_{t-1}/g$ per head.
 
-For example, a model with the growth factor $g = 1 + n_{pop}$ writes its production function, its capital accumulation and its government budget in this way:
+For example, a model with the growth factor $g = 1 + n_{pop}$ writes its production function, its capital accumulation, and its government budget in this way:
 
 ```yaml
 - expression: "Y = Z * (K(-1)/(1 + n_pop))^α * LD^(1 - α)"

@@ -157,7 +157,7 @@ function set_precompile_tutorials(setting::AbstractString)
         files = _workload_models(s)
         (isempty(files) || !all(m -> isfile(joinpath(root, m)), files)) && error(
             "Helix.set_precompile_tutorials: \"$setting\" is not a setting. The settings are " *
-            "\"all\", \"light\" and \"none\".")
+            "\"all\", \"light\", and \"none\".")
     end
     set_preferences!(@__MODULE__, "precompile_tutorials" => s; force = true)
     println("The precompile setting of Helix is now \"$s\". Restart Julia for it to take " *

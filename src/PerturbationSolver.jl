@@ -46,8 +46,7 @@ const _PERT_BACKSOLVE_RTOL = _LU_BACKSOLVE_RTOL
 Factorize the steady-state Jacobian for the perturbation solve. A Jacobian with
 an entry that is not finite has no solution to find, and stops the solve with
 HX-TR-PERT-SINGULAR. A Jacobian that UMFPACK reports as singular returns
-`nothing`: `_checked_backsolve` then goes to the sparse QR, which decides whether
-the system can still be solved.
+`nothing`: `_checked_backsolve` then stops the solve for the first shock.
 """
 function _pert_factorize(J::SparseMatrixCSC)
     n_bad = count(!isfinite, nonzeros(J))
@@ -66,46 +65,115 @@ end
 const _PERT_QR_RTOL = 1e-6
 
 """
+Condition number above which the perturbation solve treats the steady-state
+Jacobian as singular. Measured 2026-12-16 with `_cond_lower_bound`
+(`bench/indeterminacy_guard/`): nine tutorials give 8 to 2e4 (their true
+condition numbers 12 to 2e5); the indeterminate cases of the TANK tutorial and
+of the model of Bilbiie (2008) give 1e19 and above, and one case with a slow
+sunspot path, whose smallest singular value is 5e-14 of the largest at
+T = 300, gives 2e12. At 1e10 a solution has lost ten of its sixteen digits.
+"""
+const _PERT_SINGULAR_COND = 1e10
+
+"""
+    _cond_lower_bound(fact, J) -> Float64
+
+A lower bound on the condition number of `J` from a factorization of it:
+‖J‖₁·‖x‖/‖b‖ for solves with a fixed right-hand side that has a component
+along every direction. With an LU, one solve with `J` and one with `Jᵀ` (the
+larger of the two); with a sparse QR, one solve, and `Inf` when the QR itself
+reports a rank below `n` (it then drops the dependent columns and returns a
+solution of ordinary size). `Inf` when a result is not finite or the solve
+throws. Two back-solves; the dense singular values would cost O(n³).
+"""
+function _cond_lower_bound(fact, J::SparseMatrixCSC)
+    n = size(J, 1)
+    b = [sin(1.0 + 0.7 * i * i) for i in 1:n]   # fixed, no pattern shared with a model
+    growth = try
+        if fact isa SparseArrays.UMFPACK.UmfpackLU
+            max(norm(fact \ b), norm(fact' \ b))
+        else
+            rank(fact) < n && return Inf
+            norm(fact \ b)
+        end
+    catch e
+        e isa LinearAlgebra.SingularException || rethrow()
+        return Inf
+    end
+    κ = opnorm(J, 1) * growth / norm(b)
+    return isfinite(κ) ? κ : Inf
+end
+
+# Stop the solve: `J` is singular by the measure above.
+_stop_not_determined(z::Symbol, κ::Float64) =
+    helix_error(:HX_TR_PERT_SINGULAR; issue = :indeterminate, shock = z,
+                how = isfinite(κ) ? "its condition number is at least $(_fmt_norm(κ))" :
+                                    "the factorization found it rank-deficient")
+
+"""
     _checked_backsolve(lu_fact, J, ΔF0, qr_ref, z) -> dx
 
 Solve `J·dx = −ΔF₀` and verify it. Returns the LU step when its relative
-residual is within `_PERT_BACKSOLVE_RTOL`. Otherwise, or when there is no LU
-(`lu_fact === nothing`: the factorization found `J` singular) or the LU solve
-throws a `SingularException`, it factorizes `J` with a sparse QR (once, cached in
-`qr_ref`), warns, and returns the QR step. A QR step whose relative residual is
-above `_PERT_QR_RTOL` solves nothing, and stops the solve with
-HX-TR-PERT-SINGULAR.
+residual is within `_PERT_BACKSOLVE_RTOL` and `J` is not singular by
+`_cond_lower_bound` (measured once for a solve, kept in `cond_ref`). When there is no usable LU step
+(`lu_fact === nothing`, a `SingularException`, or a failed check), the matrix
+decides: a `J` that is singular (found so by the factorization, or
+`_cond_lower_bound` above `_PERT_SINGULAR_COND`) stops the solve with
+HX-TR-PERT-SINGULAR, because the model is indeterminate or has a unit root and
+any step returned would be one of many. Otherwise `J` is factorized with a
+sparse QR (once, cached in `qr_ref`), and the QR step is returned with the
+advisory HX-TR-PERT-LU-FALLBACK; a QR step whose relative residual is above
+`_PERT_QR_RTOL` stops the solve too.
 """
 function _checked_backsolve(lu_fact, J::SparseMatrixCSC, ΔF0::Vector{Float64},
                             qr_ref::Ref{Any}, z::Symbol;
-                            relres::Union{Nothing, Base.RefValue{Float64}} = nothing)
+                            relres::Union{Nothing, Base.RefValue{Float64}} = nothing,
+                            cond_ref::Base.RefValue{Float64} = Ref(NaN))
     # `relres` keeps the largest relative residual of the steps returned, for
     # the diagnostics (`linear_solve_residual`).
     keep(r) = (relres !== nothing && isfinite(r) && (relres[] = max(relres[], r)); nothing)
     nF  = norm(ΔF0)
     rel = Inf
+    lu_singular = lu_fact === nothing
     if lu_fact !== nothing
         try
             dx  = -(lu_fact \ ΔF0)
             rel = _lu_backsolve_relres(lu_fact, J, ΔF0)
-            (isfinite(rel) && rel <= _PERT_BACKSOLVE_RTOL) && (keep(rel); return dx)
+            if isfinite(rel) && rel <= _PERT_BACKSOLVE_RTOL
+                # A step that passes its check can still be one of many: a
+                # singular system that is consistent has solutions with a
+                # small residual. The matrix is measured in every solve, once
+                # (2026-12-16: four indeterminate cases of the TANK tutorial
+                # passed the check and returned responses).
+                isnan(cond_ref[]) && (cond_ref[] = _cond_lower_bound(lu_fact, J))
+                cond_ref[] <= _PERT_SINGULAR_COND || _stop_not_determined(z, cond_ref[])
+                keep(rel)
+                return dx
+            end
         catch e
             e isa LinearAlgebra.SingularException || rethrow()
+            lu_singular = true
         end
     end
 
+    # The LU step is not usable. What happens next is decided by a measure of
+    # the matrix, never by the residual of the QR step (2026-12-16): when J is
+    # singular (the factorization found it so, or its condition number is past
+    # `_PERT_SINGULAR_COND`), every dx + c·(null path) solves or fails the
+    # system alike, a QR step would be one member chosen by rounding, and
+    # whether its residual passed a threshold was a matter of chance. The solve
+    # stops. A well-conditioned J whose LU step failed for numerical reasons
+    # still gets the QR step.
     qr_ref[] === nothing && (qr_ref[] = qr(J))
+    κ = lu_singular ? Inf : _cond_lower_bound(qr_ref[], J)
+    κ <= _PERT_SINGULAR_COND || _stop_not_determined(z, κ)
     dx_qr  = -(qr_ref[] \ ΔF0)
     rel_qr = nF == 0.0 ? 0.0 : norm(J * dx_qr + ΔF0) / nF
     (isfinite(rel_qr) && rel_qr <= _PERT_QR_RTOL) ||
         helix_error(:HX_TR_PERT_SINGULAR; issue = :unsolved, shock = z,
                     relres_qr = _fmt_norm(rel_qr))
-    if isfinite(rel)
-        helix_warn(:HX_TR_PERT_LU_FALLBACK; shock = z,
-                   relres = _fmt_norm(rel), relres_qr = _fmt_norm(rel_qr))
-    else
-        helix_warn(:HX_TR_PERT_SINGULAR_QR; shock = z, relres_qr = _fmt_norm(rel_qr))
-    end
+    helix_warn(:HX_TR_PERT_LU_FALLBACK; shock = z,
+               relres = _fmt_norm(rel), relres_qr = _fmt_norm(rel_qr))
     keep(rel_qr)
     return dx_qr
 end
@@ -210,7 +278,7 @@ exogenous variable plus a joint IRF, packaged into a `SolvedModel`.
 `as_starting_path = true` (the perfect-foresight solve's starting path) prints
 no shock line and no closer.
 
-# Behaviour
+# Behavior
 
 For each exog whose `generate_exog_paths` output deviates from its SS value
 (strict-zero with relative tolerance `1e-12`), takes the derivative of the
@@ -322,6 +390,7 @@ function solve_perturbation(ss,
     lu_fact = _pert_factorize(J)   # `nothing` when J is singular: the QR decides
     qr_ref  = Ref{Any}(nothing)   # sparse QR, built only if a back-solve fails to verify
     worst_relres = Ref(0.0)       # largest relative residual of the linear solves
+    cond_ref = Ref(NaN)           # the condition bound of J, measured at the first back-solve
     _restore_ss_warmstart!(mod)   # ΔF₀ from the find_ss household state (see _restore_ss_warmstart!)
 
     # SS search vector: levels of search variables, replicated across T-1 periods
@@ -363,7 +432,7 @@ function solve_perturbation(ss,
         _restore_ss_warmstart!(mod)
         ΔF0_i = _shock_jvp(residual_lin, X_search_ss, exog_paths_ss, dZ_i)   # F_Z·dZ
 
-        dx_i = _checked_backsolve(lu_fact, J, ΔF0_i, qr_ref, z_i; relres = worst_relres)  # search-space deviation
+        dx_i = _checked_backsolve(lu_fact, J, ΔF0_i, qr_ref, z_i; relres = worst_relres, cond_ref = cond_ref)  # search-space deviation
 
         # The sequentialized variables: M_U·dU + M_Z·dZ.
         dx_endog_i = has_tr ?
@@ -392,7 +461,7 @@ function solve_perturbation(ss,
                                       tr = tr_lin)(X_search_ss .+ zero(s),
                                                    _paths_along(exog_paths_ss, no_shock, s))
         ΔF0_ss = Vector{Float64}(ForwardDiff.derivative(f_init, 0.0))
-        dx_ss  = _checked_backsolve(lu_fact, J, ΔF0_ss, qr_ref, :steady_state; relres = worst_relres)
+        dx_ss  = _checked_backsolve(lu_fact, J, ΔF0_ss, qr_ref, :steady_state; relres = worst_relres, cond_ref = cond_ref)
         if has_tr
             g_init(s) = expand_x_full(X_search_ss .+ s .* dx_ss,
                                       _paths_along(exog_paths_ss, no_shock, s), mod, tr,

@@ -1,4 +1,4 @@
-# The RBC Model
+# The RBC model
 
 **Model File:** [`RBC-Tutorial.yaml`](RBC-Tutorial.yaml) 
 
@@ -195,13 +195,13 @@ $$
 
 It is the return a saver earns, net of depreciation. 
 This is what macroeconomists usually mean by "the interest rate". 
-It is the rate in the Euler equation: at the steady state, RBC-2, RBC-3 and RBC-5 give $\beta(1+r) = 1$. 
+It is the rate in the Euler equation: at the steady state, RBC-2, RBC-3, and RBC-5 give $\beta(1+r) = 1$. 
 It is also the rate that carries over to the later models, in which households save in bonds instead of capital. 
 We keep $r_K$, a rental *price* determined in the capital market, separate from $r$, a net *return* defined from it, because the distinction makes the later models easier to follow.
 
 In the model file, every definition sits inside one of the agents. 
 Helix does not mind which one, because definitions are shared by the whole model. 
-We keep each definition with the agent it most naturally belongs to: output, investment and the price level with the firm, and the net interest rate with the household, whose saving earns it.
+We keep each definition with the agent it most naturally belongs to: output, investment, and the price level with the firm, and the net interest rate with the household, whose saving earns it.
 
 ### 2.5 The shock
 
@@ -213,7 +213,7 @@ Z_t = 1 + \rho_Z (Z_{t-1} - 1) + \varepsilon_t,
 $$
 
 We study a one-time ("MIT") shock: $\varepsilon_1 = 0.01$ (a 1% TFP
-impulse), zero afterwards, with the economy returning to steady state.
+impulse), zero afterward, with the economy returning to steady state.
 
 ---
 
@@ -484,7 +484,7 @@ solution:
 ### 5.1 The steps of the solve
 
 Once the model is written, solving it takes one click on **Solve**, at the top of the workspace.
-Optionally, you can first click the arrow beside **Solve** and choose **Check form for errors**.
+Optionally, you can first click **Check model**, beside **Solve**.
 Helix then checks the file for common mistakes, before any solving starts.
 **Solve** runs the same check first.
 All the checks pass for this model.
@@ -499,6 +499,7 @@ For this model, the stages are the following:
 - **Ending steady state.** The shock is temporary, so the economy returns to where it started, and Helix reuses the initial steady state (§4.5).
 - **Jacobian.** Helix differentiates the model's equations along the transition path. The same reduction applies here, so only a few of the 13 unknowns in each period remain.
 - **Transition solve.** With `method: perturbation`, the transition path comes from a single linear solve with this Jacobian.
+- **Results.** Helix prepares the paths and the steady states for the **Results** tab.
 
 When the solution is found, Helix prints "Model solved" along with the total time of the solve, and how much of it was compile time.
 **Show the full log** opens the complete record of the solve.

@@ -16,10 +16,10 @@
 # per-household objects).
 #
 # Notation (see TwoBeta-Tutorial.md): uppercase = aggregate quantities
-# (B, C, Ls, Ld, Y, D, Bp), lowercase = prices and net rates (w, r, i, π),
+# (B, C, Ls, Ld, Y, D, Bp, Cp, Ci), lowercase = prices and net rates (w, r, i, π),
 # parameters, and household-level variables (c, b, n, e).
 #
-# Equation tags (TB-1 … TB-19, definition TB-A1, shock TB-X1) match the
+# Equation tags (TB-1 … TB-21, definition TB-A1, shock TB-X1) match the
 # derivations in TwoBeta-Tutorial.md: same tag = same equation, searchable
 # in both files.
 #
@@ -85,6 +85,12 @@ agents:
       - description: "Patient-type bond holdings (TB-19)"
         aggregate_var: "Bp"
         expression: "Bp = Σ(is_P*b)"
+      - description: "Patient-type consumption (TB-20)"
+        aggregate_var: "Cp"
+        expression: "Cp = Σ(is_P*c)"
+      - description: "Impatient-type consumption (TB-21)"
+        aggregate_var: "Ci"
+        expression: "Ci = Σ((1 - is_P)*c)"
 
   - agent_name: "Firm"
     policies:

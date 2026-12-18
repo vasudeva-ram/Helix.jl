@@ -47,7 +47,7 @@ Print the singular spectrum of `J` and, at the smallest singular value, the
 top-`k` right (column) and left (row) singular-vector components — the
 weakest-identified unknown direction and the least-reachable equation direction.
 If `resid` is given, also lists the equations carrying the largest residual.
-Returns the `SVD` object. Works for any labelled Jacobian (steady-state or the
+Returns the `SVD` object. Works for any labeled Jacobian (steady-state or the
 stacked transition Jacobian).
 """
 function svd_null_report(J; row_labels, col_labels, resid = nothing,
@@ -82,7 +82,7 @@ vector names the unknown the equations barely pin) and redundancy / inconsistenc
 
 Consumes the [`SSDiagnostics`](@ref) `find_ss` already captured
 (`ss.diagnostics[steady_state]`): the finite-difference Jacobian is taken of the SAME
-residual the solver minimised, at the SAME floored/converged point — no
+residual the solver minimized, at the SAME floored/converged point — no
 re-solving, whichever solver produced it. Works whether or not the SS converged;
 for a floored point, obtain `ss` via `get_steady_state(spec; strict=false)`.
 
