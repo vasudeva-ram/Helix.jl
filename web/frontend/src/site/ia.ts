@@ -93,6 +93,7 @@ export const SECTIONS: SiteSection[] = [
       { path: '/about-helix',        label: 'About Helix' },
       { path: '/about',              label: 'What Helix can do' },
       { path: '/about/work-with-us', label: 'How to contribute' },
+      { path: '/about/privacy',      label: 'Privacy and terms' },
     ],
   },
 ]

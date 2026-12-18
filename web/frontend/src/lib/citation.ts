@@ -12,7 +12,7 @@
 export const bibtex = (version: string | null) => `@software{helix,
   author  = {Ramaswamy, Vasudeva},
   title   = {Helix},
-  version = {${version ?? '0.1.1'}},
+  version = {${version ?? '0.1.2'}},
   year    = {2026},
   doi     = {10.5281/zenodo.25215930},
   url     = {https://www.helixmacro.org}

@@ -20,6 +20,7 @@ export interface ServerCapabilities {
   function_files: boolean            // a model's Julia function file runs
   load_own_steady_states: boolean    // `use:` a .helixss file the user chose
   download_steady_states: boolean    // Results → a loadable .helixss file
+  feedback_form?: boolean            // the feedback form is sent by the server (Helix servers only)
 }
 
 interface Health { mode: ServerMode | null; capabilities: ServerCapabilities | null; version: string | null }

@@ -14,6 +14,7 @@ import WaysToRunPage from './pages/getstarted/WaysToRunPage'
 import TroubleshootingPage from './pages/getstarted/TroubleshootingPage'
 import WhatHelixCanDoPage from './pages/about/WhatHelixCanDoPage'
 import WorkWithUsPage from './pages/about/WorkWithUsPage'
+import PrivacyPage from './pages/about/PrivacyPage'
 import MonitorFixturePage from './pages/dev/MonitorFixturePage'
 import { SECTIONS } from './site/ia'
 
@@ -91,6 +92,7 @@ export default function App() {
             {/* About */}
             <Route path="/about"              element={<WhatHelixCanDoPage />} />
             <Route path="/about/work-with-us" element={<WorkWithUsPage />} />
+            <Route path="/about/privacy"      element={<PrivacyPage />} />
             {/* How to cite was a repeat of the landing page's citation (Vasudeva 2026-12-03). */}
             <Route path="/about/how-to-cite"  element={<Navigate to="/#about" replace />} />
 

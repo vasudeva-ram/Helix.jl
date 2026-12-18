@@ -86,9 +86,9 @@
 .lp .mx-list [aria-selected=true] .t { color:var(--ink) }
 .lp .mx-list [aria-selected=true] .d { max-height:340px;opacity:1;margin-top:8px }
 .lp .mx-list .bar { position:absolute;left:0;right:0;bottom:-1px;height:2px;overflow:hidden }
-.lp .mx-list .bar i { display:block;height:100%;width:0;background:var(--ox) }
-.lp .mx-list [aria-selected=true] .bar i { width:100%;transition:width var(--dur,7s) linear }
-.lp .mx.paused .mx-list [aria-selected=true] .bar i, .lp .mx.still .mx-list [aria-selected=true] .bar i { transition:none }
+/* The bar follows the clip: the page sets its scale from the clip's own time. */
+.lp .mx-list .bar i { display:block;height:100%;width:100%;background:var(--ox);transform:scaleX(0);transform-origin:left center }
+.lp .mx.still .mx-list [aria-selected=true] .bar i { transform:scaleX(1) }
 .lp .mx-list button:focus-visible { outline:2px solid var(--ox);outline-offset:2px }
 .lp .mx-stage { position:relative;background:var(--paper-ground);border:1px solid var(--rule);border-radius:6px;height:560px;overflow:hidden }
 .lp .mx-slide { position:absolute;inset:0;padding:40px 44px 28px;display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s }

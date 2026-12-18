@@ -7,7 +7,7 @@ authors:
   - family-names: "Ramaswamy"
     given-names: "Vasudeva"
     orcid: "https://orcid.org/0009-0007-9954-3476"
-version: "0.1.1"
+version: "0.1.2"
 doi: "10.5281/zenodo.25215930"
 license: AGPL-3.0-only
 repository-code: "https://github.com/vasudeva-ram/Helix.jl"

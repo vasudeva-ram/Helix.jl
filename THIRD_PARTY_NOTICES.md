@@ -55,9 +55,17 @@ website are not in the built files and are not listed.
 
 ## Fonts
 
-The website's pages ask Google Fonts for four typefaces: Inter, JetBrains Mono,
-Spectral and IBM Plex Mono. All four are under the SIL Open Font License 1.1.
-The font files are not part of this repository.
+The website carries the font files of four typefaces, so that a page asks no
+other server for them: Spectral (Copyright 2017 The Spectral Project Authors),
+IBM Plex Mono (Copyright 2017 IBM Corp.), Public Sans (Copyright 2015 The
+Public Sans Project Authors), and Literata (Copyright 2017 The Literata
+Project Authors). All four are under the SIL Open Font License 1.1; the text
+is in `LICENSES/OFL-1.1.txt`, and the built website serves a copy at
+`/licenses/OFL-1.1.txt`. The font files are not part of this repository: the
+build takes them from the npm packages `@fontsource/spectral`,
+`@fontsource/ibm-plex-mono`, `@fontsource/public-sans`, and
+`@fontsource/literata`. The math fonts come with `katex` (the table above;
+the fonts of KaTeX are under the SIL Open Font License 1.1 as well).
 
 ## Julia packages
 

@@ -25,6 +25,7 @@ import { readModel, modelName, hostedRefusal } from './model.mjs'
 import { refusal } from './registry.mjs'
 import { FrontRefusal, needFor } from './sessions.mjs'
 import { HostsFull } from './hosts.mjs'
+import { readFeedback, FeedbackLimiter } from './feedback.mjs'
 
 const SESSION_RE = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -33,6 +34,19 @@ const CONTENT_TYPES = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.ttf': 'font/ttf',
+}
+
+// The part of a file that a Range header asks for ("bytes=a-b", "bytes=a-",
+// "bytes=-n"), as [first, last]; null when the header is not one such range
+// (the whole file is sent), false when the range lies outside the file.
+export function byteRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header ?? '').trim())
+  if (!m || (m[1] === '' && m[2] === '')) return null
+  let first, last
+  if (m[1] === '') { const n = Number(m[2]); if (n === 0) return false; first = Math.max(0, size - n); last = size - 1 }
+  else { first = Number(m[1]); last = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1) }
+  return first > last || first >= size ? false : [first, last]
 }
 
 // Routes that carry the model: they start the session's worker if it has none,
@@ -131,7 +145,8 @@ function clientAddress(req) {
 export function createApp({ sessions, backend, queue, registry, distDir, helixVersion = null, maxRequestBytes = 256 * 1024, password = '',
                             logHeaders = false, moveAfter = 30_000, log = () => {},
                             workerPerSolve = true, hold = 5 * 60_000, holdAfterSolve = 0,
-                            stopGrace = 30_000, stopPoll = 1_000 }) {
+                            stopGrace = 30_000, stopPoll = 1_000,
+                            sendFeedback = null, feedbackLimiter = new FeedbackLimiter() }) {
   let stagesCache = null
   const kb = `${Math.round(maxRequestBytes / 1024)} KB`
 
@@ -140,7 +155,10 @@ export function createApp({ sessions, backend, queue, registry, distDir, helixVe
     sendJson(res, status, refusal(registry, id, vals))
   }
 
-  async function serveStatic(res, urlPath) {
+  // A file of the built site. A video player asks for a clip in parts (a Range
+  // header) and some browsers play nothing without the answer 206, so a part
+  // is served when one is asked for.
+  async function serveStatic(req, res, urlPath) {
     const index = path.join(distDir, 'index.html')
     let file = path.normalize(path.join(distDir, decodeURIComponent(urlPath)))
     if (!file.startsWith(path.join(distDir, path.sep)) || !(await stat(file).catch(() => null))?.isFile()) {
@@ -149,13 +167,24 @@ export function createApp({ sessions, backend, queue, registry, distDir, helixVe
     const body = await readFile(file).catch(() => null)
     if (!body) return sendJson(res, 404, { error: `Not found: ${urlPath}` })
     const rel = path.relative(distDir, file)
-    res.writeHead(200, {
+    const headers = {
       'content-type': CONTENT_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
       // Vite's hashed assets never change under the same name; index.html does.
       'cache-control': rel.startsWith('assets' + path.sep) ? 'public, max-age=31536000, immutable' : 'no-cache',
-      'content-length': body.length,
-    })
-    res.end(body)
+      'accept-ranges': 'bytes',
+    }
+    const range = file === index ? null : byteRange(req.headers.range, body.length)
+    if (range === false) {
+      res.writeHead(416, { 'content-range': `bytes */${body.length}`, 'accept-ranges': 'bytes' })
+      return res.end()
+    }
+    if (range) {
+      const [first, last] = range
+      res.writeHead(206, { ...headers, 'content-range': `bytes ${first}-${last}/${body.length}`, 'content-length': last - first + 1 })
+      return res.end(req.method === 'HEAD' ? undefined : body.subarray(first, last + 1))
+    }
+    res.writeHead(200, { ...headers, 'content-length': body.length })
+    res.end(req.method === 'HEAD' ? undefined : body)
   }
 
   // Why the session's worker has gone, or null when it has not: it no longer
@@ -514,7 +543,10 @@ export function createApp({ sessions, backend, queue, registry, distDir, helixVe
         // wordmark as on a user's own computer; null when the file is not there.
         helix_version: helixVersion,
         queue: queue.length, hosts: backend.summary?.() ?? null,
-        capabilities: { function_files: false, load_own_steady_states: false, download_steady_states: true },
+        // `feedback_form`: the form of How to contribute is sent from here
+        // (lib/feedback.mjs); without it the page opens the e-mail program.
+        capabilities: { function_files: false, load_own_steady_states: false, download_steady_states: true,
+                        feedback_form: Boolean(sendFeedback) },
       })
     }
 
@@ -530,6 +562,26 @@ export function createApp({ sessions, backend, queue, registry, distDir, helixVe
     const json = body?.length && (req.headers['content-type'] ?? '').startsWith('application/json')
       ? (() => { try { return JSON.parse(body.toString('utf8')) } catch { return null } })()
       : null
+
+    // The feedback form (lib/feedback.mjs). The log line holds neither the
+    // message nor who wrote it.
+    if (req.method === 'POST' && route === '/api/feedback') {
+      if (!sendFeedback) return sendJson(res, 404, { error: `Not found: ${route}` })
+      const f = readFeedback(json)
+      if (!f.ok) return sendJson(res, 400, { error: f.error })
+      if (!feedbackLimiter.take(address)) {
+        log('feedback: refused, too many messages')
+        return sendJson(res, 429, { error: 'Too many messages were sent in a short time.' })
+      }
+      try {
+        await sendFeedback(f)
+        log('feedback: one message sent')
+        return sendJson(res, 200, { sent: true })
+      } catch (e) {
+        log(`feedback: not sent (${e.message})`)
+        return sendJson(res, 502, { error: 'The message could not be sent.' })
+      }
+    }
 
     const jobMatch = route.match(/^\/api\/jobs\/([0-9a-f]+)(\/.*)?$/)
     const sid = [req.headers['x-helix-session'], url.searchParams.get('session'),
@@ -635,7 +687,7 @@ export function createApp({ sessions, backend, queue, registry, distDir, helixVe
     try {
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url)
       if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'Method not allowed' })
-      return await serveStatic(res, url.pathname)
+      return await serveStatic(req, res, url.pathname)
     } catch (e) {
       if (e instanceof FrontRefusal) {
         if (e.status === 413) res.setHeader('connection', 'close')

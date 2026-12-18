@@ -84,12 +84,34 @@ const CONTENT_TYPES = Dict(
     ".woff" => "font/woff",
     ".woff2"=> "font/woff2",
     ".ttf"  => "font/ttf",
+    ".mp4"  => "video/mp4",
+    ".webm" => "video/webm",
     ".txt"  => "text/plain; charset=utf-8",
     ".yaml" => "text/yaml; charset=utf-8",
     ".md"   => "text/markdown; charset=utf-8",
 )
 
-function handle_static(path::AbstractString)
+# The part of a file that a Range header asks for ("bytes=a-b", "bytes=a-",
+# "bytes=-n"), as (first, last) counted from zero; `nothing` when the header is
+# not one such range (the whole file is sent), `false` when the range lies
+# outside the file.
+function byte_range(header::AbstractString, size::Integer)
+    m = match(r"^bytes=(\d*)-(\d*)$", strip(header))
+    (m === nothing || (isempty(m[1]) && isempty(m[2]))) && return nothing
+    a = tryparse(Int, m[1]); b = tryparse(Int, m[2])
+    (isempty(m[1]) || a !== nothing) && (isempty(m[2]) || b !== nothing) || return nothing
+    if a === nothing
+        b == 0 && return false
+        first, last = max(0, size - b), size - 1
+    else
+        first, last = a, b === nothing ? size - 1 : min(b, size - 1)
+    end
+    return (first > last || first >= size) ? false : (first, last)
+end
+
+# A video player asks for a clip in parts (a Range header), and some browsers
+# play nothing without the answer 206, so a part is served when one is asked for.
+function handle_static(path::AbstractString, range::AbstractString = "")
     isempty(settings().site_dir) && return error_response(404, "Not found: $path")
     index = joinpath(settings().site_dir, "index.html")
     isfile(index) || return error_response(404, "Not found: $path")
@@ -104,8 +126,16 @@ function handle_static(path::AbstractString)
     # Vite's hashed assets never change under the same name; index.html does.
     cache = startswith(rel, "assets/") && file != index ?
         "public, max-age=31536000, immutable" : "no-cache"
-    return HTTP.Response(200, ["Content-Type" => ctype, "Cache-Control" => cache],
-                         read(file))
+    body    = read(file)
+    headers = ["Content-Type" => ctype, "Cache-Control" => cache, "Accept-Ranges" => "bytes"]
+    part    = file == index ? nothing : byte_range(range, length(body))
+    part === false && return HTTP.Response(416,
+        ["Content-Range" => "bytes */$(length(body))", "Accept-Ranges" => "bytes"], UInt8[])
+    part === nothing && return HTTP.Response(200, headers, body)
+    first, last = part
+    return HTTP.Response(206,
+        vcat(headers, ["Content-Range" => "bytes $first-$last/$(length(body))"]),
+        body[first+1:last+1])
 end
 
 # ── Solver warm-up state ──────────────────────────────────────────────────────
@@ -194,7 +224,7 @@ function router(req::HTTP.Request)
             # busy worker is not ended or paused for being idle.
             return json_response(200, Dict("busy" => runner_busy(), "solver" => SOLVER_STATE[]))
         elseif method == "GET" && !startswith(path, "/api/")
-            return handle_static(path)
+            return handle_static(path, HTTP.header(req, "Range", ""))
         else
             return error_response(404, "Not found: $path")
         end

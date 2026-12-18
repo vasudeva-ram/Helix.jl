@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import SectionPage from '../../components/site/SectionPage'
 import { GITHUB_URL } from '../../site/ia'
+import { useServerCapabilities } from '../../hooks/useServerMode'
 
 // How to contribute (canvas 29b, design notes §2.10). Rewritten 2026-11-07
 // at Vasudeva's request, in a plainer register (Dynare, JAX): two sections,
@@ -16,10 +17,12 @@ import { GITHUB_URL } from '../../site/ia'
 // unagreed pull requests); the placeholder list of features that need testing
 // is gone, and the areas for features are What comes next on What Helix can do.
 //
-// The feedback form opens the visitor's email program with the message
-// filled in. There is no mail service behind the site yet; a send from our
-// own server would replace `send` below (Docs/preview_decisions_2026-11-07.md,
-// decision 21). Which address receives it is open (TODO.md, chunk 4, item 5).
+// The feedback form. On Helix servers with a mail service behind them
+// (/api/health: capabilities.feedback_form) the message is posted to
+// /api/feedback, and the front sends it to FEEDBACK_TO (web/front/lib/
+// feedback.mjs); the form then also asks for an email address, for a reply.
+// Anywhere else (a copy on the user's own computer) the form opens the
+// visitor's email program with the message filled in, as it always did.
 // This page addresses the reader as "you" (Vasudeva 2026-12-03).
 //
 // The look round of 2026-12-14: the page in the look of the redesigned pages
@@ -29,16 +32,42 @@ import { GITHUB_URL } from '../../site/ia'
 const FEEDBACK_TO = 'feedback@helixmacro.org'
 
 function FeedbackForm() {
+  const viaServer = useServerCapabilities()?.feedback_form === true
   const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [opened, setOpened] = useState(false)
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle')
+  const [problem, setProblem] = useState('')
 
-  const send = (e: FormEvent) => {
+  const send = async (e: FormEvent) => {
     e.preventDefault()
-    const body = name.trim() ? `${message.trim()}\n\n${name.trim()}` : message.trim()
-    window.location.href =
-      `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent('Helix feedback')}&body=${encodeURIComponent(body)}`
-    setOpened(true)
+    if (!viaServer) {
+      const body = name.trim() ? `${message.trim()}\n\n${name.trim()}` : message.trim()
+      window.location.href =
+        `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent('Helix feedback')}&body=${encodeURIComponent(body)}`
+      setOpened(true)
+      return
+    }
+    setState('sending')
+    try {
+      const r = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, email, message }),
+      })
+      if (r.ok) {
+        setState('sent')
+        setMessage('')
+        return
+      }
+      const d = await r.json().catch(() => null)
+      setProblem(typeof d?.error === 'string' ? d.error : 'The message could not be sent.')
+      setState('failed')
+    } catch {
+      setProblem('The message could not be sent.')
+      setState('failed')
+    }
   }
 
   return (
@@ -47,16 +76,34 @@ function FeedbackForm() {
         <span className="lbl">Name <span className="muted">(optional)</span></span>
         <input value={name} onChange={e => setName(e.target.value)} autoComplete="name" />
       </label>
+      {viaServer && (
+        <label>
+          <span className="lbl">Email <span className="muted">(optional, for a reply)</span></span>
+          <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
+        </label>
+      )}
       <label>
         <span className="lbl">Message</span>
-        <textarea required value={message} onChange={e => setMessage(e.target.value)} />
+        <textarea required maxLength={5000} value={message}
+                  onChange={e => { setMessage(e.target.value); if (state !== 'sending') setState('idle') }} />
       </label>
       <div className="fb-acts">
-        <button type="submit" className="btn btn-primary" disabled={!message.trim()}>Send feedback</button>
+        <button type="submit" className="btn btn-primary" disabled={!message.trim() || state === 'sending'}>
+          {state === 'sending' ? 'Sending…' : 'Send feedback'}
+        </button>
         <span className="small muted">
-          This opens your email program, with the message addressed to {FEEDBACK_TO}.
+          {viaServer
+            ? `Helix servers send the message, with the name and the email address given here, to ${FEEDBACK_TO}.`
+            : `This opens your email program, with the message addressed to ${FEEDBACK_TO}.`}
+          {viaServer && <> See <Link to="/about/privacy">Privacy and terms</Link>.</>}
         </span>
       </div>
+      {state === 'sent' && <p className="small" role="status">The message was sent. Thank you.</p>}
+      {state === 'failed' && (
+        <p className="small" role="alert">
+          {problem} You can also write to <a href={`mailto:${FEEDBACK_TO}`}>{FEEDBACK_TO}</a> directly.
+        </p>
+      )}
       {opened && (
         <p className="small">
           If no email program opened, you can write to{' '}

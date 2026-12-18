@@ -35,6 +35,18 @@ import Helix, HTTP, Sockets
         end
     end
 
+    @testset "a part of a file (the clips of the website)" begin
+        br = Helix.Server.byte_range
+        @test br("", 10) === nothing
+        @test br("lines=1-2", 10) === nothing
+        @test br("bytes=2-5", 10) == (2, 5)
+        @test br("bytes=7-", 10) == (7, 9)
+        @test br("bytes=-3", 10) == (7, 9)
+        @test br("bytes=4-99", 10) == (4, 9)
+        @test br("bytes=10-", 10) === false
+        @test br("bytes=-0", 10) === false
+    end
+
     @test !(:serve in names(Helix))        # `Helix.serve()`, not exported (Vasudeva, 2026-12-07)
 
     @testset "start, fetch, interrupt" begin

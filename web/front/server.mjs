@@ -22,6 +22,8 @@
 //                             limits on workers (defaults in lib/sessions.mjs)
 //   HELIX_FRONT_MODEL_LIMIT_GB  the largest model estimate a worker may take
 //   HELIX_FRONT_QUEUE_WAIT    seconds a request may wait in the queue (default 600)
+//   HELIX_FEEDBACK_MAIL_KEY   the mail service's key (Resend); when set, the feedback
+//                             form of How to contribute is sent from here (lib/feedback.mjs)
 //   HELIX_FRONT_LOG_HEADERS   when set, log the forwarding headers of the first
 //                             20 requests (which one holds the visitor's address)
 //   HELIX_FRONT_HOLD          seconds a worker taken for a precheck waits for a
@@ -42,6 +44,7 @@ import { createApp } from './lib/app.mjs'
 import { forward, answerJson } from './lib/proxy.mjs'
 import { hostAgents } from './lib/hosts.mjs'
 import { SolveQueue } from './lib/queue.mjs'
+import { resendSender } from './lib/feedback.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..')
@@ -94,6 +97,8 @@ const app = createApp({
   workerPerSolve: env.HELIX_FRONT_WORKER_PER_SOLVE !== '0',
   hold: int('HELIX_FRONT_HOLD', 300) * 1000,
   holdAfterSolve: int('HELIX_FRONT_HOLD_AFTER_SOLVE', 0) * 1000,
+  // The feedback form is sent from here when the mail service's key is set.
+  sendFeedback: env.HELIX_FEEDBACK_MAIL_KEY ? resendSender({ key: env.HELIX_FEEDBACK_MAIL_KEY }) : null,
 })
 
 // Ended jobs copied and their workers given back; holds that have run out.

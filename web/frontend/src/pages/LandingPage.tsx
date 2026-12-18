@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024–2026 Vasudeva Ramaswamy
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import './landing/landing.css'
 import { GITHUB_URL } from '../site/ia'
 import { useHelixVersion } from '../hooks/useServerMode'
 import { bibtex, AUTHOR_SITE } from '../lib/citation'
 
+import vHeroFilm from '../assets/landing3/hero-film.mp4'
+import vHeroFilmStill from '../assets/landing3/hero-film-still.jpg'
 import vEnter1Typing from '../assets/landing3/enter-1-typing.mp4'
 import vEnter1TypingStill from '../assets/landing3/enter-1-typing-still.jpg'
 import vEnter2AgentTabs from '../assets/landing3/enter-2-agent-tabs.mp4'
@@ -56,8 +58,9 @@ import authorPhoto from '../assets/landing/author.webp'
 // tabs, the grids, and the grid written by hand. Every picture is a crop of a
 // real screen as it was on 2026-12-11.
 //
-// To check before launch: "7.3 s" is a warm solve on a Mac; the time on the
-// Helix servers must be measured before it is quoted.
+// "14 s": the solve of the one-asset HANK tutorial as measured on Helix servers
+// on 2026-12-17 and 18 (14 solves, 13.3 to 16.4 s, median 14.2; Vasudeva's
+// wording of 2026-12-18). The clip beside it is a solve on a Mac (11.8 s).
 
 // The version calibrated with STEADY() (Vasudeva 2026-12-14).
 const HANK_LINK = '/workspace?open=one-asset-hank/OneAssetHANK-Tutorial-Calibration.yaml'
@@ -67,11 +70,18 @@ const Chrome = ({ title }: { title: string }) => <div className="chrome"><i /><i
 
 // ---- The film -------------------------------------------------------------------
 
-/** The film: muted and looping in its dark frame, full screen on a click,
-    closed by Esc or the Close button. The video file is recorded later; until
-    it exists the frame says so. */
+/** The film: a recording of the workspace (the one-asset HANK tutorial read
+    in the form, solved, and its results looked at; 70 s, no sound; recorded
+    2026-12-18, Helix-site bench/scratch_jbi/film_2026-12-18). It plays muted
+    and looping in its frame while the frame is on the screen, and a click
+    shows it full screen with the browser's controls, closed by Esc or the
+    Close button. Under prefers-reduced-motion it does not start by itself:
+    its first frame is shown, and the full screen plays it on a click. */
 function Film() {
   const [watching, setWatching] = useState(false)
+  const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const ref = useRef<HTMLVideoElement>(null)
+  const inView = useInView(ref, 0.2)
   useEffect(() => {
     if (!watching) return
     const prev = document.body.style.overflow
@@ -80,17 +90,30 @@ function Film() {
     window.addEventListener('keydown', onKey)
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey) }
   }, [watching])
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    if (!inView && !watching) { v.pause(); return }
+    if (reduce && !watching) { v.pause(); return }
+    playClip(v)
+    if (watching) return   // full screen: the visitor has the controls
+    // A browser may hold a clip back (a tab that was in the background): try again.
+    const again = window.setInterval(() => { if (!document.hidden) playClip(v) }, 1000)
+    return () => window.clearInterval(again)
+  }, [inView, watching, reduce])
   return (
     <figure className={`film${watching ? ' is-watching' : ''}`} id="film">
       <div className="frame">
-        <div className="poster"><p>The film is recorded from the finished form: the one-asset HANK model written, solved, and read in the Helix workspace.</p></div>
+        <video ref={ref} src={vHeroFilm} poster={vHeroFilmStill} muted playsInline loop controls={watching}
+          preload={reduce ? 'metadata' : 'auto'}
+          aria-label="A recording of the Helix workspace: the one-asset HANK model in the form, with its agents, markets, exogenous variables, parameters, and solution settings; the Monitor during the solve; and the results, with impulse responses, the distribution of bond holdings, policies, and inequality." />
         <button className="grow" type="button" aria-label="Play the film full screen" onClick={() => setWatching(true)}>
           <span>Watch full screen</span>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
         </button>
         <button className="shut" type="button" aria-label="Close the film" onClick={() => setWatching(false)}>Close <span aria-hidden="true">×</span></button>
       </div>
-      <figcaption>The one-asset HANK model, from the problem of the household on paper to its results.</figcaption>
+      <figcaption>Solving a one-asset HANK model in Helix</figcaption>
     </figure>
   )
 }
@@ -124,47 +147,94 @@ const ENTER_CLIPS: Clip[] = [
   { src: vEnter4OwnGrids, still: vEnter4OwnGridsStill, len: 7.7, alt: 'A grid and a transition matrix typed by hand, then the same grid given as a Julia function call.' },
 ]
 
+/** Whether an element is on the screen (a part `threshold` of it), followed
+    for as long as the element is mounted. */
+function useInView(ref: React.RefObject<HTMLElement | null>, threshold: number) {
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (typeof IntersectionObserver === 'undefined') { setInView(true); return }
+    const io = new IntersectionObserver(es => setInView(es[es.length - 1].isIntersecting), { threshold })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref, threshold])
+  return inView
+}
+
+/** Starts a clip, and tries again when the browser holds it back (a tab that
+    was in the background, a clip that was still loading). */
+function playClip(v: HTMLVideoElement | null) {
+  if (!v || !v.paused) return
+  v.play().catch(() => {})
+}
+
 /** The slides of a section. Each slide's clip plays while the slide is shown,
-    from its start, and the next slide follows when it ends (READY.md); a
-    timer of twice its length stands in if the clip never ends. The pointer
-    over the slides pauses the clip and the bar together. Slides start once
-    the section is in view, can be picked by click or with the arrow keys (they
-    are a tablist), and under prefers-reduced-motion show their stills and do
+    from its start, and the next slide follows when it ends (READY.md). The
+    clips play while the section is on the screen: they wait when it is
+    scrolled away or the tab is hidden, and go on from where they were when
+    it comes back. The pointer does not pause them (Vasudeva 2026-12-18: a
+    pointer at rest over the section left the clips standing). The clip of
+    the slide shown and the one after it are loaded in full ahead of time,
+    and each clip keeps its player from slide to slide, so a slide starts
+    without a wait. The bar under a slide's title follows the clip itself.
+    If a clip makes no progress for some seconds, the next slide is shown.
+    Slides can be picked by click or with the arrow keys (they are a
+    tablist), and under prefers-reduced-motion they show their stills and do
     not advance. The page has two sets: "What Helix does" (id mx, the clips
     fill the stage) and "A Helix model is easy to write" (id ex). */
 function Slides({ id, label, items, clips, fill = false }: { id: string; label: string; items: Array<{ t: string; d: ReactNode }>; clips: Clip[]; fill?: boolean }) {
   const [cur, setCur] = useState(0)
-  const [started, setStarted] = useState(false)
-  const [paused, setPaused] = useState(false)
   const [run, setRun] = useState(0)   // restarts the clip of a slide that is picked again
   const still = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const ref = useRef<HTMLDivElement>(null)
   const tabs = useRef<Array<HTMLButtonElement | null>>([])
-  const video = useRef<HTMLVideoElement | null>(null)   // the clip of the slide shown
+  const videos = useRef<Array<HTMLVideoElement | null>>([])
+  const bars = useRef<Array<HTMLElement | null>>([])
+  const inView = useInView(ref, 0.25)
+  const [seen, setSeen] = useState(false)   // the section has been on the screen once
   const n = items.length
-  const len = clips[cur].len * 1000
   const next = () => { setCur(c => (c + 1) % n); setRun(r => r + 1) }
 
-  useEffect(() => {
-    if (!ref.current) return
-    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setStarted(true); setRun(r => r + 1); io.disconnect() } }, { threshold: 0.3 })
-    io.observe(ref.current)
-    return () => io.disconnect()
-  }, [])
+  useEffect(() => { if (inView) setSeen(true) }, [inView])
 
+  // A slide is shown: its clip goes back to its start, the others stop.
   useEffect(() => {
-    if (still || !started || paused) return
-    const t = window.setTimeout(next, 2 * len + 1500)
-    return () => window.clearTimeout(t)
+    if (still) return
+    videos.current.forEach((v, i) => {
+      if (!v) return
+      if (i !== cur) { v.pause(); return }
+      try { v.currentTime = 0 } catch { /* not loaded yet: it starts at 0 anyway */ }
+    })
+    bars.current.forEach(b => { if (b) b.style.transform = 'scaleX(0)' })
+  }, [cur, run, still])
+
+  // The clip of the slide shown plays while the section is on the screen and
+  // the tab is in front. The bar follows the clip, and a clip that stands
+  // still for six seconds (or never ends) gives way to the next slide.
+  useEffect(() => {
+    if (still) return
+    const v = videos.current[cur]
+    if (!v) return
+    if (!inView) { v.pause(); return }
+    let frame = 0
+    let last = -1
+    let moved = performance.now()
+    const tick = () => {
+      frame = requestAnimationFrame(tick)
+      if (document.hidden) { moved = performance.now(); return }
+      playClip(v)
+      const t = v.currentTime
+      const len = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : clips[cur].len
+      const bar = bars.current[cur]
+      if (bar) bar.style.transform = `scaleX(${Math.min(1, t / len)})`
+      if (t !== last) { last = t; moved = performance.now() }
+      else if (performance.now() - moved > 6000) { moved = performance.now(); next() }
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cur, run, started, paused, still, len])
-
-  useEffect(() => {
-    const v = video.current
-    if (!v || still || !started) return
-    if (paused) v.pause()
-    else v.play().catch(() => {})
-  }, [cur, run, started, paused, still])
+  }, [cur, run, inView, still])
 
   const pick = (i: number, focus = false) => {
     setCur(i); setRun(r => r + 1)
@@ -178,16 +248,14 @@ function Slides({ id, label, items, clips, fill = false }: { id: string; label: 
   }
 
   return (
-    <div className={`mx${fill ? ' mx-fill' : ''}${paused ? ' paused' : ''}${still || !started ? ' still' : ''}`} id={id} ref={ref}
-      style={{ '--dur': `${len}ms` } as CSSProperties}
-      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <div className={`mx${fill ? ' mx-fill' : ''}${still ? ' still' : ''}`} id={id} ref={ref}>
       <ol className="mx-list" role="tablist" aria-label={label} aria-orientation="vertical">
         {items.map((s, i) => (
           <li key={i} role="presentation">
             <button role="tab" id={`${id}-tab-${i}`} aria-selected={cur === i} aria-controls={`${id}-${i}`} tabIndex={cur === i ? 0 : -1}
               ref={el => { tabs.current[i] = el }} onClick={() => pick(i)} onKeyDown={e => onKey(e, i)}>
               <span className="t">{s.t}</span><span className="d">{s.d}</span>
-              <span className="bar"><i key={`${cur}-${run}`} /></span>
+              <span className="bar"><i ref={el => { bars.current[i] = el }} /></span>
             </button>
           </li>
         ))}
@@ -196,12 +264,16 @@ function Slides({ id, label, items, clips, fill = false }: { id: string; label: 
       <div className="mx-stage">
         {clips.map((c, i) => {
           const on = cur === i
+          // Loaded in full: the clip shown and the one after it, once the
+          // section has been on the screen (or is about to be: the first clip
+          // of each set is loaded with the page).
+          const near = on || i === (cur + 1) % n
           const media = still
             ? <img src={c.still} alt={c.alt} />
-            : <video ref={on ? (el => { video.current = el }) : undefined} src={c.src} poster={c.still} muted playsInline
-                preload="metadata" autoPlay={on && started && !paused} aria-label={c.alt} onEnded={on ? next : undefined} />
+            : <video ref={el => { videos.current[i] = el }} src={c.src} poster={c.still} muted playsInline
+                preload={near && (seen || i === 0) ? 'auto' : 'metadata'} aria-label={c.alt} onEnded={on ? next : undefined} />
           return (
-            <div className={`mx-slide${on ? ' on' : ''}`} key={`${i}-${on ? run : 0}`} id={`${id}-${i}`} role="tabpanel" aria-labelledby={`${id}-tab-${i}`}>
+            <div className={`mx-slide${on ? ' on' : ''}`} key={i} id={`${id}-${i}`} role="tabpanel" aria-labelledby={`${id}-tab-${i}`}>
               {fill ? media : <div className="clip">{media}</div>}
             </div>
           )
@@ -219,12 +291,24 @@ const DOES_CLIPS: Clip[] = [
   { src: vDoes5Julia, still: vDoes5JuliaStill, len: 10.4, alt: 'A Julia session: using Helix, build_model, solve_model, and plot_var_irfs, which draws four impulse responses.' },
 ]
 
-/** A clip that is not a slide: it loops, and under prefers-reduced-motion its still is shown. */
+/** A clip that is not a slide: it loops while it is on the screen, and under
+    prefers-reduced-motion its still is shown. */
 function LoopClip({ src, still, alt }: { src: string; still: string; alt: string }) {
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const ref = useRef<HTMLVideoElement>(null)
+  const inView = useInView(ref, 0.1)
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    if (!inView) { v.pause(); return }
+    playClip(v)
+    // A browser may hold a clip back (a tab that was in the background): try again.
+    const again = window.setInterval(() => { if (!document.hidden) playClip(v) }, 1000)
+    return () => window.clearInterval(again)
+  }, [inView])
   return reduce
     ? <img src={still} alt={alt} />
-    : <video src={src} poster={still} muted playsInline autoPlay loop preload="metadata" aria-label={alt} />
+    : <video ref={ref} src={src} poster={still} muted playsInline loop preload={inView ? 'auto' : 'metadata'} aria-label={alt} />
 }
 
 /** The small drawing of the workspace, as on the page Ways to run Helix. */
@@ -340,7 +424,7 @@ export default function LandingPage() {
                 <div className="num"><b>3,500</b><span>points on the grid of the household of the model</span></div>
                 <div className="num"><b>13 <em>→</em> 3</b><span>unknowns after the model is reduced</span></div>
                 <div className="num"><b>897×897</b><span>the Jacobian, down from 3887×3887</span></div>
-                <div className="num"><b>7.3 s</b><span>from Solve to results, after compilation</span></div>
+                <div className="num"><b>14 s</b><span>to solve the model on Helix servers, after compilation</span></div>
               </div>
             </div>
             <div>
@@ -348,7 +432,7 @@ export default function LandingPage() {
                 <Chrome title="Monitor · one-asset HANK, solved" />
                 <LoopClip src={vNumericsMonitor} still={vNumericsMonitorStill} alt="The Helix Monitor solving the one-asset HANK model: steady state, Jacobian, and transition, ending with Model solved in 11.8 seconds." />
               </div>
-              <p className="figcap">The Monitor after a solve of the one-asset HANK model on Helix servers. The full log of every solve can be opened and downloaded.</p>
+              <p className="figcap">The Monitor after a solve of the one-asset HANK model. The full log of every solve can be opened and downloaded.</p>
             </div>
           </div>
         </div>

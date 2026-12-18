@@ -11,7 +11,7 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import path from 'node:path'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { loadRegistry } from '../lib/registry.mjs'
@@ -20,6 +20,7 @@ import { Sessions } from '../lib/sessions.mjs'
 import { SolveQueue } from '../lib/queue.mjs'
 import { HostsFull, hostAgents } from '../lib/hosts.mjs'
 import { createApp } from '../lib/app.mjs'
+import { FeedbackLimiter, resendSender, FEEDBACK_TO, FEEDBACK_FROM, FEEDBACK_LIMITS } from '../lib/feedback.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..', '..')
@@ -178,7 +179,7 @@ function fakeBackend() {
 
 async function makeFront({ limits = {}, password = '', maxWait = 5_000, moveAfter = 30_000, backend = fakeBackend(),
                           hold = 5 * 60_000, holdAfterSolve = 0, workerPerSolve = true,
-                          stopGrace = 30_000, stopPoll = 1_000 } = {}) {
+                          stopGrace = 30_000, stopPoll = 1_000, sendFeedback = null, feedbackLimiter = undefined } = {}) {
   const dist = mkdtempSync(path.join(tmpdir(), 'front-dist-'))
   writeFileSync(path.join(dist, 'index.html'), '<!doctype html><title>Helix</title>')
   const catalog = loadCatalog({ root: ROOT, tutorialsFile: path.join(HERE, '..', 'tutorials.json') })
@@ -187,7 +188,8 @@ async function makeFront({ limits = {}, password = '', maxWait = 5_000, moveAfte
   const queue = new SolveQueue({ tryEvery: 30, maxWait })
   const app = createApp({ sessions, backend, queue, registry: loadRegistry(path.join(ROOT, 'src/message_registry.toml')), helixVersion: '9.8.7',
                           distDir: dist, maxRequestBytes: 64 * 1024, password, moveAfter,
-                          hold, holdAfterSolve, workerPerSolve, stopGrace, stopPoll })
+                          hold, holdAfterSolve, workerPerSolve, stopGrace, stopPoll, sendFeedback,
+                          ...(feedbackLimiter && { feedbackLimiter }) })
   const server = http.createServer(app)
   await new Promise(ok => server.listen(0, '127.0.0.1', ok))
   const base = `http://127.0.0.1:${server.address().port}`
@@ -210,7 +212,7 @@ async function makeFront({ limits = {}, password = '', maxWait = 5_000, moveAfte
     }
   }
   fronts.push(close)
-  return { api, app, backend, sessions, queue, clock, close }
+  return { api, app, backend, sessions, queue, clock, close, base, dist }
 }
 
 // A failed assertion skips the test's own f.close(); open servers would then
@@ -226,7 +228,7 @@ test('health is the front\'s own, in hosted mode', async () => {
   assert.equal(r.json.mode, 'hosted')
   assert.equal(r.json.helix_version, '9.8.7')   // the deploy's version, for the wordmark
   assert.deepEqual(r.json.capabilities,
-    { function_files: false, load_own_steady_states: false, download_steady_states: true })
+    { function_files: false, load_own_steady_states: false, download_steady_states: true, feedback_form: false })
   assert.equal(r.json.queue, 0)
   assert.equal(f.backend.started.length, 0)
   f.close()
@@ -935,4 +937,82 @@ test('hosts: a Railway private name stands for every copy of the service, each c
   })
   await both.refresh(true).catch(() => {})
   assert.equal(both.summary().length, 2, 'two copies, not four addresses')
+})
+
+// ── The feedback form (lib/feedback.mjs) ────────────────────────────────────
+
+test('feedback: without a mail key there is no route, and /api/health says so', async () => {
+  const f = await makeFront()
+  assert.equal((await f.api('GET', '/api/health')).json.capabilities.feedback_form, false)
+  assert.equal((await f.api('POST', '/api/feedback', { body: { message: 'hello' } })).status, 404)
+})
+
+test('feedback: a message is sent once, checked, with nothing of the visitor\'s choosing but the text', async () => {
+  const sent = []
+  const f = await makeFront({ sendFeedback: async m => { sent.push(m) } })
+  assert.equal((await f.api('GET', '/api/health')).json.capabilities.feedback_form, true)
+  const ok = await f.api('POST', '/api/feedback', { body: { name: ' Ada\nLovelace ', email: 'ada@example.org', message: '  A question.  ', to: 'someone@else.org' } })
+  assert.equal(ok.status, 200)
+  assert.deepEqual(ok.json, { sent: true })
+  assert.deepEqual(sent, [{ ok: true, name: 'Ada Lovelace', email: 'ada@example.org', message: 'A question.' }])
+  for (const body of [{ message: '   ' }, { message: 'x'.repeat(FEEDBACK_LIMITS.message + 1) }, { message: 'hi', email: 'not an address' },
+                      { message: 'hi', email: 'a@b.org\nbcc: x@y.org' }, { message: 'hi', name: 'n'.repeat(FEEDBACK_LIMITS.name + 1) }, {}]) {
+    assert.equal((await f.api('POST', '/api/feedback', { body })).status, 400, JSON.stringify(body).slice(0, 60))
+  }
+  assert.equal(sent.length, 1)
+})
+
+test('feedback: the limits per address and per day, and a mail service that refuses', async () => {
+  let t = 0
+  const sent = []
+  const f = await makeFront({ sendFeedback: async m => { sent.push(m) },
+                              feedbackLimiter: new FeedbackLimiter({ perAddressPerHour: 2, perDay: 3, now: () => t }) })
+  const post = address => f.api('POST', '/api/feedback', { body: { message: 'hi' }, headers: { 'x-real-ip': address } })
+  assert.deepEqual([(await post('1.1.1.1')).status, (await post('1.1.1.1')).status, (await post('1.1.1.1')).status], [200, 200, 429])
+  assert.equal((await post('2.2.2.2')).status, 200)
+  assert.equal((await post('3.3.3.3')).status, 429)          // the day's total
+  t = 3601_000
+  assert.equal((await post('1.1.1.1')).status, 429)          // the hour has passed, the day has not
+  t = 24 * 3600_000 + 1
+  assert.equal((await post('1.1.1.1')).status, 200)
+  assert.equal(sent.length, 4)
+  const down = await makeFront({ sendFeedback: async () => { throw new Error('the mail service answered 500') } })
+  const r = await down.api('POST', '/api/feedback', { body: { message: 'hi' } })
+  assert.equal(r.status, 502)
+  assert.equal(r.json.error, 'The message could not be sent.')
+})
+
+test('feedback: the e-mail that goes to the mail service has a fixed recipient and sender', async () => {
+  const calls = []
+  const send = resendSender({ key: 're_test', fetchFn: async (url, req) => { calls.push({ url, req }); return { ok: true, status: 200 } } })
+  await send({ name: 'Ada', email: 'ada@example.org', message: 'A question.' })
+  await send({ name: '', email: '', message: 'No name.' })
+  const [a, b] = calls.map(c => ({ url: c.url, auth: c.req.headers.authorization, ...JSON.parse(c.req.body) }))
+  assert.equal(a.url, 'https://api.resend.com/emails')
+  assert.equal(a.auth, 'Bearer re_test')
+  assert.deepEqual([a.to, a.from, a.reply_to, a.subject], [[FEEDBACK_TO], FEEDBACK_FROM, 'ada@example.org', 'Helix feedback from Ada'])
+  assert.ok(a.text.startsWith('A question.\n'))
+  assert.deepEqual([b.to, b.reply_to, b.subject], [[FEEDBACK_TO], undefined, 'Helix feedback'])
+  await assert.rejects(resendSender({ key: 'k', fetchFn: async () => ({ ok: false, status: 403 }) })({ name: '', email: '', message: 'x' }), /403/)
+})
+
+test('static files: a clip has its file type, and a part of it is served when a part is asked for', async () => {
+  const f = await makeFront()
+  mkdirSync(path.join(f.dist, 'assets'))
+  writeFileSync(path.join(f.dist, 'assets', 'clip-abc.mp4'), Buffer.from('0123456789'))
+  const get = async range => {
+    const r = await fetch(f.base + '/assets/clip-abc.mp4', { headers: range ? { range } : {} })
+    return { status: r.status, type: r.headers.get('content-type'), ranges: r.headers.get('accept-ranges'),
+             part: r.headers.get('content-range'), text: await r.text() }
+  }
+  assert.deepEqual(await get(), { status: 200, type: 'video/mp4', ranges: 'bytes', part: null, text: '0123456789' })
+  assert.deepEqual(await get('bytes=2-5'), { status: 206, type: 'video/mp4', ranges: 'bytes', part: 'bytes 2-5/10', text: '2345' })
+  assert.equal((await get('bytes=7-')).text, '789')
+  assert.equal((await get('bytes=-3')).text, '789')
+  assert.equal((await get('bytes=4-99')).part, 'bytes 4-9/10')
+  assert.equal((await get('bytes=10-')).status, 416)
+  assert.equal((await get('lines=1-2')).status, 200)
+  // A path that is no file gets the site's page, whole, whatever part is asked for.
+  const page = await fetch(f.base + '/tutorials/x', { headers: { range: 'bytes=0-3' } })
+  assert.equal(page.status, 200)
 })

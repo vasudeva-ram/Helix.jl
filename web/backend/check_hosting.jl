@@ -27,6 +27,9 @@ const SERVER = joinpath(@__DIR__, "server.jl")
 const JULIA  = joinpath(Sys.BINDIR, Base.julia_exename())
 const RBC    = read(joinpath(ROOT, "tutorials", "rbc", "RBC-Tutorial.yaml"), String)
 const KS     = read(joinpath(ROOT, "tutorials", "krusell_smith", "KrusellSmith-Tutorial.yaml"), String)
+# A solve that takes minutes on every machine, the host image included (there a
+# tutorial has nothing to compile, and Krusell–Smith ends within 10 s).
+const TA     = read(joinpath(ROOT, "tutorials", "two-asset-hank", "TwoAssetHANK-Tutorial.yaml"), String)
 const USERFN = read(joinpath(ROOT, "test", "models", "user_fn_demo", "UserFnDemo.yaml"), String)
 
 with_ff(yaml, name)  = replace(yaml, r"^name: .*$"m => m -> m * "\nfunction_file: \"$name\""; count = 1)
@@ -207,7 +210,7 @@ end
 @testset "B: hosted — the time limit stops a solve" begin
     proc, base, log = start_server(2148; env = Dict("HELIX_JOB_TIME_LIMIT" => "20"))
     try
-        resp = post(base, "/api/solve", Dict("yaml" => KS, "session_id" => "b1"))
+        resp = post(base, "/api/solve", Dict("yaml" => TA, "session_id" => "b1"))
         @test resp.status == 202
         id = JSON3.read(resp.body).job_id
         snap = wait_job(base, id)

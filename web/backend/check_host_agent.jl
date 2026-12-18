@@ -305,13 +305,21 @@ end
 # limit, here a two-asset solve whose first compile runs long past a limit of
 # one second with no grace, has its worker ended by the agent, with the reason
 # the front shows as HX-SITE-TIME-LIMIT. And a release carries the front's reason.
+# The model is the tutorial with one more parameter, used by no equation: a
+# custom model, which compiles in every image. The tutorial itself has nothing
+# to compile in the host image, stops by itself at the limit, and its worker
+# is rightly never ended (found on Railway, 2026-12-17).
+const TA_CUSTOM = let anchor = "calibration:\n  parameters:\n"
+    occursin(anchor, TA) || error("check_host_agent: the two-asset tutorial changed: no `$anchor`")
+    replace(TA, anchor => anchor * "    - param: \"unused_check\"\n      description: \"A parameter no equation uses\"\n      value: 1.0\n"; count = 1)
+end
 agent, log = start_agent(HELIX_SPARES = 0, HELIX_MAX_WORKERS = 2, HELIX_WORKER_IDLE = 3600,
                          HELIX_JOB_TIME_LIMIT = 1, HELIX_FORCE_END_GRACE = 0)
 try
     @testset "time limit: a solve that does not stop has its worker ended" begin
         @test post("/host/assign", Dict("session_id" => "t1")).status == 200
         wait_until(() -> any(w -> w[:state] == "ready", status()[:workers]), "the worker ready"; timeout = 600)
-        r = solve_on("t1", TA)
+        r = solve_on("t1", TA_CUSTOM)
         @test r.status == 202
         t = wait_until(() -> isempty(status()[:workers]), "the worker ended past the limit"; timeout = 120)
         say("the worker was ended $t s after the solve began")
